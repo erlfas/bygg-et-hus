@@ -1,0 +1,151 @@
+import React from 'react';
+import { Html, Line } from '@react-three/drei';
+import { ClimateZone } from '../../types/tek17';
+
+interface CadDimensionsProps {
+  currentStep: number;
+  visible: boolean;
+  climateZone: ClimateZone;
+}
+
+interface DimLineProps {
+  start: [number, number, number];
+  end: [number, number, number];
+  label: string;
+  color?: string;
+  tickAxis?: 'x' | 'y' | 'z';
+}
+
+const DimLine: React.FC<DimLineProps> = ({
+  start,
+  end,
+  label,
+  color = '#38bdf8',
+  tickAxis = 'y',
+}) => {
+  const mid: [number, number, number] = [
+    (start[0] + end[0]) / 2,
+    (start[1] + end[1]) / 2,
+    (start[2] + end[2]) / 2,
+  ];
+  const tick = 0.16;
+  const makeTick = (p: [number, number, number]): [[number, number, number], [number, number, number]] => {
+    if (tickAxis === 'x') return [[p[0] - tick, p[1], p[2]], [p[0] + tick, p[1], p[2]]];
+    if (tickAxis === 'z') return [[p[0], p[1], p[2] - tick], [p[0], p[1], p[2] + tick]];
+    return [[p[0], p[1] - tick, p[2]], [p[0], p[1] + tick, p[2]]];
+  };
+
+  return (
+    <group>
+      <Line points={[start, end]} color={color} lineWidth={1.6} />
+      <Line points={makeTick(start)} color={color} lineWidth={1.6} />
+      <Line points={makeTick(end)} color={color} lineWidth={1.6} />
+      <Html position={mid} center zIndexRange={[15, 0]}>
+        <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400/60 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200 shadow-md">
+          {label}
+        </div>
+      </Html>
+    </group>
+  );
+};
+
+export const CadDimensions: React.FC<CadDimensionsProps> = ({
+  currentStep,
+  visible,
+  climateZone,
+}) => {
+  if (!visible) return null;
+
+  return (
+    <group name="cad-dimensions">
+      {/* Overall Footprint Width (9,60 m) & Depth (7,80 m) */}
+      <DimLine
+        start={[-4.8, -0.35, 5.15]}
+        end={[4.8, -0.35, 5.15]}
+        label="9,60 m (bredde)"
+        tickAxis="z"
+      />
+      <DimLine
+        start={[5.85, -0.35, -3.9]}
+        end={[5.85, -0.35, 3.9]}
+        label="7,80 m (dybde)"
+        tickAxis="x"
+      />
+
+      {/* Step 4: Anchor Bolt Spacing (dynamic from climate zone!) */}
+      {currentStep >= 4 && currentStep <= 6 && (
+        <DimLine
+          start={[3.05, 0.24, 3.8]}
+          end={[3.95, 0.24, 3.8]}
+          label={`M12 bolt: ${climateZone.boltSpacing}`}
+          color="#fbbf24"
+          tickAxis="y"
+        />
+      )}
+
+      {/* Step 5+: 1st Floor Room Height ≥ 2,40 m (TEK17 § 12-7) & Stud Spacing cc 600 */}
+      {currentStep >= 5 && (
+        <DimLine
+          start={[5.45, 0.05, 3.8]}
+          end={[5.45, 2.45, 3.8]}
+          label="2,40 m romhøyde (§ 12-7)"
+          color="#34d399"
+          tickAxis="x"
+        />
+      )}
+      {currentStep === 5 && (
+        <DimLine
+          start={[0.1, 1.45, 4.15]}
+          end={[0.7, 1.45, 4.15]}
+          label="Stender cc 600 mm"
+          color="#fbbf24"
+          tickAxis="y"
+        />
+      )}
+
+      {/* Step 8+: Total Ridge Height 6,85 m & 34° Roof Pitch */}
+      {currentStep >= 8 && (
+        <DimLine
+          start={[5.45, 0.0, 0.0]}
+          end={[5.45, 6.85, 0.0]}
+          label={`6,85 m mønehøyde · 34° (${climateZone.snowLoad})`}
+          color="#38bdf8"
+          tickAxis="x"
+        />
+      )}
+
+      {/* Step 10+: Cladding Ground Clearance ≥ 300 mm */}
+      {currentStep >= 10 && currentStep <= 12 && (
+        <DimLine
+          start={[-5.15, -0.45, 3.95]}
+          end={[-5.15, 0.02, 3.95]}
+          label="≥ 300 mm over mark"
+          color="#f59e0b"
+          tickAxis="x"
+        />
+      )}
+
+      {/* Step 15+: Staircase Baluster Safety Spacing ≤ 100 mm */}
+      {currentStep >= 15 && (
+        <DimLine
+          start={[-2.9, 2.35, 1.9]}
+          end={[-1.9, 2.35, 1.9]}
+          label="Spiler ≤ 100 mm · H ≥ 0,90 m (§ 12-15)"
+          color="#a78bfa"
+          tickAxis="y"
+        />
+      )}
+
+      {/* Step 16: Wheelchair 1500 mm Turning Circle */}
+      {currentStep >= 16 && (
+        <DimLine
+          start={[-1.95, 0.16, 2.15]}
+          end={[-0.45, 0.16, 2.15]}
+          label="Ø 1500 mm snusirkel (§ 12-2)"
+          color="#10b981"
+          tickAxis="z"
+        />
+      )}
+    </group>
+  );
+};
