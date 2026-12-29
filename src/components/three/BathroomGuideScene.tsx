@@ -21,6 +21,7 @@ const SHARED_BATH_GEOMS = {
 const BATH_JOIST_XS = [-1.2, -0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2];
 const BATH_STUD_COORDS = [-1.15, -0.75, -0.35, 0.05, 0.45, 0.85, 1.15];
 const BATH_HEAT_LOOPS_Z = [-0.95, -0.75, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 0.98];
+const BATH_MESH_COORDS = Array.from({ length: 10 }, (_, i) => Number((-0.95 + i * 0.21).toFixed(2)));
 
 // Pooled materials for BathroomGuideScene (eliminates per-render inline material churn!)
 const BATH_MATS = {
@@ -79,12 +80,13 @@ const AnimatedShowerMosaic: React.FC<{ liveBitByBit: boolean }> = ({ liveBitByBi
       for (let c = 0; c < COLS; c++) {
         const tx = -1.0 + c * 0.15;
         const tz = -1.0 + r * 0.15;
+        const tileY = 0.044 + getFloorSlopeY(tx, tz, 1.35, false);
         // Skip center drain square
         const isDrain = Math.abs(tx + 0.65) < 0.09 && Math.abs(tz + 0.65) < 0.09;
         if (isDrain) {
           dummy.scale.set(0, 0, 0);
         } else if (!liveBitByBit) {
-          dummy.position.set(tx, 0.079, tz);
+          dummy.position.set(tx, tileY, tz);
           dummy.scale.set(0.136, 0.009, 0.136);
         } else {
           const local = cycle - idx;
@@ -92,10 +94,10 @@ const AnimatedShowerMosaic: React.FC<{ liveBitByBit: boolean }> = ({ liveBitByBi
             dummy.scale.set(0, 0, 0);
           } else if (local < 0.8) {
             const t = local / 0.8;
-            dummy.position.set(tx, 0.079 + (1 - t) * 0.08, tz);
+            dummy.position.set(tx, tileY + (1 - t) * 0.08, tz);
             dummy.scale.set(0.136, 0.009, 0.136);
           } else {
-            dummy.position.set(tx, 0.079, tz);
+            dummy.position.set(tx, tileY, tz);
             dummy.scale.set(0.136, 0.009, 0.136);
           }
         }
@@ -201,6 +203,23 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <boxGeometry args={[2.45, 0.22, 0.048]} />
             </mesh>
 
+            {/* 100 mm Acoustic Mineral Wool (Lydisolasjon, Byggforsk 522.511 / BVN 31.201) visible in joist cavities clear of drain kubbing! */}
+            {currentStep === 1 && (
+              <group name="bath-step1-acoustic-wool">
+                <mesh position={[-0.15, -0.17, -0.62]} material={mats.insulation}>
+                  <boxGeometry args={[0.24, 0.1, 1.05]} />
+                </mesh>
+                <mesh position={[0.15, -0.17, 0.35]} material={mats.insulation}>
+                  <boxGeometry args={[0.24, 0.1, 1.65]} />
+                </mesh>
+                <mesh position={[0.45, -0.17, 0.35]} material={mats.insulation}>
+                  <boxGeometry args={[0.24, 0.1, 1.65]} />
+                </mesh>
+                <mesh position={[0.75, -0.17, 0.35]} material={mats.insulation}>
+                  <boxGeometry args={[0.24, 0.1, 1.65]} />
+                </mesh>
+              </group>
+            )}
             {/* Extra solid kubbing & slukplate supporting the Floor Drain at (-0.65, -0.65) */}
             <mesh position={[-0.65, -0.12, -0.42]} material={mats.trussWood}>
               <boxGeometry args={[0.58, 0.16, 0.048]} />
@@ -500,7 +519,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
             {currentStep === 5 && (
               <group name="bath-step-5-embedded-under-screed">
                 {/* 3 mm Welded Steel Mesh (Armeringsnett 100×100 mm) supporting heating cable */}
-                {Array.from({ length: 10 }, (_, i) => -0.95 + i * 0.21).map((pos) => (
+                {BATH_MESH_COORDS.map((pos) => (
                   <React.Fragment key={`bm-${pos}`}>
                     <mesh position={[pos, -0.002, 0]} geometry={SHARED_BATH_GEOMS.meshX} material={mats.rebar} />
                     <mesh position={[0, -0.001, pos]} geometry={SHARED_BATH_GEOMS.meshZ} material={mats.rebar} />
@@ -595,10 +614,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {currentStep >= 6 && (
         <StepGroup stepId={6} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-6-membrane">
-            {/* Continuous Blue Waterproof Membrane sized cleanly inside Step 7 tile footprint (zero protruding foreground rim!) */}
-            <mesh position={[0, 0.044, 0]} material={mats.wetroomMembrane}>
-              <boxGeometry args={[2.26, 0.008, 2.26]} />
-            </mesh>
+            {/* Continuous Blue Waterproof Membrane conforming to TRUE 1:50/1:100 sloped screed (ZERO screed-through-membrane clipping, BVN 41.201!) */}
+            <mesh position={[0, 0.022, 0]} geometry={slopedScreedGeom} material={mats.wetroomMembrane} />
             {/* Membrane on Back & Left Wet-Zone Walls */}
             <mesh position={[-0.02, 1.18, -1.068]} material={mats.wetroomMembrane}>
               <boxGeometry args={[2.26, 2.26, 0.008]} />
@@ -625,8 +642,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
                   <boxGeometry args={[0.022, 0.022, 2.12]} />
                 </mesh>
 
-                {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring at (-0.65, -0.65) */}
-                <group position={[-0.65, 0.052, -0.65]}>
+                {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring seated flush at 1:50 drain low point (-0.65, -0.65) */}
+                <group position={[-0.65, 0.026, -0.65]}>
                   <mesh material={mats.radonMembrane}>
                     <boxGeometry args={[0.42, 0.006, 0.42]} />
                   </mesh>
@@ -665,14 +682,15 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {currentStep >= 7 && (
         <StepGroup stepId={7} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-7-tiling">
-            {/* Main Floor Porcelain Tiles (R10) */}
-            <mesh position={[0, 0.064, 0]} material={mats.wetroomTile} receiveShadow>
-              <boxGeometry args={[2.28, 0.02, 2.28]} />
+            {/* Main Floor Porcelain Tiles (R10) conforming to TRUE 1:50/1:100 sloped membrane + perimeter edge skirt */}
+            <mesh position={[0, 0.036, 0]} geometry={slopedScreedGeom} material={mats.wetroomTile} receiveShadow />
+            <mesh position={[0, 0.044, 1.15]} material={mats.wetroomTile}>
+              <boxGeometry args={[2.32, 0.034, 0.024]} />
             </mesh>
-            {/* Distinct 90×90 cm Shower Zone Mosaic (individual tiles snap in bit-by-bit on Trinn 7 when Workers are ON!) */}
-            <mesh position={[-0.62, 0.073, -0.62]} material={BATH_MATS.mosaicGrout} receiveShadow>
-              <boxGeometry args={[0.92, 0.005, 0.92]} />
+            <mesh position={[1.15, 0.044, 0]} material={mats.wetroomTile}>
+              <boxGeometry args={[0.024, 0.034, 2.32]} />
             </mesh>
+            {/* Distinct 90×90 cm Shower Zone Mosaic conforming to 1:50 bowl slope (individual tiles snap in bit-by-bit on Trinn 7 when Workers are ON!) */}
             <AnimatedShowerMosaic liveBitByBit={workersEnabled && currentStep === 7} />
 
             {/* Large-format 60×60 Wall Tiles on Back & Left Walls (cleanly backing manifold hatch & thermostat!) */}
@@ -710,8 +728,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <cylinderGeometry args={[0.01, 0.01, 2.14, 8]} />
             </mesh>
 
-            {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser) */}
-            <group position={[-0.65, 0.082, -0.65]}>
+            {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser seated flush at true 1:50 drain low point!) */}
+            <group position={[-0.65, 0.044, -0.65]}>
               <mesh material={mats.boltSteel} castShadow>
                 <boxGeometry args={[0.19, 0.01, 0.19]} />
               </mesh>

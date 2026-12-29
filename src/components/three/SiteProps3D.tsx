@@ -105,9 +105,14 @@ const CarpenterStation: React.FC<{ position: [number, number, number] }> = ({ po
       </mesh>
     </group>
 
-    {/* Stacked 48×198 C24 Timber Lumber Pile beside sawhorse */}
-    <group position={[0, 0.14, 0.95]}>
-      {[0, 0.065, 0.13, 0.195].map((y, row) => (
+    {/* Stacked 48×198 C24 Timber Lumber Pile elevated cleanly on 73×73 timber dunnage skids (strøbjelker — Byggforsk 571.051 dry storage!) */}
+    <group position={[0, 0.0, 0.95]}>
+      {[-0.95, 0.95].map((sx, si) => (
+        <mesh key={`skid-${si}`} position={[sx, 0.055, 0]} material={PROP_MATS.woodB} castShadow receiveShadow>
+          <boxGeometry args={[0.09, 0.11, 0.56]} />
+        </mesh>
+      ))}
+      {[0.14, 0.205, 0.27, 0.335].map((y, row) => (
         <React.Fragment key={row}>
           <mesh position={[0, y, -0.12]} material={row % 2 === 0 ? PROP_MATS.woodA : PROP_MATS.woodB} castShadow receiveShadow>
             <boxGeometry args={[2.6, 0.055, 0.19]} />
@@ -182,6 +187,16 @@ const FacadeScaffolding: React.FC = () => {
           </mesh>
         </React.Fragment>
       ))}
+      {/* Mandatory HMS Wall-Tie Scaffolding Anchors (Stillasforankring mot fasade, Arbeidstilsynet § 17-20 / Byggforsk 520.212!) */}
+      {[-4.4, 0.4, 4.6].map((ax, ai) => (
+        <mesh key={`stie-${ai}`} position={[ax, 4.55, -0.52]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.steel}>
+          <cylinderGeometry args={[0.02, 0.02, 0.45, 8]} />
+        </mesh>
+      ))}
+      {/* Green Approved HMS Scaffolding Inspection Card (Stillaskort — Godkjent) mounted at access ladder */}
+      <mesh position={[4.15, 1.85, 0.45]} material={PROP_MATS.greenBody}>
+        <boxGeometry args={[0.14, 0.24, 0.014]} />
+      </mesh>
       {/* Integrated Aluminum Scaffolding Access Ladder (Stillasstige) on far-right bay */}
       <group name="scaffolding-access-ladder" position={[4.15, 0, 0.42]}>
         {[-0.18, 0.18].map((rx, ri) => (

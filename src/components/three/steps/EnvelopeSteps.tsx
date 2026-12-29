@@ -23,6 +23,8 @@ const SHARED_ENVELOPE_GEOMS = {
   winHandle: new THREE.BoxGeometry(0.018, 0.095, 0.024),
   sillEndUpstand: new THREE.BoxGeometry(0.012, 0.036, 0.172),
   gableVentLouver: new THREE.BoxGeometry(0.014, 0.016, 0.2),
+  wbSeamTapeFront: new THREE.BoxGeometry(0.06, 4.1, 0.004),
+  wbSeamTapeSide: new THREE.BoxGeometry(0.004, 4.1, 0.06),
 };
 
 interface Props {
@@ -606,13 +608,29 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh position={[0, 0.66, 0]} material={mats.roofMetal} castShadow>
                   <coneGeometry args={[0.18, 0.13, 14]} />
                 </mesh>
+                {/* Uphill V-shaped steel snow splitter (Snøbryter) protecting South roof soil-stack vent hood from sliding snow (Byggforsk 544.103!) */}
+                <mesh position={[-0.12, 0.34, -0.36]} rotation={[pitchRad, 0.52, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.28, 0.16, 0.028]} />
+                </mesh>
+                <mesh position={[0.12, 0.34, -0.36]} rotation={[pitchRad, -0.52, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.28, 0.16, 0.028]} />
+                </mesh>
+              </group>
+              {/* Uphill V-Shaped Steel Snow Splitter (Snøbryter foran pipe, Byggforsk 544.103 / 552.135) protecting chimney flashing from North-slope snow loads */}
+              <group name="chimney-snow-splitter" position={[1.2, ridgeY - 0.24 * Math.tan(pitchRad) + 0.24, -0.24]}>
+                <mesh position={[-0.16, 0.06, 0]} rotation={[-pitchRad, -0.52, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.38, 0.19, 0.03]} />
+                </mesh>
+                <mesh position={[0.16, 0.06, 0]} rotation={[-pitchRad, 0.52, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.38, 0.19, 0.03]} />
+                </mesh>
               </group>
               {[-roofLengthX / 2, roofLengthX / 2].map((vx) =>
                 ([1, -1] as const).map((side) => {
                   const p = getSlopePos(side, 0.14);
                   const outerP = getSlopePos(side, 0.185);
                   const capP = getSlopePos(side, 0.275);
-                  const soffitP = getSlopePos(side, 0.02);
+                  const soffitP = getSlopePos(side, -0.108);
                   const soffitX = vx - Math.sign(vx) * 0.23;
                   const outX = vx + Math.sign(vx) * 0.032;
                   return (
@@ -707,9 +725,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.17} end={0.34} active={anim10} seatOffset={[0, 0, 0.04]}>
               {[-3.6, -2.4, 0.0, 2.4, 4.35].map((x) => (
-                <mesh key={`tape-f-${x}`} position={[x, 2.1, 3.918]} material={mats.tapeGreen}>
-                  <boxGeometry args={[0.06, 4.1, 0.004]} />
-                </mesh>
+                <mesh key={`tape-f-${x}`} position={[x, 2.1, 3.918]} geometry={SHARED_ENVELOPE_GEOMS.wbSeamTapeFront} material={mats.tapeGreen} />
               ))}
               {[
                 { pos: [1.6, 1.475, 3.919] as [number, number, number], w: 1.4, h: 1.25 },
@@ -734,6 +750,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
 
             <WorkerBuiltElement start={0.0} end={0.34} active={anim10} seatOffset={[0.08, 0, 0]}>
               <mesh position={[4.802, 0.02, 0]} rotation={[0, -Math.PI / 2, 0]} geometry={wallGeoms.eastWB} material={mats.windBarrier} />
+              {/* Vertical cc 1200 mm GU-X Wind-Barrier Acrylic Seam Tape on East Wall (Byggforsk 523.255 / 542.101!) */}
+              {[-2.4, -1.2, 1.2, 2.4].map((tz) => (
+                <mesh key={`tape-e-${tz}`} position={[4.806, 2.1, tz]} geometry={SHARED_ENVELOPE_GEOMS.wbSeamTapeSide} material={mats.tapeGreen} />
+              ))}
               {[
                 { pos: [4.819, 1.475, 0] as [number, number, number], w: 1.6, h: 1.25 },
                 { pos: [4.819, 4.09, 0] as [number, number, number], w: 1.12, h: 1.22 },
@@ -757,6 +777,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
 
             <WorkerBuiltElement start={0.0} end={0.34} active={anim10} seatOffset={[0, 0, -0.08]}>
               <mesh position={[0, 0.02, -3.914]} geometry={wallGeoms.backWB} material={mats.windBarrier} />
+              {/* Vertical cc 1200 mm GU-X Wind-Barrier Acrylic Seam Tape on Back/North Wall (Byggforsk 523.255!) */}
+              {[-3.9, -1.8, -0.6, 0.6, 3.6].map((tx) => (
+                <mesh key={`tape-b-${tx}`} position={[tx, 2.1, -3.918]} geometry={SHARED_ENVELOPE_GEOMS.wbSeamTapeFront} material={mats.tapeGreen} />
+              ))}
               {[
                 { pos: [2.0, 1.55, -3.919] as [number, number, number], w: 1.6, h: 1.1 },
                 { pos: [-3.1, 1.7, -3.919] as [number, number, number], w: 0.8, h: 0.8 },
@@ -780,7 +804,11 @@ export const EnvelopeSteps: React.FC<Props> = ({
 
             <WorkerBuiltElement start={0.0} end={0.34} active={anim10} seatOffset={[-0.08, 0, 0]}>
               <mesh position={[-4.814, 0.02, 0]} rotation={[0, -Math.PI / 2, 0]} geometry={wallGeoms.westWB} material={mats.windBarrier} />
-              <group position={[-4.819, 4.09, 0]} rotation={[0, -Math.PI / 2, 0]}>
+              {/* Vertical cc 1200 mm GU-X Wind-Barrier Acrylic Seam Tape on West Wall (proud of outer face X = -4.826, Byggforsk 523.255!) */}
+              {[-2.4, -1.2, 1.2, 2.4].map((tz) => (
+                <mesh key={`tape-w-${tz}`} position={[-4.829, 2.1, tz]} geometry={SHARED_ENVELOPE_GEOMS.wbSeamTapeSide} material={mats.tapeGreen} />
+              ))}
+              <group position={[-4.829, 4.09, 0]} rotation={[0, -Math.PI / 2, 0]}>
                 <mesh position={[0, 1.22 / 2 + 0.028, 0]} material={mats.tapeGreen}>
                   <boxGeometry args={[1.12 + 0.12, 0.06, 0.005]} />
                 </mesh>
@@ -858,35 +886,110 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </BuildPieceSequence>
               </React.Fragment>
             ))}
-            {/* 10.3B Horizontal 23×48 Spikerlekter cc 600 mm (required by Byggforsk 542.101 behind vertical cladding!) */}
-            {[0.38, 2.38, 3.05, 3.72].map((hy, idx, arr) => (
+            {/* 10.3B Horizontal 23×48 Spikerlekter cc 600 mm (required by Byggforsk 542.101 behind vertical cladding — trimmed cleanly around every window & door opening!) */}
+            {[0.38, 1.05, 1.72, 2.38, 3.05, 3.72, 4.45, 5.15].map((hy, idx, arr) => (
               <React.Fragment key={`hbat-${hy}`}>
-                <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
-                  {/* Front horizontal spikerlekt (cut clear of entrance door below Y = 2.15!) */}
-                  {hy < 2.15 ? (
-                    <>
-                      <mesh position={[-3.25, hy, 3.936]} material={mats.spruceWood}>
-                        <boxGeometry args={[3.0, 0.048, 0.018]} />
+                {hy < 4.1 && (
+                  <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
+                    {/* Front horizontal spikerlekt (cut clear of entrance door below 2.15 & living windows 0.85..2.12!) */}
+                    {hy < 0.84 ? (
+                      <>
+                        <mesh position={[-3.25, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[3.0, 0.048, 0.018]} />
+                        </mesh>
+                        <mesh position={[2.0, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[5.35, 0.048, 0.018]} />
+                        </mesh>
+                      </>
+                    ) : hy < 2.15 ? (
+                      <>
+                        <mesh position={[-3.25, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[3.0, 0.048, 0.018]} />
+                        </mesh>
+                        <mesh position={[0.08, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[1.48, 0.048, 0.018]} />
+                        </mesh>
+                        <mesh position={[2.5, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[0.32, 0.048, 0.018]} />
+                        </mesh>
+                        <mesh position={[4.45, hy, 3.936]} material={mats.spruceWood}>
+                          <boxGeometry args={[0.62, 0.048, 0.018]} />
+                        </mesh>
+                      </>
+                    ) : (
+                      <mesh position={[0, hy, 3.936]} material={mats.spruceWood}>
+                        <boxGeometry args={[9.52, 0.048, 0.018]} />
                       </mesh>
-                      <mesh position={[2.0, hy, 3.936]} material={mats.spruceWood}>
-                        <boxGeometry args={[5.35, 0.048, 0.018]} />
+                    )}
+                  </BuildPieceSequence>
+                )}
+                {hy < 4.1 && (
+                  <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
+                    {/* Back horizontal spikerlekt (cut clear of kitchen window X∈[1.2..2.8], Y∈[1.0..2.1] & bath window X∈[-3.5..-2.7], Y∈[1.3..2.1]!) */}
+                    {hy > 0.96 && hy < 2.15 ? (
+                      <>
+                        {hy < 1.28 ? (
+                          <mesh position={[-1.82, hy, -3.946]} material={mats.spruceWood}>
+                            <boxGeometry args={[5.9, 0.048, 0.018]} />
+                          </mesh>
+                        ) : (
+                          <>
+                            <mesh position={[-4.16, hy, -3.946]} material={mats.spruceWood}>
+                              <boxGeometry args={[1.22, 0.048, 0.018]} />
+                            </mesh>
+                            <mesh position={[-0.75, hy, -3.946]} material={mats.spruceWood}>
+                              <boxGeometry args={[3.8, 0.048, 0.018]} />
+                            </mesh>
+                          </>
+                        )}
+                        <mesh position={[3.8, hy, -3.946]} material={mats.spruceWood}>
+                          <boxGeometry args={[1.9, 0.048, 0.018]} />
+                        </mesh>
+                      </>
+                    ) : (
+                      <mesh position={[0, hy, -3.946]} material={mats.spruceWood}>
+                        <boxGeometry args={[9.52, 0.048, 0.018]} />
                       </mesh>
-                    </>
-                  ) : (
-                    <mesh position={[0, hy, 3.936]} material={mats.spruceWood}>
-                      <boxGeometry args={[9.52, 0.048, 0.018]} />
-                    </mesh>
-                  )}
-                </BuildPieceSequence>
+                    )}
+                  </BuildPieceSequence>
+                )}
                 <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
-                  {/* Back horizontal spikerlekt */}
-                  <mesh position={[0, hy, -3.946]} material={mats.spruceWood}>
-                    <boxGeometry args={[9.52, 0.048, 0.018]} />
-                  </mesh>
-                </BuildPieceSequence>
-                <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
-                  {/* East & West gable horizontal spikerlekter (trimmed neatly clear of 2nd-fl escape windows & tucked cleanly behind cladding!) */}
-                  {hy > 3.4 ? (
+                  {/* East & West gable horizontal spikerlekter (trimmed neatly clear of 1st-fl East window, 2nd-fl escape windows & 34° gable triangle slopes!) */}
+                  {hy > 4.2 ? (
+                    (() => {
+                      const gableHalfZ = Math.max(0.4, (6.72 - hy) / Math.tan(pitchRad) - 0.14);
+                      if (hy < 4.74) {
+                        const segLen = Math.max(0.3, gableHalfZ - 0.62);
+                        const segMid = 0.62 + segLen / 2;
+                        return (
+                          <>
+                            <mesh position={[4.832, hy, -segMid]} material={mats.spruceWood}>
+                              <boxGeometry args={[0.016, 0.048, segLen]} />
+                            </mesh>
+                            <mesh position={[4.832, hy, segMid]} material={mats.spruceWood}>
+                              <boxGeometry args={[0.016, 0.048, segLen]} />
+                            </mesh>
+                            <mesh position={[-4.852, hy, -segMid]} material={mats.spruceWood}>
+                              <boxGeometry args={[0.016, 0.048, segLen]} />
+                            </mesh>
+                            <mesh position={[-4.852, hy, segMid]} material={mats.spruceWood}>
+                              <boxGeometry args={[0.016, 0.048, segLen]} />
+                            </mesh>
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          <mesh position={[4.832, hy, 0]} material={mats.spruceWood}>
+                            <boxGeometry args={[0.016, 0.048, gableHalfZ * 2]} />
+                          </mesh>
+                          <mesh position={[-4.852, hy, 0]} material={mats.spruceWood}>
+                            <boxGeometry args={[0.016, 0.048, gableHalfZ * 2]} />
+                          </mesh>
+                        </>
+                      );
+                    })()
+                  ) : hy > 3.4 ? (
                     <>
                       <mesh position={[4.832, hy, -2.2]} material={mats.spruceWood}>
                         <boxGeometry args={[0.016, 0.048, 3.1]} />
@@ -899,6 +1002,18 @@ export const EnvelopeSteps: React.FC<Props> = ({
                       </mesh>
                       <mesh position={[-4.852, hy, 2.2]} material={mats.spruceWood}>
                         <boxGeometry args={[0.016, 0.048, 3.1]} />
+                      </mesh>
+                    </>
+                  ) : hy > 0.84 && hy < 2.15 ? (
+                    <>
+                      <mesh position={[4.832, hy, -2.32]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 2.94]} />
+                      </mesh>
+                      <mesh position={[4.832, hy, 2.32]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 2.94]} />
+                      </mesh>
+                      <mesh position={[-4.852, hy, 0]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 7.64]} />
                       </mesh>
                     </>
                   ) : (
@@ -935,15 +1050,27 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh position={[4.92, eavesTipY - 0.18, 4.02 + 0.28]} rotation={[0.85, 0, 0]} material={mats.roofMetal} castShadow>
                   <cylinderGeometry args={[0.044, 0.044, 0.72, 10]} />
                 </mesh>
-                <mesh position={[4.92, 1.88, 4.02]} material={mats.roofMetal} castShadow>
-                  <cylinderGeometry args={[0.044, 0.044, 3.65, 10]} />
+                <mesh position={[4.92, 1.72, 4.02]} material={mats.roofMetal} castShadow>
+                  <cylinderGeometry args={[0.044, 0.044, 3.96, 10]} />
                 </mesh>
                 {[0.7, 2.0, 3.3].map((cy) => (
                   <mesh key={`cl-f-${cy}`} position={[4.92, cy, 4.02 - 0.03]} geometry={SHARED_ENVELOPE_GEOMS.downspoutClamp} material={mats.roofMetal} />
                 ))}
-                <mesh position={[4.92, 0.04, 4.02 + 0.1]} rotation={[-0.9, 0, 0]} material={mats.roofMetal}>
+                <mesh position={[4.92, -0.24, 4.02 + 0.1]} rotation={[-0.9, 0, 0]} material={mats.roofMetal}>
                   <cylinderGeometry args={[0.044, 0.046, 0.26, 10]} />
                 </mesh>
+                {/* Sloped 1,1 m Concrete Rainwater Splash Channel (Takvannsrenne, Byggforsk 514.221) carrying SE roof runoff away from ringmur! */}
+                <group name="se-splash-channel" position={[4.92, -0.35, 4.56]} rotation={[0.06, 0, 0]}>
+                  <mesh material={mats.concrete} receiveShadow>
+                    <boxGeometry args={[0.26, 0.045, 1.08]} />
+                  </mesh>
+                  <mesh position={[-0.11, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.04, 0.045, 1.08]} />
+                  </mesh>
+                  <mesh position={[0.11, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.04, 0.045, 1.08]} />
+                  </mesh>
+                </group>
               </group>
             </WorkerBuiltElement>
 
@@ -987,15 +1114,27 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh position={[-4.92, eavesTipY - 0.18, -4.02 - 0.28]} rotation={[-0.85, 0, 0]} material={mats.roofMetal} castShadow>
                   <cylinderGeometry args={[0.044, 0.044, 0.72, 10]} />
                 </mesh>
-                <mesh position={[-4.92, 1.88, -4.02]} material={mats.roofMetal} castShadow>
-                  <cylinderGeometry args={[0.044, 0.044, 3.65, 10]} />
+                <mesh position={[-4.92, 1.72, -4.02]} material={mats.roofMetal} castShadow>
+                  <cylinderGeometry args={[0.044, 0.044, 3.96, 10]} />
                 </mesh>
                 {[0.7, 2.0, 3.3].map((cy) => (
                   <mesh key={`cl-b-${cy}`} position={[-4.92, cy, -4.02 + 0.03]} geometry={SHARED_ENVELOPE_GEOMS.downspoutClamp} material={mats.roofMetal} />
                 ))}
-                <mesh position={[-4.92, 0.04, -4.02 - 0.1]} rotation={[0.9, 0, 0]} material={mats.roofMetal}>
+                <mesh position={[-4.92, -0.24, -4.02 - 0.1]} rotation={[0.9, 0, 0]} material={mats.roofMetal}>
                   <cylinderGeometry args={[0.044, 0.046, 0.26, 10]} />
                 </mesh>
+                {/* Sloped 1,1 m Concrete Rainwater Splash Channel (Takvannsrenne, Byggforsk 514.221) carrying NW roof runoff away from ringmur! */}
+                <group name="nw-splash-channel" position={[-4.92, -0.35, -4.56]} rotation={[-0.06, 0, 0]}>
+                  <mesh material={mats.concrete} receiveShadow>
+                    <boxGeometry args={[0.26, 0.045, 1.08]} />
+                  </mesh>
+                  <mesh position={[-0.11, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.04, 0.045, 1.08]} />
+                  </mesh>
+                  <mesh position={[0.11, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.04, 0.045, 1.08]} />
+                  </mesh>
+                </group>
               </group>
             </WorkerBuiltElement>
 

@@ -34,7 +34,7 @@ const ROLE_STYLES: Record<ResponsibilityType, string> = {
   shared: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
 };
 
-export const BathroomInspectorPanel: React.FC<BathroomInspectorPanelProps> = ({
+export const BathroomInspectorPanel: React.FC<BathroomInspectorPanelProps> = React.memo(({
   stepData,
   activeHotspot,
   onClearHotspot,
@@ -377,4 +377,4 @@ export const BathroomInspectorPanel: React.FC<BathroomInspectorPanelProps> = ({
       </div>
     </aside>
   );
-};
+});

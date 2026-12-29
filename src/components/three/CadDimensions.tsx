@@ -145,6 +145,28 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
         />
       )}
 
+      {/* Step 12: Climate-Zone Wall & Loft Thermal Insulation (TEK17 § 14-2 / Byggforsk 523.255) */}
+      {currentStep === 12 && (
+        <DimLine
+          start={[-4.74, 3.85, 3.8]}
+          end={[4.74, 3.85, 3.8]}
+          label={`${climateZone.wallInsulationRec} mm vegg + ${climateZone.roofInsulationRec} mm loft (U ≤ 0,18/0,13)`}
+          color="#facc15"
+          tickAxis="y"
+        />
+      )}
+
+      {/* Step 14: Wetroom 1:50 Shower Slope & 25 mm Door Curb (TEK17 § 13-15 / BVN 41.201) */}
+      {currentStep === 14 && (
+        <DimLine
+          start={[-3.75, 0.22, -2.95]}
+          end={[-2.15, 0.22, -2.95]}
+          label="Fall ≥ 1:50 + 25 mm oppkant (BVN 41.201)"
+          color="#38bdf8"
+          tickAxis="y"
+        />
+      )}
+
       {/* Step 15+: Staircase Baluster Safety Spacing ≤ 100 mm */}
       {currentStep >= 15 && (
         <DimLine

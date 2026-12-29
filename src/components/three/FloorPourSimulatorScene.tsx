@@ -18,6 +18,7 @@ const SHARED_SIM_GEOMS = {
 };
 
 const SIM_JOIST_XS = [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2];
+const SIM_MESH_COORDS = Array.from({ length: 12 }, (_, i) => Number((-1.05 + i * 0.19).toFixed(2)));
 
 const SIM_MATS = {
   yellowCase: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.4 }),
@@ -295,6 +296,17 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
   const drainCollarP = p(9);
   const membraneCoatP = p(10);
   const tileP = p(11);
+  // Quantize Stage 5 sensor-conduit extension to 24 steps (~10x fewer Drei <Line> GPU rebuilds!)
+  const sensorStep = Math.round(p(5) * 24) / 24;
+  const sensorConduitPoints = useMemo<[number, number, number][]>(
+    () => [
+      [0.84, 0.72, -1.06],
+      [0.84, 0.025, -1.0],
+      [0.52, 0.025, -0.75 + (1 - sensorStep) * 0.45],
+      [0.52, 0.025, -0.05 - (1 - sensorStep) * 0.7],
+    ],
+    [sensorStep]
+  );
 
   // Mutate pooled material uniforms smoothly (zero GLSL recompiles!)
   dynamicMats.screed.opacity = stage === 7 ? 0.55 + screedP * 0.45 : 1;
@@ -333,17 +345,43 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
             <mesh key={`j-${x}`} position={[x, -0.14, 0]} geometry={SHARED_SIM_GEOMS.joist} material={mats.spruceWood} />
           )
         )}
-        {/* Solid Drain Kubbing Headers flanking Slukhus at Z = -0.42 & Z = -0.88 (BVN 31.201 / Byggforsk 541.805!) */}
+        {/* Solid Drain Kubbing Headers & Recessed 22 mm Slukplate framing Slukhus at Z = -0.42 & Z = -0.88 (BVN 31.201 / Byggforsk 541.805!) */}
+        {stage === 1 && (
+          <group name="sim-stage1-acoustic-wool">
+            <mesh position={[-0.15, -0.16, -0.62]} material={mats.insulation}>
+              <boxGeometry args={[0.24, 0.1, 1.05]} />
+            </mesh>
+            {[0.15, 0.45, 0.75].map((wx, wi) => (
+              <mesh key={`saw-${wi}`} position={[wx, -0.16, 0.35]} material={mats.insulation}>
+                <boxGeometry args={[0.24, 0.1, 1.6]} />
+              </mesh>
+            ))}
+          </group>
+        )}
         <mesh position={[-0.6, -0.12, -0.42]} material={mats.trussWood}>
           <boxGeometry args={[0.58, 0.16, 0.048]} />
         </mesh>
         <mesh position={[-0.6, -0.12, -0.88]} material={mats.trussWood}>
           <boxGeometry args={[0.58, 0.16, 0.048]} />
         </mesh>
-        {/* 22 mm P6 Gulvspon */}
-        <mesh position={[0, -0.02, 0]} material={mats.subfloorWood} receiveShadow>
-          <boxGeometry args={[2.42, 0.024, 2.42]} />
+        <mesh position={[-0.62, -0.055, -0.65]} material={mats.subfloorWood} receiveShadow>
+          <boxGeometry args={[0.52, 0.02, 0.44]} />
         </mesh>
+        {/* 22 mm P6 Gulvspon: on Stage 1 leave NW drain quadrant open so trimmed joist, kubbing, recessed slukplate & 1:60 drain pipe are 100 % visible! */}
+        {stage === 1 ? (
+          <group name="sim-stage1-cutaway-gulvspon">
+            <mesh position={[0.58, -0.02, 0]} material={mats.subfloorWood} receiveShadow>
+              <boxGeometry args={[1.26, 0.024, 2.42]} />
+            </mesh>
+            <mesh position={[-0.62, -0.02, 0.66]} material={mats.subfloorWood} receiveShadow>
+              <boxGeometry args={[1.18, 0.024, 1.1]} />
+            </mesh>
+          </group>
+        ) : (
+          <mesh position={[0, -0.02, 0]} material={mats.subfloorWood} receiveShadow>
+            <boxGeometry args={[2.42, 0.024, 2.42]} />
+          </mesh>
+        )}
         {/* Low cutaway walls (Back Z=-1.18, Left X=-1.18) with shower & vanity pipe stubs */}
         <mesh position={[0, 0.68, -1.18]} material={SIM_MATS.wetroomBoard} receiveShadow>
           <boxGeometry args={[2.42, 1.4, 0.06]} />
@@ -370,23 +408,23 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* STAGE 1 (Rørlegger): Slukhus i 100 % vater & Ø75 avløp (1:60)     */}
       {/* ================================================================= */}
       <group
-        position={[DRAIN_X, -0.04 + (1 - p(1)) * 0.35, DRAIN_Z]}
+        position={[DRAIN_X, -0.065 + (1 - p(1)) * 0.32, DRAIN_Z]}
         name="sim-stage-1-drain"
       >
         <mesh material={mats.drainPipe} castShadow>
           <cylinderGeometry args={[0.105, 0.088, 0.14, 24]} />
         </mesh>
-        {/* Inner water-trap flange */}
+        {/* Inner water-trap flange flush at subfloor surface */}
         <mesh position={[0, 0.072, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.galvanizedSteel}>
           <torusGeometry args={[0.095, 0.01, 10, 24]} />
         </mesh>
-        {/* Ø75 drain pipe exiting beneath floor at 1:60 */}
-        <mesh position={[0.68, -0.1, 0]} rotation={[0, 0, Math.PI / 2 - 0.025]} material={mats.drainPipe}>
+        {/* Ø75 drain pipe exiting cleanly beneath floor inside joist cavity at 1:60 fall */}
+        <mesh position={[0.68, -0.065, 0]} rotation={[0, 0, Math.PI / 2 - 0.025]} material={mats.drainPipe}>
           <cylinderGeometry args={[0.036, 0.036, 1.4, 14]} />
         </mesh>
         {/* Spirit-level check beam during Stage 1 */}
         {stage === 1 && (
-          <Line points={[[-0.35, 0.09, 0], [0.35, 0.09, 0]]} color="#22c55e" lineWidth={2.5} />
+          <Line points={[[-0.35, 0.095, 0], [0.35, 0.095, 0]]} color="#22c55e" lineWidth={2.5} />
         )}
       </group>
 
@@ -419,7 +457,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 3 && stage <= 7 && (
         <group position={[0, (1 - p(3)) * 0.3, 0]} name="sim-stage-3-mesh">
-          {Array.from({ length: 12 }, (_, i) => -1.05 + i * 0.19).map((pos) => (
+          {SIM_MESH_COORDS.map((pos) => (
             <React.Fragment key={`m-${pos}`}>
               <mesh position={[pos, 0.006, 0]} geometry={SHARED_SIM_GEOMS.meshX} material={mats.rebar} />
               <mesh position={[0, 0.008, pos]} geometry={SHARED_SIM_GEOMS.meshZ} material={mats.rebar} />
@@ -465,18 +503,13 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {stage >= 5 && stage <= 7 && (
         <group name="sim-stage-5-sensor-megger">
           <Line
-            points={[
-              [0.84, 0.72, -1.06],
-              [0.84, 0.025, -1.0],
-              [0.52, 0.025, -0.75 + (1 - p(5)) * 0.45],
-              [0.52, 0.025, -0.05 - (1 - p(5)) * 0.7],
-            ]}
+            points={sensorConduitPoints}
             color="#a855f7"
             lineWidth={4.5}
           />
           {/* Watertight black rubber end-plug sealing K-rør tip against screed ingress */}
           <mesh
-            position={[0.52, 0.025, -0.05 - (1 - p(5)) * 0.7]}
+            position={[0.52, 0.025, -0.05 - (1 - sensorStep) * 0.7]}
             rotation={[Math.PI / 2, 0, 0]}
             material={mats.windowFrame}
           >
@@ -842,6 +875,10 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
           </mesh>
           <mesh position={[-1.112, tileBaseY + getFloorSlopeY(-1.11, 0, visualScale, simulateDefect) + 0.01, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
             <cylinderGeometry args={[0.01, 0.01, 2.24, 8]} />
+          </mesh>
+          {/* Stepped Oak Wetroom Door Threshold (Våtromsterskel i eik over 25 mm vanntett oppkant, TEK17 § 13-15 / BVN 41.201!) */}
+          <mesh position={[0.25, screedBaseY + 0.156, 1.13]} material={mats.oakStair} castShadow>
+            <boxGeometry args={[1.08, 0.022, 0.095]} />
           </mesh>
         </group>
       )}

@@ -15,6 +15,7 @@ const SHARED_MACRO_GEOMS = {
   meshBarV: new THREE.BoxGeometry(0.012, 0.24, 0.012),
 };
 const SHARED_CALLOUT_MAT = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+const BOLT_THREAD_YS = Array.from({ length: 24 }, (_, i) => -0.15 + i * 0.045);
 
 interface Props {
   macroId: MacroDetailId;
@@ -114,8 +115,6 @@ export const MacroDetailScene: React.FC<Props> = ({
   // 1. BOLT JOINT: Svillforankring & Ekspansjonsbolt M12×180
   // =========================================================================
   if (macroId === 'bolt_joint') {
-    const threadYs = Array.from({ length: 24 }, (_, i) => -0.15 + i * 0.045);
-
     return (
       <group position={[0, -0.25, 0]}>
         {/* Cutaway Concrete Foundation Block + Sub-Slab 250 mm EPS + Authentic Under-Slab Radon Membrane (Byggforsk 520.706!) */}
@@ -212,7 +211,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0, 0.1 + e * 0.7, 0]} material={mats.boltSteel} castShadow>
             <cylinderGeometry args={[0.065, 0.065, 1.9, 20]} />
           </mesh>
-          {threadYs.map((ty, idx) => (
+          {BOLT_THREAD_YS.map((ty, idx) => (
             <mesh key={idx} position={[0, ty + e * 0.7, 0]} geometry={SHARED_MACRO_GEOMS.boltThread} material={mats.galvanizedSteel} />
           ))}
           <group position={[0, -0.72 + e * 0.45, 0]}>
@@ -999,10 +998,24 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0.65, 0.37, -0.2]} material={mats.insulation}>
             <boxGeometry args={[0.04, 0.022, 1.92]} />
           </mesh>
-          {/* Insulation between joists at outer wall */}
+          {/* 200 mm Exterior Rim Insulation + 100 mm Acoustic Floor-Joist Mineral Wool (Lydisolasjon, Byggforsk 522.351 / NS 8175!) */}
           <mesh position={[0, 0, 0.32]} material={mats.insulation}>
             <boxGeometry args={[1.08, 0.68, 0.85]} />
           </mesh>
+          <mesh position={[0, -0.14, -0.62]} material={mats.insulation}>
+            <boxGeometry args={[1.08, 0.32, 0.96]} />
+          </mesh>
+          {/* 1st-Floor Suspended Ceiling 23×48 Acoustic Battens & 12,5 mm Ceiling Drywall beneath Floor Joists (Byggforsk 522.511!) */}
+          <group position={[0, -0.44 - e * 0.25, -0.45]}>
+            {[-0.45, 0.15].map((cz, ci) => (
+              <mesh key={`fj-cb-${ci}`} position={[0, 0.04, cz]} material={mats.spruceWood}>
+                <boxGeometry args={[2.24, 0.08, 0.14]} />
+              </mesh>
+            ))}
+            <mesh position={[0, -0.025, -0.15]} material={mats.drywall} receiveShadow>
+              <boxGeometry args={[2.26, 0.05, 1.38]} />
+            </mesh>
+          </group>
           {/* Continuous Exterior 9 mm GU-X Wind Barrier + Green Wind-Tight Acrylic Tape over Rim Joist (Byggforsk 522.351!) */}
           <group position={[0, 0.04, 1.06 + e * 0.85]}>
             <mesh material={mats.windBarrier} castShadow>
@@ -1182,7 +1195,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Watertight EPDM Underlayment Collar (Undertakskrage) */}
+        {/* Watertight EPDM Underlayment Collar (Undertakskrage) + Mandatory Angled Uphill Rain-Diverter Channel (Avrenningsrenne, Byggforsk 544.106 / 525.866!) */}
         <group position={[0, 0.28 + e * 0.28, 0]} rotation={[pitch, 0, 0]}>
           <mesh material={mats.radonMembrane}>
             <boxGeometry args={[2.1, 0.03, 2.4]} />
@@ -1190,11 +1203,20 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0, 0.14, 0]} material={mats.tapeGreen}>
             <boxGeometry args={[0.96, 0.26, 0.96]} />
           </mesh>
+          {/* Angled galvanized underlayment water-diverter gutter uphill (-Z) steering meltwater/condensation cleanly around chimney! */}
+          <group position={[0, 0.055, -0.78]} rotation={[0, 0.22, 0]}>
+            <mesh material={mats.galvanizedSteel} castShadow>
+              <boxGeometry args={[1.45, 0.025, 0.12]} />
+            </mesh>
+            <mesh position={[0, 0.038, 0.052]} material={mats.galvanizedSteel}>
+              <boxGeometry args={[1.45, 0.075, 0.02]} />
+            </mesh>
+          </group>
           <LeaderCallout
-            anchor={[-0.95, 0.08, -0.4]}
-            labelPos={[-2.2, 0.45, -0.3]}
+            anchor={[-0.62, 0.08, -0.78]}
+            labelPos={[-2.2, 0.45, -0.35]}
             code="4"
-            label="Vanntett undertakskrage + klebetape"
+            label="Undertakskrage + avrenningsrenne (544.106)"
             show={showLabels}
           />
         </group>

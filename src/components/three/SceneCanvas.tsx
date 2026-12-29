@@ -118,6 +118,18 @@ interface SceneCanvasProps {
   wallInsulationMm: number;
 }
 
+const MACRO_CAM_WALL: [number, number, number] = [4.9, 1.9, 5.2];
+const MACRO_CAM_DEFAULT: [number, number, number] = [4.6, 2.4, 5.0];
+const MACRO_CAM_TARGET: [number, number, number] = [0, 0.05, 0];
+const CUTAWAY_PLANE_GEOM = new THREE.PlaneGeometry(12.5, 9.5);
+const CUTAWAY_PLANE_MAT = new THREE.MeshBasicMaterial({
+  color: '#38bdf8',
+  transparent: true,
+  opacity: 0.06,
+  side: THREE.DoubleSide,
+  depthWrite: false,
+});
+
 const HOTSPOT_COLORS: Record<DetailHotspot['category'], string> = {
   bolt: 'border-amber-400 bg-amber-500/90 text-slate-950',
   membrane: 'border-sky-400 bg-sky-500/90 text-slate-950',
@@ -174,9 +186,8 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
   );
 
   // Slightly wider camera in macro mode so 3D leader-line badges fit with generous breathing room
-  const macroCamPos: [number, number, number] =
-    macroId === 'wall_section' ? [4.9, 1.9, 5.2] : [4.6, 2.4, 5.0];
-  const macroCamTarget: [number, number, number] = [0, 0.05, 0];
+  const macroCamPos = macroId === 'wall_section' ? MACRO_CAM_WALL : MACRO_CAM_DEFAULT;
+  const macroCamTarget = MACRO_CAM_TARGET;
 
   return (
     <Canvas
@@ -346,16 +357,9 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
                   ? [Math.PI / 2, 0, 0]
                   : [0, 0, 0]
               }
-            >
-              <planeGeometry args={[12.5, 9.5]} />
-              <meshBasicMaterial
-                color="#38bdf8"
-                transparent
-                opacity={0.06}
-                side={THREE.DoubleSide}
-                depthWrite={false}
-              />
-            </mesh>
+              geometry={CUTAWAY_PLANE_GEOM}
+              material={CUTAWAY_PLANE_MAT}
+            />
           )}
 
           {showHotspots &&

@@ -114,10 +114,22 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </BuildPhaseWindow>
 
-            {/* 1.2 Geotextile / Fiberduk unrolled 1:1 from West -> East as Sindre rolls it out! */}
+            {/* 1.2 Geotextile / Fiberduk (klasse N2/N3) unrolled 1:1 from West -> East + 220 mm perimeter side-wall upstands preventing lateral silt migration into pukk (Byggforsk 514.221!) */}
             <WorkerBuiltElement start={0.2} end={0.45} active={anim1} unrollAxis="x" origin={[-5.6, -0.655, 0]}>
               <mesh position={[0, -0.655, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.geotextile} receiveShadow>
                 <planeGeometry args={[11.2, 9.4]} />
+              </mesh>
+              <mesh position={[0, -0.545, 4.68]} material={mats.geotextile}>
+                <planeGeometry args={[11.2, 0.22]} />
+              </mesh>
+              <mesh position={[0, -0.545, -4.68]} material={mats.geotextile}>
+                <planeGeometry args={[11.2, 0.22]} />
+              </mesh>
+              <mesh position={[5.58, -0.545, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.geotextile}>
+                <planeGeometry args={[9.4, 0.22]} />
+              </mesh>
+              <mesh position={[-5.58, -0.545, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.geotextile}>
+                <planeGeometry args={[9.4, 0.22]} />
               </mesh>
             </WorkerBuiltElement>
 
@@ -199,10 +211,24 @@ export const FoundationSteps: React.FC<Props> = ({
                 </group>
               </WorkerBuiltElement>
 
-              {/* Water Intake Ø32 PEL -> Jonas (0.45..0.585) */}
+              {/* Water Intake Ø32 PEL + NEK 400 Underground Power Intake Ø50 (Rødt trekkerør) & Fiber Duct Ø32 -> Jonas (0.45..0.585) */}
               <WorkerBuiltElement start={0.45} end={0.585} active={anim1} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[-2.2, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
                   <cylinderGeometry args={[0.025, 0.025, 4.0, 8]} />
+                </mesh>
+                {/* NEK 400 Ø50 mm Red Corrugated Underground Power Intake Conduit (Inntakskabel) sweeping up into Teknisk rom fuse box */}
+                <mesh position={[-0.35, -0.46, -4.45]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexRed}>
+                  <cylinderGeometry args={[0.026, 0.026, 1.85, 8]} />
+                </mesh>
+                <mesh position={[-0.35, -0.18, -3.53]} material={mats.pexRed}>
+                  <cylinderGeometry args={[0.026, 0.026, 0.56, 8]} />
+                </mesh>
+                {/* Ø32 mm Green Fiber Telecom Conduit alongside power intake into Teknisk rom */}
+                <mesh position={[-0.25, -0.46, -4.45]} rotation={[Math.PI / 2, 0, 0]} material={mats.tapeGreen}>
+                  <cylinderGeometry args={[0.017, 0.017, 1.85, 8]} />
+                </mesh>
+                <mesh position={[-0.25, -0.18, -3.53]} material={mats.tapeGreen}>
+                  <cylinderGeometry args={[0.017, 0.017, 0.56, 8]} />
                 </mesh>
               </WorkerBuiltElement>
 
@@ -325,10 +351,23 @@ export const FoundationSteps: React.FC<Props> = ({
               </mesh>
             </WorkerBuiltElement>
 
-            {/* 2.4 Blue Radon Membrane unrolled by Sindre (0.58..0.79) + Seam Tape & Pipe Collars sealed by Sindre & Håkon (0.79..1.00) */}
+            {/* 2.4 Blue Radon Membrane unrolled by Sindre (0.58..0.79) + 150 mm Perimeter Upstand inside L-Element Ringmur (Byggforsk 520.706!) + Seam Tape & Pipe Collars (0.79..1.00) */}
             <WorkerBuiltElement start={0.58} end={0.79} active={anim2} unrollAxis="x" origin={[4.59, -0.132, 0]}>
               <mesh position={[0, -0.132, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.radonMembrane}>
-                <planeGeometry args={[9.18, 7.26]} />
+                <planeGeometry args={[9.56, 7.64]} />
+              </mesh>
+              {/* Continuous 150 mm vertical radon membrane fold-up sealing slab-to-ringmur shrinkage joint (Byggforsk 520.706 / TEK17 § 13-5!) */}
+              <mesh position={[0, -0.067, 3.84]} material={mats.radonMembrane}>
+                <planeGeometry args={[9.58, 0.13]} />
+              </mesh>
+              <mesh position={[0, -0.067, -3.84]} material={mats.radonMembrane}>
+                <planeGeometry args={[9.58, 0.13]} />
+              </mesh>
+              <mesh position={[4.79, -0.067, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.radonMembrane}>
+                <planeGeometry args={[7.68, 0.13]} />
+              </mesh>
+              <mesh position={[-4.79, -0.067, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.radonMembrane}>
+                <planeGeometry args={[7.68, 0.13]} />
               </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.79} end={1.0} active={anim2} seatOffset={[0, 0.04, 0]}>
@@ -346,7 +385,8 @@ export const FoundationSteps: React.FC<Props> = ({
                 [-1.05, -2.85],
                 [2.65, -3.28],
                 [-2.2, -2.5],
-                [-0.35, -3.55],
+                [-0.35, -3.53],
+                [-0.25, -3.53],
               ].map(([cx, cz], ci) => (
                 <mesh
                   key={`rcol-${ci}`}
@@ -401,6 +441,17 @@ export const FoundationSteps: React.FC<Props> = ({
                     </mesh>
                   </React.Fragment>
                 ))}
+                {/* Ø8 Shear Stirrups along East & West Perimeter Edge Beams (Byggforsk 521.111 / Eurokode 2 — reuses shared GPU geoms!) */}
+                {[-3.0, -2.0, -1.0, 0, 1.0, 2.0, 3.0].map((sz) =>
+                  [4.62, -4.62].map((sx, si) => (
+                    <group key={`stirs-${sz}-${si}`} position={[sx, -0.15, sz]} rotation={[0, Math.PI / 2, 0]}>
+                      <mesh position={[0, 0, -0.075]} geometry={SHARED_FOUNDATION_GEOMS.stirrupV} material={mats.rebar} />
+                      <mesh position={[0, 0, 0.075]} geometry={SHARED_FOUNDATION_GEOMS.stirrupV} material={mats.rebar} />
+                      <mesh position={[0, 0.08, 0]} geometry={SHARED_FOUNDATION_GEOMS.stirrupH} material={mats.rebar} />
+                      <mesh position={[0, -0.08, 0]} geometry={SHARED_FOUNDATION_GEOMS.stirrupH} material={mats.rebar} />
+                    </group>
+                  ))
+                )}
               </WorkerBuiltElement>
               <WorkerBuiltElement start={0.19} end={0.28} active={anim3} seatOffset={[0, 0.09, 0]}>
                 {[

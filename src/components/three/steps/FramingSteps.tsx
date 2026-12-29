@@ -27,8 +27,12 @@ const SHARED_FASTENER_GEOMS = {
   trussPlateCenter: new THREE.BoxGeometry(0.058, 0.18, 0.28),
   studFull: new THREE.BoxGeometry(0.048, 2.4, 0.198),
   studFullZ: new THREE.BoxGeometry(0.198, 2.4, 0.048),
+  jackStud: new THREE.BoxGeometry(0.048, 2.03, 0.198),
+  jackStudZ: new THREE.BoxGeometry(0.198, 2.03, 0.048),
   cornerStudInner: new THREE.BoxGeometry(0.048, 2.4, 0.098),
   kneeStud: new THREE.BoxGeometry(0.048, 1.32, 0.198),
+  kneeCornerInner: new THREE.BoxGeometry(0.048, 1.32, 0.098),
+  gableJackStud: new THREE.BoxGeometry(0.198, 1.81, 0.048),
   joistHalf: new THREE.BoxGeometry(0.048, 0.223, 3.7),
   hebTieStrap: new THREE.BoxGeometry(0.04, 0.006, 0.52),
   hebInfillBolt: new THREE.CylinderGeometry(0.008, 0.008, 0.17, 8),
@@ -381,17 +385,15 @@ export const FramingSteps: React.FC<Props> = ({
               ))}
             </WorkerBuiltElement>
 
-            {/* 5.2 Window/Door Jambs, Sills & 2×48×198 Headers — each opening built 1:1 when its carpenter nails it! */}
-            {/* Front Door header & jambs -> Lars (0.48..0.56) */}
+            {/* 5.2 Window/Door King Studs, Shortened Load-Bearing Jack Studs (Opplagsstendere stopping cleanly under header, Byggforsk 523.251!), Sills & 2×48×198 Headers! */}
+            {/* Front Door header, king studs & jack studs -> Lars (0.48..0.56) */}
             <WorkerBuiltElement start={0.48} end={0.56} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[-1.7, 1.25, 3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
-              <mesh position={[-0.7, 1.25, 3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
+              <mesh position={[-1.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[-1.676, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
+              <mesh position={[-0.676, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[-0.724, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[-1.2, 2.18, 3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[1.1, 0.198, 0.198]} />
+                <boxGeometry args={[1.0, 0.198, 0.198]} />
               </mesh>
             </WorkerBuiltElement>
             {/* Front Living Room Window #1 -> Lars (0.56..0.64) & Window #2 -> Lars (0.64..0.72) */}
@@ -400,63 +402,55 @@ export const FramingSteps: React.FC<Props> = ({
               { cx: 3.4, start: 0.64, end: 0.72 },
             ].map(({ cx, start, end }) => (
               <WorkerBuiltElement key={`fw-${cx}`} start={start} end={end} active={anim5} seatOffset={[0, 0.12, 0]}>
-                <mesh position={[cx - 0.7, 1.25, 3.8]} material={mats.spruceWood} castShadow>
-                  <boxGeometry args={[0.096, 2.4, 0.198]} />
-                </mesh>
-                <mesh position={[cx + 0.7, 1.25, 3.8]} material={mats.spruceWood} castShadow>
-                  <boxGeometry args={[0.096, 2.4, 0.198]} />
-                </mesh>
+                <mesh position={[cx - 0.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+                <mesh position={[cx - 0.676, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
+                <mesh position={[cx + 0.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+                <mesh position={[cx + 0.676, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
                 <mesh position={[cx, 2.18, 3.8]} material={mats.spruceWood} castShadow>
-                  <boxGeometry args={[1.5, 0.198, 0.198]} />
+                  <boxGeometry args={[1.4, 0.198, 0.198]} />
                 </mesh>
                 <mesh position={[cx, 0.83, 3.8]} material={mats.spruceWood} castShadow>
-                  <boxGeometry args={[1.4, 0.048, 0.198]} />
+                  <boxGeometry args={[1.31, 0.048, 0.198]} />
                 </mesh>
               </WorkerBuiltElement>
             ))}
             {/* Kitchen back window (X = 2.0) -> Henrik (0.48..0.60) */}
             <WorkerBuiltElement start={0.48} end={0.6} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[1.2, 1.25, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
-              <mesh position={[2.8, 1.25, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
+              <mesh position={[1.176, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[1.224, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
+              <mesh position={[2.824, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[2.776, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[2.0, 2.18, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[1.7, 0.198, 0.198]} />
+                <boxGeometry args={[1.6, 0.198, 0.198]} />
               </mesh>
               <mesh position={[2.0, 0.98, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[1.6, 0.048, 0.198]} />
+                <boxGeometry args={[1.51, 0.048, 0.198]} />
               </mesh>
             </WorkerBuiltElement>
             {/* Bathroom back window (X = -3.1) -> Henrik (0.60..0.72) */}
             <WorkerBuiltElement start={0.6} end={0.72} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[-3.5, 1.25, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
-              <mesh position={[-2.7, 1.25, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 2.4, 0.198]} />
-              </mesh>
+              <mesh position={[-3.524, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[-3.476, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
+              <mesh position={[-2.676, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+              <mesh position={[-2.724, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[-3.1, 2.18, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.9, 0.198, 0.198]} />
+                <boxGeometry args={[0.8, 0.198, 0.198]} />
               </mesh>
               <mesh position={[-3.1, 1.28, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.8, 0.048, 0.198]} />
+                <boxGeometry args={[0.71, 0.048, 0.198]} />
               </mesh>
             </WorkerBuiltElement>
-            {/* East window header & jambs -> Eirik (0.48..0.72) */}
+            {/* East window header, king studs & shortened jack studs -> Eirik (0.48..0.72) */}
             <WorkerBuiltElement start={0.48} end={0.72} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[4.7, 1.25, -0.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 2.4, 0.096]} />
-              </mesh>
-              <mesh position={[4.7, 1.25, 0.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 2.4, 0.096]} />
-              </mesh>
+              <mesh position={[4.7, 1.25, -0.824]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
+              <mesh position={[4.7, 1.065, -0.776]} geometry={SHARED_FASTENER_GEOMS.jackStudZ} material={mats.spruceWood} castShadow />
+              <mesh position={[4.7, 1.25, 0.824]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
+              <mesh position={[4.7, 1.065, 0.776]} geometry={SHARED_FASTENER_GEOMS.jackStudZ} material={mats.spruceWood} castShadow />
               <mesh position={[4.7, 2.18, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 0.198, 1.7]} />
+                <boxGeometry args={[0.198, 0.198, 1.6]} />
               </mesh>
               <mesh position={[4.7, 0.83, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 0.048, 1.6]} />
+                <boxGeometry args={[0.198, 0.048, 1.51]} />
               </mesh>
             </WorkerBuiltElement>
 
@@ -578,7 +572,8 @@ export const FramingSteps: React.FC<Props> = ({
                 ))}
               </WorkerBuiltElement>
               <WorkerBuiltElement start={0.0} end={0.12} active={anim6} seatOffset={[0, 0.14, 0]}>
-                <group position={[4.5, 0, 0]}>
+                {/* East HUP 100×100 Steel Column aligned cleanly inside wall plane (X = 4.64, flush behind East window center mullion!) */}
+                <group position={[4.64, 0, 0]}>
                   <mesh position={[0, 1.28, 0]} material={mats.steelBeam} castShadow>
                     <boxGeometry args={[0.1, 2.54, 0.1]} />
                   </mesh>
@@ -714,11 +709,18 @@ export const FramingSteps: React.FC<Props> = ({
               <mesh position={[0, 2.66, -3.87]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[9.6, 0.223, 0.048]} />
               </mesh>
+              {/* Full-House Mid-Span Joist Blocking (Kubbing / Avstivning, Byggforsk 522.351) stiffens BOTH East & West floor spans! */}
               <mesh position={[1.9, 2.66, 1.9]} material={mats.spruceWood}>
                 <boxGeometry args={[5.5, 0.19, 0.045]} />
               </mesh>
               <mesh position={[1.9, 2.66, -1.9]} material={mats.spruceWood}>
                 <boxGeometry args={[5.5, 0.19, 0.045]} />
+              </mesh>
+              <mesh position={[-2.9, 2.66, -1.9]} material={mats.spruceWood}>
+                <boxGeometry args={[3.35, 0.19, 0.045]} />
+              </mesh>
+              <mesh position={[-4.15, 2.66, 1.9]} material={mats.spruceWood}>
+                <boxGeometry args={[1.05, 0.19, 0.045]} />
               </mesh>
             </WorkerBuiltElement>
 
@@ -760,9 +762,13 @@ export const FramingSteps: React.FC<Props> = ({
               </group>
             ) : (
               <group name="subfloor-sponplater">
+                {/* 22 mm Gulvspon Subfloor cleanly trimmed around Stairwell AND ≥ 100 mm clear of Masonry Elementpipe at (1.2, -0.6) (TEK17 § 11-8 / Byggforsk 552.135!) */}
                 {(
                   [
-                    { pos: [1.8, 2.785, 0] as [number, number, number], size: [6.0, 0.022, 7.7] as [number, number, number] },
+                    { pos: [-0.16, 2.785, 0] as [number, number, number], size: [2.08, 0.022, 7.7] as [number, number, number] },
+                    { pos: [3.16, 2.785, 0] as [number, number, number], size: [3.28, 0.022, 7.7] as [number, number, number] },
+                    { pos: [1.2, 2.785, -2.385] as [number, number, number], size: [0.64, 0.022, 2.93] as [number, number, number] },
+                    { pos: [1.2, 2.785, 1.785] as [number, number, number], size: [0.64, 0.022, 4.13] as [number, number, number] },
                     { pos: [-3.0, 2.785, -1.725] as [number, number, number], size: [3.6, 0.022, 4.25] as [number, number, number] },
                     { pos: [-3.0, 2.785, 3.125] as [number, number, number], size: [3.6, 0.022, 1.45] as [number, number, number] },
                     { pos: [-4.2, 2.785, 1.4] as [number, number, number], size: [1.2, 0.022, 2.0] as [number, number, number] },
@@ -871,6 +877,21 @@ export const FramingSteps: React.FC<Props> = ({
               <mesh position={[0, 4.18, 3.8]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[9.6, 0.096, 0.198]} />
               </mesh>
+              {/* 2nd-Floor Thermal-Bridge-Free L-Corner Interior Nailer Studs (48×98, Byggforsk 523.251!) */}
+              {[
+                [4.576, 3.65],
+                [-4.576, 3.65],
+                [4.576, -3.65],
+                [-4.576, -3.65],
+              ].map(([cx, cz], ci) => (
+                <mesh
+                  key={`klc-${ci}`}
+                  position={[cx, 3.5, cz]}
+                  geometry={SHARED_FASTENER_GEOMS.kneeCornerInner}
+                  material={mats.spruceWood}
+                  castShadow
+                />
+              ))}
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.5} end={0.58} active={anim7} seatOffset={[0, 0.1, 0]}>
               <mesh position={[0, 4.18, -3.8]} material={mats.spruceWood} castShadow>
@@ -919,19 +940,25 @@ export const FramingSteps: React.FC<Props> = ({
             <WorkerBuiltElement start={0.92} end={1.0} active={anim7} seatOffset={[0, 0.1, 0]}>
               {[4.7, -4.7].map((gx) => (
                 <React.Fragment key={`gw-${gx}`}>
+                  {/* 2nd-Floor Escape Window Header resting cleanly atop shortened inner Jack Studs (Opplagsstendere, Byggforsk 523.251!) */}
                   <mesh position={[gx, 4.72, 0]} material={mats.spruceWood} castShadow>
-                    <boxGeometry args={[0.198, 0.148, 1.24]} />
+                    <boxGeometry args={[0.198, 0.148, 1.2]} />
                   </mesh>
                   <mesh position={[gx, 3.48, 0]} material={mats.spruceWood} castShadow>
-                    <boxGeometry args={[0.198, 0.048, 1.2]} />
+                    <boxGeometry args={[0.198, 0.048, 1.12]} />
                   </mesh>
-                  {[-0.58, 0.58].map((jz, ji) => {
-                    const jambTopY = ridgeY - Math.abs(jz) * Math.tan(pitchRad) - 0.05;
+                  {[-1, 1].map((side, ji) => {
+                    const kingZ = side * 0.624;
+                    const jackZ = side * 0.576;
+                    const jambTopY = ridgeY - Math.abs(kingZ) * Math.tan(pitchRad) - 0.05;
                     const jambH = Math.max(1.8, jambTopY - 2.84);
                     return (
-                      <mesh key={`gj-${gx}-${ji}`} position={[gx, 2.84 + jambH / 2, jz]} material={mats.spruceWood} castShadow>
-                        <boxGeometry args={[0.198, jambH, 0.096]} />
-                      </mesh>
+                      <React.Fragment key={`gj-${gx}-${ji}`}>
+                        <mesh position={[gx, 2.84 + jambH / 2, kingZ]} material={mats.spruceWood} castShadow>
+                          <boxGeometry args={[0.198, jambH, 0.048]} />
+                        </mesh>
+                        <mesh position={[gx, 3.745, jackZ]} geometry={SHARED_FASTENER_GEOMS.gableJackStud} material={mats.spruceWood} castShadow />
+                      </React.Fragment>
                     );
                   })}
                   {([1, -1] as const).map((side) => {

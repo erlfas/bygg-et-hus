@@ -148,6 +148,12 @@ function getExteriorSideIndex(x: number, z: number): number {
 
 const PATH_CACHE = new Map<string, [number, number, number][]>();
 
+function cachePath(key: string, value: [number, number, number][]): [number, number, number][] {
+  if (PATH_CACHE.size > 400) PATH_CACHE.clear();
+  PATH_CACHE.set(key, value);
+  return value;
+}
+
 /**
  * Computes a guaranteed wall-free 3D polyline from `start` to `end` for the active house step!
  * Cached by coordinates + step so there is ZERO per-frame allocation.
@@ -170,9 +176,7 @@ export function computeWallSafePath(
 
   // Fast path: straight line is 100 % clear of all walls!
   if (!pathHitsAny(direct2D, obstacles)) {
-    const res: [number, number, number][] = [start, end];
-    PATH_CACHE.set(key, res);
-    return res;
+    return cachePath(key, [start, end]);
   }
 
   // Case A: Exterior worker walking around the outside of the framed building!
@@ -204,8 +208,7 @@ export function computeWallSafePath(
     const ccw = buildRingRoute(-1);
     const best = polylineLength2D(cw) <= polylineLength2D(ccw) ? cw : ccw;
     const res = best.map(([px, pz]) => [px, y, pz] as [number, number, number]);
-    PATH_CACHE.set(key, res);
-    return res;
+    return cachePath(key, res);
   }
 
   // Case B: Interior worker encountering an interior wall/glass/stove/stairwell -> shortest collision-free corner detour!
@@ -255,13 +258,10 @@ export function computeWallSafePath(
   if (candidates.length > 0) {
     candidates.sort((a, b) => polylineLength2D(a) - polylineLength2D(b));
     const res = candidates[0].map(([px, pz]) => [px, y, pz] as [number, number, number]);
-    PATH_CACHE.set(key, res);
-    return res;
+    return cachePath(key, res);
   }
 
-  const fallback: [number, number, number][] = [start, end];
-  PATH_CACHE.set(key, fallback);
-  return fallback;
+  return cachePath(key, [start, end]);
 }
 
 /**

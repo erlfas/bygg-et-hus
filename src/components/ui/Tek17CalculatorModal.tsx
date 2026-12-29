@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   CheckCircle2,
   CloudSnow,
@@ -36,6 +36,15 @@ export const Tek17CalculatorModal: React.FC<Tek17CalculatorModalProps> = ({
   onChangeEnergyParams,
   onInspectWall3D,
 }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const zone = CLIMATE_ZONES[climateZoneId];
@@ -53,7 +62,12 @@ export const Tek17CalculatorModal: React.FC<Tek17CalculatorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
@@ -187,6 +201,9 @@ export const Tek17CalculatorModal: React.FC<Tek17CalculatorModalProps> = ({
                   {res.estimatedKwhPerM2} / {res.tek17MaxKwhPerM2} kWh/m²·år
                 </span>
               </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
+                Forutsetter TEK17 § 14-2 (2) tiltakspakke: vindu-/dørareal ≤ 25 % av BRA, SFP ≤ 1,5 kW/(m³/s) og normalisert kuldebroverdi ≤ 0,05 W/(m²K).
+              </p>
             </div>
           </div>
 
