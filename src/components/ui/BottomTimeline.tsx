@@ -14,7 +14,7 @@ interface BottomTimelineProps {
   accentClass?: string;
 }
 
-export const BottomTimeline: React.FC<BottomTimelineProps> = ({
+export const BottomTimeline: React.FC<BottomTimelineProps> = React.memo(({
   items,
   currentStep,
   onSelectStep,
@@ -78,4 +78,4 @@ export const BottomTimeline: React.FC<BottomTimelineProps> = ({
       </button>
     </footer>
   );
-};
+});

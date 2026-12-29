@@ -6,8 +6,11 @@ const ghostMaterialCache = new WeakMap<THREE.Material, THREE.Material>();
 export function syncGhostClippingPlanes(orig: THREE.Material, planes: THREE.Plane[]) {
   const cached = ghostMaterialCache.get(orig);
   if (cached) {
+    const prevCount = cached.clippingPlanes?.length ?? 0;
     cached.clippingPlanes = planes;
-    cached.needsUpdate = true;
+    if (prevCount !== planes.length) {
+      cached.needsUpdate = true;
+    }
   }
 }
 
@@ -24,9 +27,13 @@ function getGhostMaterial(orig: THREE.Material): THREE.Material {
     ghostMaterialCache.set(orig, clone);
     cached = clone;
   }
-  // Keep clipping planes synchronized with the original material!
-  cached.clippingPlanes = orig.clippingPlanes;
-  cached.needsUpdate = true;
+  // Keep clipping planes synchronized with zero unnecessary shader recompiles!
+  const prevCount = cached.clippingPlanes?.length ?? 0;
+  const nextPlanes = orig.clippingPlanes ?? [];
+  cached.clippingPlanes = nextPlanes;
+  if (prevCount !== nextPlanes.length) {
+    cached.needsUpdate = true;
+  }
   return cached;
 }
 

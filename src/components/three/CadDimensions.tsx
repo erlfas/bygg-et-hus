@@ -40,7 +40,7 @@ const DimLine: React.FC<DimLineProps> = ({
       <Line points={[start, end]} color={color} lineWidth={1.6} />
       <Line points={makeTick(start)} color={color} lineWidth={1.6} />
       <Line points={makeTick(end)} color={color} lineWidth={1.6} />
-      <Html position={mid} center zIndexRange={[15, 0]}>
+      <Html position={mid} center zIndexRange={[11, 0]}>
         <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400/60 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200 shadow-md">
           {label}
         </div>
@@ -49,7 +49,7 @@ const DimLine: React.FC<DimLineProps> = ({
   );
 };
 
-export const CadDimensions: React.FC<CadDimensionsProps> = ({
+export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
   currentStep,
   visible,
   climateZone,
@@ -148,4 +148,4 @@ export const CadDimensions: React.FC<CadDimensionsProps> = ({
       )}
     </group>
   );
-};
+});

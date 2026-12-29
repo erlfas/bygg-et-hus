@@ -1,8 +1,15 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
-import { createHouseMaterials } from './materials';
+import { createHouseMaterials, disposeHouseMaterials } from './materials';
+
+// Shared GPU geometries for Floor-Pour Simulator steel mesh bars & floor joists
+const SHARED_SIM_GEOMS = {
+  meshX: new THREE.BoxGeometry(0.006, 0.006, 2.15),
+  meshZ: new THREE.BoxGeometry(2.15, 0.006, 0.006),
+  joist: new THREE.BoxGeometry(0.048, 0.2, 2.4),
+};
 
 const DRAIN_X = -0.65;
 const DRAIN_Z = -0.65;
@@ -45,19 +52,27 @@ function useSlopedFloorGeometry(
   visualScale: number,
   simulateDefect: boolean
 ): THREE.BufferGeometry {
-  return useMemo(() => {
-    const geom = new THREE.PlaneGeometry(size, size, 48, 48);
-    geom.rotateX(-Math.PI / 2);
-    const pos = geom.attributes.position;
+  const geom = useMemo(() => {
+    const g = new THREE.PlaneGeometry(size, size, 48, 48);
+    g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
       const vy = getFloorSlopeY(vx, vz, visualScale, simulateDefect);
       pos.setY(i, vy);
     }
-    geom.computeVertexNormals();
-    return geom;
+    g.computeVertexNormals();
+    return g;
   }, [size, visualScale, simulateDefect]);
+
+  useEffect(() => {
+    return () => {
+      geom.dispose();
+    };
+  }, [geom]);
+
+  return geom;
 }
 
 /**
@@ -168,7 +183,7 @@ const WaterTestSimulation: React.FC<{
             <ringGeometry args={[0.31, 0.35, 32]} />
             <meshBasicMaterial color="#f43f5e" />
           </mesh>
-          <Html position={[0, 0.14, 0]} center zIndexRange={[25, 0]}>
+          <Html position={[0, 0.14, 0]} center zIndexRange={[13, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded-md border border-rose-400 bg-rose-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 shadow-lg">
               ⚠️ MOTFALL: Vann samler seg i dam! (Ikke godkjent)
             </div>
@@ -187,7 +202,7 @@ interface FloorPourSimulatorSceneProps {
   showCallouts: boolean;
 }
 
-export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = ({
+export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = React.memo(({
   stage,
   stageProgress,
   exaggeratedSlope,
@@ -195,6 +210,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
   showCallouts,
 }) => {
   const mats = useMemo(() => createHouseMaterials(), []);
+  useEffect(() => () => disposeHouseMaterials(mats), [mats]);
   const visualScale = exaggeratedSlope ? 3.2 : 1.0;
 
   // True sloped 3D meshes for screed, membrane, and finished tiles
@@ -276,9 +292,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
       {/* ================================================================= */}
       <group name="room-shell">
         {joistXs.map((x) => (
-          <mesh key={`j-${x}`} position={[x, -0.14, 0]} material={mats.spruceWood}>
-            <boxGeometry args={[0.048, 0.2, 2.4]} />
-          </mesh>
+          <mesh key={`j-${x}`} position={[x, -0.14, 0]} geometry={SHARED_SIM_GEOMS.joist} material={mats.spruceWood} />
         ))}
         {/* 22 mm P6 Gulvspon */}
         <mesh position={[0, -0.02, 0]} material={mats.subfloorWood} receiveShadow>
@@ -293,12 +307,15 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
           <boxGeometry args={[0.06, 1.4, 2.38]} />
           <meshStandardMaterial color="#86a889" roughness={0.88} />
         </mesh>
-        {/* Shower veggbokser (cc 150) & thermostat conduit on back wall */}
-        <mesh position={[-0.725, 0.95, -1.13]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexRed}>
-          <cylinderGeometry args={[0.026, 0.026, 0.08, 12]} />
+        {/* Shower veggbokser (cc 150) mounted on galvanized bracket + thermostat conduit box on back wall */}
+        <mesh position={[-0.65, 0.95, -1.148]} material={mats.galvanizedSteel}>
+          <boxGeometry args={[0.24, 0.07, 0.012]} />
         </mesh>
-        <mesh position={[-0.575, 0.95, -1.13]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
-          <cylinderGeometry args={[0.026, 0.026, 0.08, 12]} />
+        <mesh position={[-0.725, 0.95, -1.125]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexRed}>
+          <cylinderGeometry args={[0.024, 0.024, 0.055, 12]} />
+        </mesh>
+        <mesh position={[-0.575, 0.95, -1.125]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
+          <cylinderGeometry args={[0.024, 0.024, 0.055, 12]} />
         </mesh>
         <mesh position={[0.92, 0.85, -1.14]} material={mats.windowFrame}>
           <boxGeometry args={[0.1, 0.1, 0.04]} />
@@ -356,12 +373,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
         <group position={[0, (1 - p(3)) * 0.3, 0]} name="sim-stage-3-mesh">
           {Array.from({ length: 12 }, (_, i) => -1.05 + i * 0.19).map((pos) => (
             <React.Fragment key={`m-${pos}`}>
-              <mesh position={[pos, 0.006, 0]} material={mats.rebar}>
-                <boxGeometry args={[0.006, 0.006, 2.15]} />
-              </mesh>
-              <mesh position={[0, 0.008, pos]} material={mats.rebar}>
-                <boxGeometry args={[2.15, 0.006, 0.006]} />
-              </mesh>
+              <mesh position={[pos, 0.006, 0]} geometry={SHARED_SIM_GEOMS.meshX} material={mats.rebar} />
+              <mesh position={[0, 0.008, pos]} geometry={SHARED_SIM_GEOMS.meshZ} material={mats.rebar} />
             </React.Fragment>
           ))}
         </group>
@@ -409,8 +422,59 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
             color="#a855f7"
             lineWidth={4.5}
           />
+          {/* Watertight black rubber end-plug sealing K-rør tip against screed ingress */}
+          <mesh
+            position={[0.52, 0.025, -0.05 - (1 - p(5)) * 0.7]}
+            rotation={[Math.PI / 2, 0, 0]}
+            material={mats.windowFrame}
+          >
+            <cylinderGeometry args={[0.013, 0.013, 0.026, 10]} />
+          </mesh>
+          {/* Physical Digital Insulation Tester (Megger 500V DC) & Red/Black Test Leads on Stage 5! */}
+          {stage === 5 && (
+            <group name="digital-megger-tester">
+              <group position={[0.76, 0.036, -0.52]} rotation={[0, -0.35, 0]}>
+                {/* Yellow ruggedized rubber instrument casing */}
+                <mesh castShadow>
+                  <boxGeometry args={[0.14, 0.048, 0.22]} />
+                  <meshStandardMaterial color="#eab308" roughness={0.4} />
+                </mesh>
+                {/* Dark bezel & glowing green LCD (> 500 MΩ PASS) */}
+                <mesh position={[0, 0.026, -0.035]} material={mats.windowFrame}>
+                  <boxGeometry args={[0.105, 0.008, 0.095]} />
+                </mesh>
+                <mesh position={[0, 0.031, -0.035]}>
+                  <boxGeometry args={[0.088, 0.004, 0.072]} />
+                  <meshStandardMaterial color="#4ade80" emissive="#22c55e" emissiveIntensity={1.6} toneMapped={false} />
+                </mesh>
+                {/* Rotary 500V DC selector dial */}
+                <mesh position={[0, 0.029, 0.045]} material={mats.windowFrame}>
+                  <cylinderGeometry args={[0.028, 0.03, 0.012, 14]} />
+                </mesh>
+              </group>
+              {/* Clearly separated Bright Red (+) and Black (PE) test leads clipped to heating cable cold-lead */}
+              <Line
+                points={[
+                  [0.69, 0.055, -0.59],
+                  [0.64, 0.14, -0.84],
+                  [0.88, 0.72, -1.05],
+                ]}
+                color="#f43f5e"
+                lineWidth={3.5}
+              />
+              <Line
+                points={[
+                  [0.82, 0.055, -0.61],
+                  [0.94, 0.11, -0.82],
+                  [0.95, 0.7, -1.05],
+                ]}
+                color="#0f172a"
+                lineWidth={3.0}
+              />
+            </group>
+          )}
           {stage === 5 && showCallouts && (
-            <Html position={[0.52, 0.16, -0.15]} center zIndexRange={[20, 0]}>
+            <Html position={[0.14, 0.18, 0.22]} center zIndexRange={[12, 0]}>
               <div className="pointer-events-none whitespace-nowrap rounded-md border border-purple-400 bg-slate-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-purple-200 shadow-lg">
                 16 mm K-rør (tett ende) · Megger: &gt; 500 MΩ OK!
               </div>
@@ -424,6 +488,27 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
       {/* ================================================================= */}
       {stage === 6 && (
         <group name="sim-stage-6-laser-pins">
+          {/* Physical 360° Green Cross-Laser Unit on Mini Floor Tripod at unobstructed right-rear corner (+0.92, -0.88) */}
+          <group position={[0.92, 0, -0.88]}>
+            {[0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((ang, li) => (
+              <mesh
+                key={li}
+                position={[Math.cos(ang) * 0.055, 0.1, Math.sin(ang) * 0.055]}
+                rotation={[Math.sin(ang) * 0.28, 0, -Math.cos(ang) * 0.28]}
+              >
+                <cylinderGeometry args={[0.008, 0.01, 0.22, 8]} />
+                <meshStandardMaterial color="#eab308" metalness={0.5} roughness={0.35} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.21, 0]} castShadow>
+              <boxGeometry args={[0.09, 0.1, 0.09]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} />
+            </mesh>
+            <mesh position={[0, 0.24, 0]}>
+              <cylinderGeometry args={[0.036, 0.036, 0.04, 14]} />
+              <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={2.2} toneMapped={false} />
+            </mesh>
+          </group>
           {/* Glowing 360° Green Cross-Laser Horizontal Reference Plane */}
           <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[2.4, 2.4]} />
@@ -447,8 +532,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
                   <meshBasicMaterial color="#4ade80" />
                 </mesh>
                 {showCallouts && p(6) > 0.4 && (
-                  <Html position={[0, pinH + 0.08, 0]} center zIndexRange={[20, 0]}>
-                    <div className="pointer-events-none whitespace-nowrap rounded border border-emerald-400/70 bg-slate-950/92 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 shadow">
+                  <Html position={[0, pinH + 0.08, 0]} center zIndexRange={[12, 0]}>
+                    <div className="pointer-events-none whitespace-nowrap rounded border border-emerald-400 bg-slate-950 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200 shadow-lg">
                       {pin.tag}
                     </div>
                   </Html>
@@ -485,14 +570,27 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
             <boxGeometry args={[0.04, Math.max(0.01, screedBaseY * screedP), 2.3]} />
           </mesh>
 
-          {/* Animated Aluminum Rettholt (Screed Bar) pivoting radially around Drain! */}
+          {/* Animated Aluminum Rettholt (Screed Bar) with Spirit Level Vial + Fresh Mortar Wave! */}
           {stage === 7 && (
             <group position={[DRAIN_X, screedBaseY + 0.035, DRAIN_Z]} rotation={[0, rettholtAngle, 0]}>
               <mesh position={[0.48, 0.025, 0]} rotation={[0, 0, 0.02 * visualScale]} material={mats.galvanizedSteel} castShadow>
                 <boxGeometry args={[0.98, 0.075, 0.025]} />
               </mesh>
+              {/* Fresh wet screed mortar ridge pitched to match rettholt slope */}
+              <mesh
+                position={[0.48, -0.008, -0.032]}
+                rotation={[0, 0, Math.PI / 2 + 0.02 * visualScale]}
+                material={mats.ringmurFront}
+              >
+                <cylinderGeometry args={[0.022, 0.026, 0.92, 10]} />
+              </mesh>
+              {/* Green spirit-level vial (vaterlibelle) on top edge of rettholt */}
+              <mesh position={[0.48, 0.072, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.01, 0.01, 0.075, 10]} />
+                <meshStandardMaterial color="#a3e635" emissive="#84cc16" emissiveIntensity={0.8} />
+              </mesh>
               {showCallouts && (
-                <Html position={[0.6, 0.14, 0]} center zIndexRange={[20, 0]}>
+                <Html position={[0.6, 0.14, 0]} center zIndexRange={[12, 0]}>
                   <div className="pointer-events-none whitespace-nowrap rounded border border-amber-400 bg-slate-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 shadow">
                     Rettholt trekker 1:50 skålfall → sluk
                   </div>
@@ -524,7 +622,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
             <boxGeometry args={[1.05, 0.075 * p(8), 0.07]} />
           </mesh>
           {stage === 8 && showCallouts && (
-            <Html position={[0.25, screedBaseY + 0.24, 1.13]} center zIndexRange={[20, 0]}>
+            <Html position={[0.25, screedBaseY + 0.24, 1.13]} center zIndexRange={[12, 0]}>
               <div className="pointer-events-none whitespace-nowrap rounded border border-cyan-400 bg-slate-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-300 shadow">
                 25 mm vanntett oppkant ved dør (§ 13-15)
               </div>
@@ -616,19 +714,29 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
       {/* ================================================================= */}
       {stage >= 11 && (
         <group name="sim-stage-11-tiles-silicone">
-          {/* Sloped Porcelain Floor Tiles conforming to exact 1:50 & 1:100 floor! */}
+          {/* Sloped Porcelain Floor Tiles conforming to exact 1:50 & 1:100 floor with PBR bump grout lines! */}
           <mesh position={[0, tileBaseY, 0]} geometry={slopedTileGeom} receiveShadow>
             <meshStandardMaterial
               map={mats.wetroomTile.map}
-              roughness={0.35}
+              bumpMap={mats.wetroomTile.bumpMap}
+              bumpScale={0.016}
+              roughness={0.26}
+              metalness={0.06}
               transparent={stage === 11 && tileP < 0.95}
               opacity={stage === 11 ? 0.35 + tileP * 0.65 : 1}
             />
           </mesh>
-          {/* Stainless Drain Grate flush -1.5 mm at drain low point */}
-          <mesh position={[DRAIN_X, tileBaseY + 0.004, DRAIN_Z]} material={mats.boltSteel} castShadow>
-            <boxGeometry args={[0.18, 0.012, 0.18]} />
-          </mesh>
+          {/* Slotted Stainless Drain Grate flush -1.5 mm at drain low point */}
+          <group position={[DRAIN_X, tileBaseY + 0.004, DRAIN_Z]}>
+            <mesh material={mats.boltSteel} castShadow>
+              <boxGeometry args={[0.19, 0.012, 0.19]} />
+            </mesh>
+            {[-0.06, -0.03, 0, 0.03, 0.06].map((sz, i) => (
+              <mesh key={`sslot-${i}`} position={[0, 0.0068, sz]} material={mats.windowFrame}>
+                <boxGeometry args={[0.145, 0.003, 0.012]} />
+              </mesh>
+            ))}
+          </group>
           {/* Wall tiles */}
           <mesh position={[0, 0.68, -1.125]} material={mats.wetroomTile} receiveShadow>
             <boxGeometry args={[2.3, 1.32, 0.016]} />
@@ -661,4 +769,4 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = (
       )}
     </group>
   );
-};
+});

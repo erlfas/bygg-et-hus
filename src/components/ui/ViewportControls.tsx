@@ -35,6 +35,7 @@ import { BathroomStep } from '../../data/bathroomGuideSteps';
 import { BathroomOverlays } from '../three/BathroomGuideScene';
 import { FLOOR_SIM_STAGES, FloorSimStage } from '../../data/floorPourStages';
 import { HOUSE_STEP_MICRO_PHASES } from '../../data/stepMicroPhases';
+import { liveBuildSync } from '../three/constructionSync';
 
 interface ViewportControlsProps {
   mode: 'house' | 'bathroom' | 'floorsim' | 'macro';
@@ -158,6 +159,13 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
   onOpenCalculator,
 }) => {
   const [openMenu, setOpenMenu] = useState<'none' | 'layers' | 'cutaway'>('none');
+  const [microSpeed, setMicroSpeed] = useState<number>(1);
+
+  const cycleMicroSpeed = () => {
+    const next = microSpeed === 1 ? 2 : microSpeed === 2 ? 0.5 : 1;
+    setMicroSpeed(next);
+    liveBuildSync.speed = next;
+  };
 
   if (mode === 'floorsim') {
     return (
@@ -755,6 +763,13 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
               >
                 <RotateCcw className="h-3 w-3" />
                 På nytt
+              </button>
+              <button
+                onClick={cycleMicroSpeed}
+                title="Endre byggehastighet (0,5× / 1× / 2×)"
+                className="rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 hover:border-amber-400 hover:text-amber-200"
+              >
+                {microSpeed}×
               </button>
             </div>
             <input

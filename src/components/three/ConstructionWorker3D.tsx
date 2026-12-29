@@ -14,6 +14,161 @@ import {
   resolveCustomModelUrl,
 } from './GlbWorkerModel';
 import { liveBuildSync } from './constructionSync';
+import { HOUSE_STEP_MICRO_PHASES } from '../../data/stepMicroPhases';
+import {
+  CarriedMaterialType,
+  DynamicWorkerPose,
+  getHouseWorkerBuildTrack,
+} from '../../data/workerBuildTracks';
+
+// Shared module-level materials for carried 3D props & tools (zero material recompiles on tool/carry switch!)
+const CARRY_MATS = {
+  timber: new THREE.MeshStandardMaterial({ color: '#d8a665', roughness: 0.78 }),
+  beam: new THREE.MeshStandardMaterial({ color: '#c99552', roughness: 0.76 }),
+  batten: new THREE.MeshStandardMaterial({ color: '#dfb072', roughness: 0.76 }),
+  metal: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.25 }),
+  bolt: new THREE.MeshStandardMaterial({ color: '#eef2f6', metalness: 0.94, roughness: 0.18 }),
+  pipe: new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35 }),
+  rebar: new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.85, roughness: 0.32 }),
+  insulation: new THREE.MeshStandardMaterial({ color: '#e5be43', roughness: 0.95 }),
+  board: new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.78 }),
+  oak: new THREE.MeshStandardMaterial({ color: '#c29156', roughness: 0.5 }),
+  frame: new THREE.MeshStandardMaterial({ color: '#1e2530', roughness: 0.35, metalness: 0.4 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, roughness: 0.08 }),
+  tile: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.32 }),
+};
+
+// Pooled materials for HandheldTool, WorkTrestle & Active Joint Contact Pulse Ring (zero shader churn!)
+const TOOL_MATS = {
+  drillYellow: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.32, metalness: 0.12 }),
+  darkBody: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55 }),
+  gripSlate: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65 }),
+  chrome: new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.92, roughness: 0.18 }),
+  hammerWood: new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.72 }),
+  steelHead: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.9, roughness: 0.2 }),
+  pipeRed: new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.45, roughness: 0.35 }),
+  wrenchSteel: new THREE.MeshStandardMaterial({ color: '#d1d5db', metalness: 0.9, roughness: 0.22 }),
+  rollerBlue: new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.45 }),
+  measureYellow: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.38 }),
+  screenCyan: new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.85 }),
+  tabletGlow: new THREE.MeshStandardMaterial({ color: '#bae6fd', emissive: '#38bdf8', emissiveIntensity: 0.65 }),
+  liquid: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', transparent: true, opacity: 0.78, roughness: 0.08 }),
+  trestleDeck: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.65, roughness: 0.35 }),
+  trestleStripe: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.45 }),
+  trestleLeg: new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.82, roughness: 0.28 }),
+  contactRing: new THREE.MeshBasicMaterial({
+    color: '#fbbf24',
+    transparent: true,
+    opacity: 0.75,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  }),
+};
+const SHARED_CONTACT_RING_GEOM = new THREE.RingGeometry(0.065, 0.115, 24);
+
+/**
+ * Real 3D construction material visibly carried in BOTH hands while the worker walks to the next piece!
+ */
+const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) => {
+  switch (type) {
+    case 'timber':
+      return (
+        <group position={[0, 0.14, 0.28]} rotation={[0.18, 0, 0.25]}>
+          <mesh material={CARRY_MATS.timber} castShadow>
+            <boxGeometry args={[0.055, 1.35, 0.14]} />
+          </mesh>
+        </group>
+      );
+    case 'beam':
+      return (
+        <group position={[0, 0.16, 0.26]} rotation={[0.08, 0.12, Math.PI / 2 - 0.18]}>
+          <mesh material={CARRY_MATS.beam} castShadow>
+            <boxGeometry args={[0.07, 1.65, 0.16]} />
+          </mesh>
+        </group>
+      );
+    case 'batten':
+      return (
+        <group position={[0, 0.14, 0.26]} rotation={[0.12, 0.1, Math.PI / 2 - 0.14]}>
+          <mesh material={CARRY_MATS.batten} castShadow>
+            <boxGeometry args={[0.036, 1.35, 0.048]} />
+          </mesh>
+        </group>
+      );
+    case 'bolt':
+      return (
+        <group position={[0.12, 0.12, 0.26]}>
+          <mesh material={CARRY_MATS.metal} castShadow>
+            <boxGeometry args={[0.14, 0.08, 0.12]} />
+          </mesh>
+          <mesh position={[0, 0.06, 0]} material={CARRY_MATS.bolt}>
+            <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
+          </mesh>
+        </group>
+      );
+    case 'pipe':
+      return (
+        <group position={[0, 0.16, 0.26]} rotation={[0, 0, Math.PI / 2 - 0.12]}>
+          <mesh material={CARRY_MATS.pipe} castShadow>
+            <cylinderGeometry args={[0.028, 0.028, 1.35, 10]} />
+          </mesh>
+        </group>
+      );
+    case 'rebar':
+      return (
+        <group position={[0, 0.16, 0.26]} rotation={[0, 0, Math.PI / 2 - 0.1]}>
+          <mesh material={CARRY_MATS.rebar} castShadow>
+            <cylinderGeometry args={[0.014, 0.014, 1.5, 8]} />
+          </mesh>
+        </group>
+      );
+    case 'insulation':
+      return (
+        <group position={[0, 0.18, 0.3]}>
+          <mesh material={CARRY_MATS.insulation} castShadow>
+            <boxGeometry args={[0.56, 0.42, 0.18]} />
+          </mesh>
+        </group>
+      );
+    case 'board':
+      return (
+        <group position={[0, 0.18, 0.3]}>
+          <mesh material={CARRY_MATS.board} castShadow>
+            <boxGeometry args={[0.64, 0.46, 0.03]} />
+          </mesh>
+        </group>
+      );
+    case 'tread':
+      return (
+        <group position={[0, 0.14, 0.28]}>
+          <mesh material={CARRY_MATS.oak} castShadow>
+            <boxGeometry args={[0.68, 0.042, 0.24]} />
+          </mesh>
+        </group>
+      );
+    case 'window':
+      return (
+        <group position={[0, 0.24, 0.32]}>
+          <mesh material={CARRY_MATS.frame} castShadow>
+            <boxGeometry args={[0.62, 0.56, 0.07]} />
+          </mesh>
+          <mesh material={CARRY_MATS.glass}>
+            <boxGeometry args={[0.52, 0.46, 0.076]} />
+          </mesh>
+        </group>
+      );
+    case 'tile':
+      return (
+        <group position={[0, 0.14, 0.28]}>
+          <mesh material={CARRY_MATS.tile} castShadow>
+            <boxGeometry args={[0.4, 0.025, 0.4]} />
+          </mesh>
+        </group>
+      );
+    default:
+      return null;
+  }
+};
 
 /**
  * High-detail handheld 3D tool attached to the worker's right wrist (with spinning drill chuck!)
@@ -33,120 +188,100 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
     case 'drill':
       return (
         <group position={[0, -0.02, 0.09]} rotation={[0.15, 0, 0]}>
-          <mesh position={[0, 0.04, 0.03]} castShadow>
+          <mesh position={[0, 0.04, 0.03]} material={TOOL_MATS.drillYellow} castShadow>
             <boxGeometry args={[0.055, 0.068, 0.16]} />
-            <meshStandardMaterial color="#facc15" roughness={0.32} metalness={0.12} />
           </mesh>
-          <mesh position={[0, 0.04, -0.04]}>
+          <mesh position={[0, 0.04, -0.04]} material={TOOL_MATS.darkBody}>
             <boxGeometry args={[0.058, 0.072, 0.03]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.6} />
           </mesh>
-          <mesh position={[0, -0.04, 0]}>
+          <mesh position={[0, -0.04, 0]} material={TOOL_MATS.gripSlate}>
             <boxGeometry args={[0.04, 0.11, 0.044]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.6} />
           </mesh>
-          <mesh position={[0, -0.1, 0.015]}>
+          <mesh position={[0, -0.1, 0.015]} material={TOOL_MATS.darkBody}>
             <boxGeometry args={[0.068, 0.044, 0.098]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.48} />
           </mesh>
-          <mesh ref={bitRef} position={[0, 0.04, 0.15]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh ref={bitRef} position={[0, 0.04, 0.15]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.chrome}>
             <cylinderGeometry args={[0.011, 0.014, 0.11, 6]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.18} />
           </mesh>
         </group>
       );
     case 'hammer':
       return (
         <group position={[0, 0.02, 0.11]} rotation={[0.28, 0, 0]}>
-          <mesh position={[0, 0.1, 0]}>
+          <mesh position={[0, 0.1, 0]} material={TOOL_MATS.hammerWood}>
             <cylinderGeometry args={[0.014, 0.016, 0.34, 8]} />
-            <meshStandardMaterial color="#b45309" roughness={0.72} />
           </mesh>
-          <mesh position={[0, -0.02, 0]}>
+          <mesh position={[0, -0.02, 0]} material={TOOL_MATS.gripSlate}>
             <cylinderGeometry args={[0.018, 0.018, 0.13, 8]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.8} />
           </mesh>
-          <mesh position={[0, 0.26, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.26, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
             <cylinderGeometry args={[0.022, 0.022, 0.14, 10]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.2} />
           </mesh>
         </group>
       );
     case 'pipe':
       return (
         <group position={[0, 0, 0.11]} rotation={[0.28, 0, 0]}>
-          <mesh position={[0, 0.04, 0.08]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.04, 0.08]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.pipeRed}>
             <boxGeometry args={[0.028, 0.34, 0.04]} />
-            <meshStandardMaterial color="#dc2626" metalness={0.45} roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0.05, 0.25]}>
+          <mesh position={[0, 0.05, 0.25]} material={TOOL_MATS.wrenchSteel}>
             <boxGeometry args={[0.038, 0.095, 0.062]} />
-            <meshStandardMaterial color="#d1d5db" metalness={0.9} roughness={0.22} />
           </mesh>
         </group>
       );
     case 'trowel':
       return (
         <group position={[0, -0.02, 0.13]}>
-          <mesh position={[0, 0.03, 0]}>
+          <mesh position={[0, 0.03, 0]} material={TOOL_MATS.gripSlate}>
             <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
-            <meshStandardMaterial color="#1e293b" />
           </mesh>
-          <mesh position={[0, -0.01, 0.1]}>
+          <mesh position={[0, -0.01, 0.1]} material={TOOL_MATS.chrome}>
             <boxGeometry args={[0.135, 0.008, 0.24]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.18} />
           </mesh>
         </group>
       );
     case 'roller':
       return (
         <group position={[0, -0.05, 0.2]} rotation={[0.52, 0, 0]}>
-          <mesh position={[0, 0, 0.22]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0, 0.22]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
             <cylinderGeometry args={[0.012, 0.012, 0.65, 8]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.25} />
           </mesh>
-          <mesh position={[0, 0, 0.56]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[0, 0, 0.56]} rotation={[0, 0, Math.PI / 2]} material={TOOL_MATS.rollerBlue}>
             <cylinderGeometry args={[0.04, 0.04, 0.23, 14]} />
-            <meshStandardMaterial color="#0284c7" roughness={0.55} />
           </mesh>
         </group>
       );
     case 'measure':
       return (
         <group position={[0, 0, 0.11]} rotation={[-0.35, 0, 0]}>
-          <mesh>
+          <mesh material={TOOL_MATS.measureYellow}>
             <boxGeometry args={[0.092, 0.155, 0.036]} />
-            <meshStandardMaterial color="#eab308" roughness={0.38} />
           </mesh>
-          <mesh position={[0, 0.03, 0.02]}>
+          <mesh position={[0, 0.03, 0.02]} material={TOOL_MATS.screenCyan}>
             <boxGeometry args={[0.07, 0.054, 0.006]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.85} />
           </mesh>
         </group>
       );
     case 'pour':
       return (
         <group position={[0, -0.04, 0.18]} rotation={[0.65, 0, 0]}>
-          <mesh>
+          <mesh material={TOOL_MATS.rollerBlue}>
             <cylinderGeometry args={[0.11, 0.085, 0.22, 16]} />
-            <meshStandardMaterial color="#0284c7" roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0.18, 0.07]} rotation={[0.4, 0, 0]}>
+          <mesh position={[0, 0.18, 0.07]} rotation={[0.4, 0, 0]} material={TOOL_MATS.liquid}>
             <cylinderGeometry args={[0.022, 0.014, 0.24, 10]} />
-            <meshPhysicalMaterial color="#38bdf8" transparent opacity={0.78} roughness={0.08} />
           </mesh>
         </group>
       );
     default:
       return (
         <group position={[0, 0.02, 0.13]} rotation={[-0.5, 0, 0]}>
-          <mesh>
+          <mesh material={TOOL_MATS.gripSlate}>
             <boxGeometry args={[0.18, 0.24, 0.018]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0, 0.012]}>
+          <mesh position={[0, 0, 0.012]} material={TOOL_MATS.tabletGlow}>
             <boxGeometry args={[0.15, 0.2, 0.005]} />
-            <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={0.65} />
           </mesh>
         </group>
       );
@@ -155,12 +290,13 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
 
 /**
  * Multi-Particle 3D Physics Burst (metal sparks, sawdust chips, membrane/water splashes!)
+ * Emits directly at the exact workpiece contact point (never floating in empty air!).
  */
-const WorkParticles3D: React.FC<{ action: WorkerAction; active: boolean; kneeling: boolean }> = ({
-  action,
-  active,
-  kneeling,
-}) => {
+const WorkParticles3D: React.FC<{
+  action: WorkerAction;
+  active: boolean;
+  pose: DynamicWorkerPose;
+}> = ({ action, active, pose }) => {
   const COUNT = 12;
   const instRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -169,7 +305,7 @@ const WorkParticles3D: React.FC<{ action: WorkerAction; active: boolean; kneelin
       Array.from({ length: COUNT }, (_, i) => ({
         vx: (((i * 37) % 100) / 100 - 0.5) * 0.85,
         vy: 0.45 + (((i * 53) % 100) / 100) * 0.75,
-        vz: 0.2 + (((i * 71) % 100) / 100) * 0.65,
+        vz: 0.18 + (((i * 71) % 100) / 100) * 0.55,
         phase: (i / COUNT) * 0.8,
       })),
     []
@@ -196,7 +332,7 @@ const WorkParticles3D: React.FC<{ action: WorkerAction; active: boolean; kneelin
     const inst = instRef.current;
     if (!inst) return;
     const tBase = state.clock.elapsedTime;
-    const originY = kneeling ? 0.32 : 0.94;
+    const originY = pose === 'kneel' ? 0.24 : pose === 'reach' ? 1.72 : 1.05;
 
     for (let i = 0; i < COUNT; i++) {
       if (!shouldEmit) {
@@ -204,12 +340,12 @@ const WorkParticles3D: React.FC<{ action: WorkerAction; active: boolean; kneelin
       } else {
         const s = seeds[i];
         const age = (tBase * 1.45 + s.phase) % 0.8;
-        const px = 0.14 + s.vx * age;
+        const px = 0.08 + s.vx * age;
         const py = originY + s.vy * age - 1.9 * age * age;
-        const pz = 0.42 + s.vz * age;
+        const pz = 0.46 + s.vz * age;
         const fade = Math.max(0, 1 - age / 0.8);
         dummy.position.set(px, Math.max(0.03, py), pz);
-        dummy.scale.setScalar(0.018 * fade);
+        dummy.scale.setScalar(0.025 * fade);
         dummy.rotation.set(age * 6, age * 8, 0);
       }
       dummy.updateMatrix();
@@ -230,14 +366,23 @@ interface WorkerProps {
   assignment: WorkerAssignment;
   showBubbles: boolean;
   indexOffset?: number;
+  houseStep?: number;
 }
 
 const FEMALE_NAMES = new Set(['Maja', 'Ingrid', 'Kari']);
+
+// Zero-GC pre-allocated scratch vectors reused across 60 FPS useFrame loops!
+const _vPrev = new THREE.Vector3();
+const _vNext = new THREE.Vector3();
+const _vTarget = new THREE.Vector3();
+const _vGoal = new THREE.Vector3();
+const _vDelta = new THREE.Vector3();
 
 export const ConstructionWorker3D: React.FC<WorkerProps> = ({
   assignment,
   showBubbles,
   indexOffset = 0,
+  houseStep,
 }) => {
   const style = TRADE_STYLES[assignment.trade];
   const scale = assignment.scale ?? 1.0;
@@ -263,13 +408,22 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
   const rightHipRef = useRef<THREE.Group | null>(null);
   const rightKneeRef = useRef<THREE.Group | null>(null);
   const plumbobRef = useRef<THREE.Mesh | null>(null);
+  const contactRingRef = useRef<THREE.Mesh | null>(null);
+
+  const houseTrack = useMemo(
+    () => (typeof houseStep === 'number' ? getHouseWorkerBuildTrack(houseStep, indexOffset) : []),
+    [houseStep, indexOffset]
+  );
 
   const wpState = useRef({
     wpIdx: 0,
+    lastTrackSegIdx: -1,
     completedCount: 0,
     phase: 'work' as 'work' | 'walk',
     timer: indexOffset * 0.9,
-    pos: new THREE.Vector3(...(assignment.waypoints[0] ?? [0, 0, 0])),
+    pos: new THREE.Vector3(
+      ...(houseTrack[0]?.standPos ?? assignment.waypoints[0] ?? [0, 0, 0])
+    ),
     yaw: 0,
     lastProgressUi: 0,
     popTimer: 0,
@@ -280,14 +434,24 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     pct: 15,
     walking: false,
     popText: '' as string,
+    liveTaskOverride: '' as string,
+    pausedOrDone: false,
+    activeAction: assignment.action as WorkerAction,
+    activePose: assignment.pose as DynamicWorkerPose,
+    carrying: 'none' as CarriedMaterialType,
+    trestleHeight: 0,
   });
+  // Synchronous ref mirror prevents stale React closure comparisons inside 60 FPS useFrame!
+  const hudRef = useRef(hudState);
+  hudRef.current = hudState;
 
-  const prevKeyRef = useRef(assignment.id);
-  if (prevKeyRef.current !== assignment.id) {
-    prevKeyRef.current = assignment.id;
-    const start = assignment.waypoints[0] ?? [0, 0, 0];
+  const prevKeyRef = useRef(`${assignment.id}-${houseStep ?? 'none'}`);
+  if (prevKeyRef.current !== `${assignment.id}-${houseStep ?? 'none'}`) {
+    prevKeyRef.current = `${assignment.id}-${houseStep ?? 'none'}`;
+    const start = houseTrack[0]?.standPos ?? assignment.waypoints[0] ?? [0, 0, 0];
     wpState.current = {
       wpIdx: 0,
+      lastTrackSegIdx: -1,
       completedCount: 0,
       phase: 'work',
       timer: indexOffset * 0.5,
@@ -316,6 +480,15 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     const nextWpIdx = (st.wpIdx + 1) % wps.length;
     const nextWp = wps[nextWpIdx];
 
+    const isHouseSynced = typeof houseStep === 'number' && houseTrack.length > 0;
+    const phases = typeof houseStep === 'number' ? HOUSE_STEP_MICRO_PHASES[houseStep] ?? [] : [];
+    const buildProgress = typeof houseStep === 'number' ? liveBuildSync.stepProgress : 0.5;
+    const isStepFinished = typeof houseStep === 'number' && buildProgress >= 0.998;
+    const isPaused = typeof houseStep === 'number' && !liveBuildSync.playing && !isStepFinished;
+    const activePhase =
+      phases.find((ph) => buildProgress >= ph.start && buildProgress < ph.end) ??
+      phases[phases.length - 1];
+
     if (st.popTimer > 0) {
       st.popTimer -= dt;
       if (st.popTimer <= 0) {
@@ -323,11 +496,165 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
       }
     }
 
-    if (st.phase === 'work') {
+    let isWalking = false;
+    let currentPose: DynamicWorkerPose = assignment.pose;
+    let currentAction: WorkerAction = assignment.action;
+    let currentCarry: CarriedMaterialType = 'none';
+    const isIdle = isStepFinished || isPaused;
+
+    if (isHouseSynced) {
+      // =========================================================================
+      // PIECE-LOCKED CHOREOGRAPHY ENGINE:
+      // Worker physically carries each beam/bolt/stud to its EXACT (x,y,z) slot,
+      // sets it down as it appears, and hammers/drills RIGHT ON THE JOINT!
+      // =========================================================================
+      let segIdx = houseTrack.findIndex(
+        (s) => buildProgress >= s.start && buildProgress < s.end
+      );
+      if (segIdx < 0) {
+        segIdx = buildProgress < houseTrack[0].start ? 0 : houseTrack.length - 1;
+      }
+      const seg = houseTrack[segIdx];
+      const prevSeg = segIdx > 0 ? houseTrack[segIdx - 1] : seg;
+
+      const segDur = Math.max(0.002, seg.end - seg.start);
+      const localT = Math.max(0, Math.min(1, (buildProgress - seg.start) / segDur));
+
+      // Beat 1 (0..38%): Walk from previous piece to THIS exact piece carrying the 3D beam/bolt!
+      // Beat 2 (38..100%): Stand/kneel/reach right at this piece & strike/drill directly on workPos!
+      const moveEnd = segIdx === 0 ? 0.22 : 0.38;
+      _vPrev.set(prevSeg.standPos[0], prevSeg.standPos[1], prevSeg.standPos[2]);
+      _vNext.set(seg.standPos[0], seg.standPos[1], seg.standPos[2]);
+      const travelDist = _vPrev.distanceTo(_vNext);
+
+      let targetYaw = st.yaw;
+
+      if (!isIdle && localT < moveEnd && travelDist > 0.12) {
+        isWalking = true;
+        const walkFrac = Math.min(1, localT / moveEnd);
+        const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
+        _vTarget.copy(_vPrev).lerp(_vNext, smoothWalk);
+        const moveDx = _vNext.x - _vPrev.x;
+        const moveDz = _vNext.z - _vPrev.z;
+        if (Math.hypot(moveDx, moveDz) > 0.04) {
+          targetYaw = Math.atan2(moveDx, moveDz);
+        }
+        currentPose = 'stand';
+        currentAction = seg.action;
+        currentCarry = seg.carry;
+      } else {
+        isWalking = false;
+        _vTarget.copy(_vNext);
+        const lookDx = seg.workPos[0] - _vNext.x;
+        const lookDz = seg.workPos[2] - _vNext.z;
+        if (Math.hypot(lookDx, lookDz) > 0.03) {
+          targetYaw = Math.atan2(lookDx, lookDz);
+        }
+        currentPose = isIdle ? 'stand' : seg.pose;
+        currentAction = seg.action;
+        // Hold material briefly as setting it down (0..26%), then drop into building & use tool!
+        currentCarry = !isIdle && localT < 0.26 ? seg.carry : 'none';
+      }
+
+      // Smoothly interpolate position & yaw (snaps cleanly on timeline scrub too!)
+      if (st.pos.distanceTo(_vTarget) > 4.0) {
+        st.pos.copy(_vTarget);
+      } else {
+        st.pos.lerp(_vTarget, Math.min(1, dt * 14));
+      }
+      let yawDiff = targetYaw - st.yaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      st.yaw += yawDiff * Math.min(1, dt * 12);
+
+      // Fire crisp "+1 Stender ✓" / "+1 M12 Bolt ✓" popup whenever a piece finishes!
+      let newPopText = '';
+      if (st.lastTrackSegIdx >= 0 && segIdx > st.lastTrackSegIdx && !isIdle) {
+        const finished = houseTrack[st.lastTrackSegIdx];
+        if (finished?.doneBadge) {
+          newPopText = finished.doneBadge;
+          st.popTimer = 1.05;
+        }
+      }
+      st.lastTrackSegIdx = segIdx;
+
+      if (assignment.isLead) {
+        liveBuildSync.installedCount = segIdx;
+        liveBuildSync.activePieceProgress = localT;
+        liveBuildSync.activeTargetPos = seg.workPos;
+      }
+
+      // Position & pulse the world-space active fastener contact ring directly on seg.workPos!
+      if (contactRingRef.current) {
+        const showRing = !isIdle && !isWalking && currentCarry === 'none';
+        contactRingRef.current.visible = showRing;
+        if (showRing) {
+          contactRingRef.current.position.set(seg.workPos[0], seg.workPos[1], seg.workPos[2]);
+          contactRingRef.current.lookAt(state.camera.position);
+          const pulse = 0.85 + Math.sin(t * 7.5) * 0.28;
+          contactRingRef.current.scale.setScalar(pulse);
+        }
+      }
+
+      const overrideMsg = isStepFinished
+        ? '✓ Steg ferdig — klar for kontroll'
+        : isPaused
+        ? `⏸ Pauset · ${activePhase?.label ?? seg.label}`
+        : isWalking && currentCarry !== 'none'
+        ? `Bærer emne → ${seg.label}`
+        : seg.label;
+      const pct = isStepFinished ? 100 : Math.round(localT * 100);
+
+      const trestleH =
+        seg.standPos[1] > 0.35 && seg.standPos[1] < 1.35 ? seg.standPos[1] : 0;
+      const curHud = hudRef.current;
+
+      if (
+        newPopText ||
+        Math.abs(pct - st.lastProgressUi) >= 10 ||
+        curHud.liveTaskOverride !== overrideMsg ||
+        curHud.walking !== isWalking ||
+        curHud.pausedOrDone !== isIdle ||
+        curHud.carrying !== currentCarry ||
+        curHud.activeAction !== currentAction ||
+        curHud.activePose !== currentPose ||
+        curHud.trestleHeight !== trestleH
+      ) {
+        st.lastProgressUi = pct;
+        setHudState((prev) => ({
+          ...prev,
+          pct,
+          walking: isWalking,
+          pausedOrDone: isIdle,
+          liveTaskOverride: overrideMsg,
+          activeAction: currentAction,
+          activePose: currentPose,
+          carrying: currentCarry,
+          trestleHeight: trestleH,
+          popText: newPopText || prev.popText,
+        }));
+      }
+    } else if (isStepFinished || isPaused) {
+      const overrideMsg = isStepFinished
+        ? '✓ Steg ferdig — klar for kontroll'
+        : `⏸ Pauset · ${activePhase?.label ?? ''}`;
+      if (contactRingRef.current) {
+        contactRingRef.current.visible = false;
+      }
+      if (!hudRef.current.pausedOrDone || hudRef.current.liveTaskOverride !== overrideMsg) {
+        setHudState((prev) => ({
+          ...prev,
+          walking: false,
+          pct: isStepFinished ? 100 : Math.round(buildProgress * 100),
+          liveTaskOverride: overrideMsg,
+          pausedOrDone: true,
+          carrying: 'none',
+        }));
+      }
+    } else if (st.phase === 'work') {
       st.timer += dt;
       st.pos.set(currentWp[0], currentWp[1], currentWp[2]);
 
-      // Face exact workpiece target
       const lookTarget = assignment.lookAt ?? [currentWp[0], currentWp[1], currentWp[2] + 0.5];
       const dx = lookTarget[0] - st.pos.x;
       const dz = lookTarget[2] - st.pos.z;
@@ -340,21 +667,16 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
       }
 
       const frac = Math.min(1, st.timer / workDuration);
-      if (assignment.isLead) {
-        liveBuildSync.stepElapsed += dt;
-        liveBuildSync.installedCount = st.completedCount;
-        liveBuildSync.activePieceProgress = frac;
-        liveBuildSync.activeTargetPos = currentWp;
-      }
-
       const pct = Math.round(frac * 100);
-      if (Math.abs(pct - st.lastProgressUi) >= 8) {
+      if (Math.abs(pct - st.lastProgressUi) >= 8 || hudRef.current.pausedOrDone) {
         st.lastProgressUi = pct;
         setHudState((prev) => ({
           ...prev,
           taskIdx: st.wpIdx % Math.max(1, assignment.tasks.length),
           pct,
           walking: false,
+          pausedOrDone: false,
+          carrying: 'none',
         }));
       }
 
@@ -362,7 +684,6 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         st.timer = 0;
         st.completedCount += 1;
         st.popTimer = 1.25;
-
         const doneBadge =
           assignment.action === 'drill'
             ? '+1 Festet ✓'
@@ -374,30 +695,21 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
             ? '+1 Strøk ✓'
             : '+1 Kontrollert ✓';
 
-        if (assignment.isLead) {
-          liveBuildSync.installedCount = st.completedCount;
-          liveBuildSync.activePieceProgress = 0;
-          liveBuildSync.completedPulse += 1;
-        }
-
         if (wps.length > 1) {
           st.phase = 'walk';
           setHudState((prev) => ({ ...prev, walking: true, pct: 0, popText: doneBadge }));
         } else {
           st.wpIdx = (st.wpIdx + 1) % Math.max(1, assignment.tasks.length);
-          setHudState({ taskIdx: st.wpIdx, pct: 0, walking: false, popText: doneBadge });
+          setHudState((prev) => ({ ...prev, taskIdx: st.wpIdx, pct: 0, walking: false, popText: doneBadge }));
         }
       }
     } else {
-      const goal = new THREE.Vector3(nextWp[0], nextWp[1], nextWp[2]);
-      const delta = goal.clone().sub(st.pos);
-      const dist = delta.length();
-      if (assignment.isLead) {
-        liveBuildSync.stepElapsed += dt;
-        liveBuildSync.activePieceProgress = 0;
-      }
+      isWalking = true;
+      _vGoal.set(nextWp[0], nextWp[1], nextWp[2]);
+      _vDelta.copy(_vGoal).sub(st.pos);
+      const dist = _vDelta.length();
       if (dist < 0.06) {
-        st.pos.copy(goal);
+        st.pos.copy(_vGoal);
         st.wpIdx = nextWpIdx;
         st.phase = 'work';
         st.timer = 0;
@@ -407,11 +719,12 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
           taskIdx: st.wpIdx % Math.max(1, assignment.tasks.length),
           pct: 0,
           walking: false,
+          pausedOrDone: false,
         }));
       } else {
-        delta.normalize();
-        st.pos.addScaledVector(delta, Math.min(dist, walkSpeed * dt));
-        const walkYaw = Math.atan2(delta.x, delta.z);
+        _vDelta.normalize();
+        st.pos.addScaledVector(_vDelta, Math.min(dist, walkSpeed * dt));
+        const walkYaw = Math.atan2(_vDelta.x, _vDelta.z);
         let diff = walkYaw - st.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
@@ -422,8 +735,9 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     rootRef.current.position.copy(st.pos);
     rootRef.current.rotation.y = st.yaw;
 
-    const isWalking = st.phase === 'walk';
-    const isKneeling = !isWalking && assignment.pose === 'kneel';
+    const isKneeling = !isIdle && !isWalking && currentPose === 'kneel';
+    const isReaching = !isIdle && !isWalking && currentPose === 'reach';
+    const isCarrying = !isIdle && currentCarry !== 'none';
 
     if (pelvisRef.current) {
       const targetY = isKneeling
@@ -433,18 +747,18 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     }
 
     if (torsoRef.current) {
-      const targetLean = isKneeling ? 0.34 : isWalking ? 0.08 : 0.12;
+      const targetLean = isKneeling ? 0.36 : isReaching ? -0.14 : isWalking ? 0.08 : 0.12;
       torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, targetLean, dt * 9);
       torsoRef.current.rotation.y = isWalking
-        ? Math.sin(t * 8.5) * 0.08
-        : assignment.action === 'trowel' || assignment.action === 'roller'
+        ? Math.sin(t * 8.5) * 0.06
+        : currentAction === 'trowel' || currentAction === 'roller'
         ? Math.sin(t * 4.2) * 0.15
         : 0;
     }
 
     if (headRef.current) {
-      headRef.current.rotation.x = isKneeling ? 0.22 : 0.08 + Math.sin(t * 1.8) * 0.05;
-      headRef.current.rotation.y = isWalking ? 0 : Math.sin(t * 1.4) * 0.16;
+      headRef.current.rotation.x = isKneeling ? 0.28 : isReaching ? -0.35 : 0.08 + Math.sin(t * 1.8) * 0.05;
+      headRef.current.rotation.y = isWalking ? 0 : Math.sin(t * 1.4) * 0.14;
     }
 
     if (leftHipRef.current && leftKneeRef.current && rightHipRef.current && rightKneeRef.current) {
@@ -473,33 +787,51 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
       rightShoulderRef.current &&
       rightElbowRef.current
     ) {
-      if (isWalking) {
+      if (isIdle) {
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, -0.1, dt * 8);
+        leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, -0.22, dt * 8);
+        rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, -0.15, dt * 8);
+        rightShoulderRef.current.rotation.z = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.z, -0.04, dt * 8);
+        rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, -0.25, dt * 8);
+      } else if (isCarrying) {
+        // Two-handed carry stance holding the timber beam / panel / pipe in front of chest!
+        const bob = isWalking ? Math.sin(t * 8.5) * 0.05 : 0;
+        leftShoulderRef.current.rotation.x = -0.78 + bob;
+        leftElbowRef.current.rotation.x = -0.82;
+        rightShoulderRef.current.rotation.x = -0.78 - bob;
+        rightShoulderRef.current.rotation.z = 0.05;
+        rightElbowRef.current.rotation.x = -0.82;
+      } else if (isWalking) {
         const swing = Math.sin(t * 8.5) * 0.42;
         leftShoulderRef.current.rotation.x = -swing;
         leftElbowRef.current.rotation.x = -0.35;
         rightShoulderRef.current.rotation.x = swing;
         rightShoulderRef.current.rotation.z = -0.08;
         rightElbowRef.current.rotation.x = -0.35;
-      } else if (assignment.action === 'hammer') {
-        rightShoulderRef.current.rotation.x = -0.9 + Math.sin(t * 9.5) * 0.45;
-        rightElbowRef.current.rotation.x = -0.75 + Math.sin(t * 9.5 - 0.3) * 0.55;
-        leftShoulderRef.current.rotation.x = -0.55;
-        leftElbowRef.current.rotation.x = -0.65;
-      } else if (assignment.action === 'drill') {
-        rightShoulderRef.current.rotation.x = -0.72 + Math.sin(t * 24) * 0.03;
-        rightElbowRef.current.rotation.x = -0.68 + Math.sin(t * 24) * 0.04;
-        leftShoulderRef.current.rotation.x = -0.65;
-        leftElbowRef.current.rotation.x = -0.75;
-      } else if (assignment.action === 'trowel' || assignment.action === 'roller') {
-        rightShoulderRef.current.rotation.x = -0.65 + Math.sin(t * 4.5) * 0.28;
+      } else if (currentAction === 'hammer') {
+        const basePitch = isReaching ? -2.05 : isKneeling ? -0.58 : -1.05;
+        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 10.5) * 0.42;
+        rightElbowRef.current.rotation.x = -0.68 + Math.sin(t * 10.5 - 0.3) * 0.52;
+        leftShoulderRef.current.rotation.x = isReaching ? -1.65 : -0.65;
+        leftElbowRef.current.rotation.x = -0.55;
+      } else if (currentAction === 'drill') {
+        const basePitch = isReaching ? -2.0 : isKneeling ? -0.52 : -0.88;
+        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 24) * 0.03;
+        rightElbowRef.current.rotation.x = -0.58 + Math.sin(t * 24) * 0.04;
+        leftShoulderRef.current.rotation.x = isReaching ? -1.75 : -0.68;
+        leftElbowRef.current.rotation.x = -0.68;
+      } else if (currentAction === 'trowel' || currentAction === 'roller') {
+        const basePitch = isReaching ? -1.7 : -0.65;
+        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 4.5) * 0.28;
         rightShoulderRef.current.rotation.z = -0.1 + Math.cos(t * 4.5) * 0.25;
         rightElbowRef.current.rotation.x = -0.55 - Math.sin(t * 4.5) * 0.22;
         leftShoulderRef.current.rotation.x = -0.4;
         leftElbowRef.current.rotation.x = -0.55;
-      } else if (assignment.action === 'pipe') {
-        rightShoulderRef.current.rotation.x = -0.75 + Math.sin(t * 6) * 0.24;
-        rightElbowRef.current.rotation.x = -0.7 + Math.sin(t * 6) * 0.25;
-        leftShoulderRef.current.rotation.x = -0.68;
+      } else if (currentAction === 'pipe') {
+        const basePitch = isReaching ? -1.95 : -0.78;
+        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 6) * 0.24;
+        rightElbowRef.current.rotation.x = -0.65 + Math.sin(t * 6) * 0.25;
+        leftShoulderRef.current.rotation.x = isReaching ? -1.7 : -0.68;
         leftElbowRef.current.rotation.x = -0.65;
       } else {
         rightShoulderRef.current.rotation.x = -0.58 + Math.sin(t * 2.4) * 0.06;
@@ -525,181 +857,189 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     return colors[(assignment.name.charCodeAt(0) * 3) % colors.length];
   }, [assignment.name]);
 
+  // Pooled PBR materials for worker body (replaces 36 inline JSX materials -> cuts shader recompiles on step switches!)
+  const workerMats = useMemo(
+    () => ({
+      pants: new THREE.MeshStandardMaterial({ color: style.pantsColor, roughness: 0.8 }),
+      jacket: new THREE.MeshStandardMaterial({ color: style.jacketColor, roughness: 0.62 }),
+      helmet: new THREE.MeshStandardMaterial({ color: style.helmetColor, roughness: 0.26, metalness: 0.1 }),
+      skin: new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.66 }),
+      hair: new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.82 }),
+      belt: new THREE.MeshStandardMaterial({ color: '#3b2618', roughness: 0.75 }),
+      pouch: new THREE.MeshStandardMaterial({ color: '#4a3020', roughness: 0.82 }),
+      darkTrim: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.75 }),
+      gloves: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 }),
+      boots: new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85 }),
+      reflective: new THREE.MeshStandardMaterial({
+        color: '#e2e8f0',
+        emissive: '#94a3b8',
+        emissiveIntensity: 0.4,
+        roughness: 0.22,
+        metalness: 0.3,
+      }),
+      earCup: new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.45 }),
+      earAccent: new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.35 }),
+      glasses: new THREE.MeshPhysicalMaterial({
+        color: '#bae6fd',
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.08,
+        metalness: 0.1,
+      }),
+    }),
+    [style.pantsColor, style.jacketColor, style.helmetColor, skinColor, hairColor]
+  );
+
+  useEffect(() => {
+    return () => {
+      Object.values(workerMats).forEach((m) => m.dispose());
+    };
+  }, [workerMats]);
+
   const proceduralBody = (
     <group ref={pelvisRef} position={[0, 0.84, 0]}>
-      <mesh position={[0, 0, 0]} castShadow>
+      <mesh position={[0, 0, 0]} material={workerMats.pants} castShadow>
         <boxGeometry args={[0.35, 0.12, 0.21]} />
-        <meshStandardMaterial color={style.pantsColor} roughness={0.78} />
       </mesh>
-      <mesh position={[0, 0.05, 0]}>
+      <mesh position={[0, 0.05, 0]} material={workerMats.belt}>
         <boxGeometry args={[0.38, 0.06, 0.23]} />
-        <meshStandardMaterial color="#3b2618" roughness={0.75} />
       </mesh>
-      <mesh position={[-0.21, 0.0, 0.04]}>
+      <mesh position={[-0.21, 0.0, 0.04]} material={workerMats.pouch}>
         <boxGeometry args={[0.072, 0.13, 0.11]} />
-        <meshStandardMaterial color="#4a3020" roughness={0.82} />
       </mesh>
-      <mesh position={[0.21, 0.0, 0.04]}>
+      <mesh position={[0.21, 0.0, 0.04]} material={workerMats.pouch}>
         <boxGeometry args={[0.072, 0.13, 0.11]} />
-        <meshStandardMaterial color="#4a3020" roughness={0.82} />
       </mesh>
 
       <group ref={torsoRef} position={[0, 0.06, 0]}>
-        <mesh position={[0, 0.24, 0]} castShadow>
+        <mesh position={[0, 0.24, 0]} material={workerMats.jacket} castShadow>
           <boxGeometry args={[0.36, 0.46, 0.21]} />
-          <meshStandardMaterial color={style.jacketColor} roughness={0.62} />
         </mesh>
-        <mesh position={[0, 0.24, 0.108]}>
+        <mesh position={[0, 0.24, 0.108]} material={workerMats.darkTrim}>
           <boxGeometry args={[0.022, 0.45, 0.008]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.6} />
         </mesh>
-        <mesh position={[0, 0.13, 0]}>
+        <mesh position={[0, 0.13, 0]} material={workerMats.reflective}>
           <boxGeometry args={[0.372, 0.036, 0.222]} />
-          <meshStandardMaterial color="#e2e8f0" emissive="#94a3b8" emissiveIntensity={0.4} roughness={0.22} metalness={0.3} />
         </mesh>
-        <mesh position={[0, 0.24, 0]}>
+        <mesh position={[0, 0.24, 0]} material={workerMats.reflective}>
           <boxGeometry args={[0.372, 0.034, 0.222]} />
-          <meshStandardMaterial color="#e2e8f0" emissive="#94a3b8" emissiveIntensity={0.4} roughness={0.22} metalness={0.3} />
         </mesh>
 
+        {/* Real 3D Construction Beam / Stud / Board / Pipe visibly carried while walking to next joint! */}
+        {hudState.carrying !== 'none' && <CarriedMaterialProp type={hudState.carrying} />}
+
         <group ref={headRef} position={[0, 0.51, 0]}>
-          <mesh position={[0, -0.02, 0]}>
+          <mesh position={[0, -0.02, 0]} material={workerMats.skin}>
             <cylinderGeometry args={[0.052, 0.06, 0.08, 12]} />
-            <meshStandardMaterial color={skinColor} roughness={0.68} />
           </mesh>
-          <mesh position={[0, 0.1, 0]} castShadow>
+          <mesh position={[0, 0.1, 0]} material={workerMats.skin} castShadow>
             <sphereGeometry args={[0.122, 18, 18]} />
-            <meshStandardMaterial color={skinColor} roughness={0.65} />
           </mesh>
-          <mesh position={[0, 0.092, 0.122]}>
+          <mesh position={[0, 0.092, 0.122]} material={workerMats.skin}>
             <sphereGeometry args={[0.018, 8, 8]} />
-            <meshStandardMaterial color={skinColor} roughness={0.65} />
           </mesh>
-          <mesh position={[-0.04, 0.112, 0.11]}>
+          <mesh position={[-0.04, 0.112, 0.11]} material={workerMats.darkTrim}>
             <sphereGeometry args={[0.014, 8, 8]} />
-            <meshStandardMaterial color="#0f172a" />
           </mesh>
-          <mesh position={[0.04, 0.112, 0.11]}>
+          <mesh position={[0.04, 0.112, 0.11]} material={workerMats.darkTrim}>
             <sphereGeometry args={[0.014, 8, 8]} />
-            <meshStandardMaterial color="#0f172a" />
           </mesh>
-          <mesh position={[0, 0.112, 0.118]}>
+          <mesh position={[0, 0.112, 0.118]} material={workerMats.glasses}>
             <boxGeometry args={[0.165, 0.044, 0.025]} />
-            <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.45} roughness={0.08} metalness={0.1} />
           </mesh>
           {isFemale ? (
-            <mesh position={[0, 0.06, -0.125]} rotation={[0.4, 0, 0]}>
+            <mesh position={[0, 0.06, -0.125]} rotation={[0.4, 0, 0]} material={workerMats.hair}>
               <capsuleGeometry args={[0.042, 0.12, 6, 10]} />
-              <meshStandardMaterial color={hairColor} roughness={0.8} />
             </mesh>
           ) : (
-            <mesh position={[0, 0.04, 0.075]}>
+            <mesh position={[0, 0.04, 0.075]} material={workerMats.hair}>
               <sphereGeometry args={[0.072, 10, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.45]} />
-              <meshStandardMaterial color={hairColor} roughness={0.85} />
             </mesh>
           )}
-          <mesh position={[-0.132, 0.095, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[-0.132, 0.095, 0]} rotation={[0, 0, Math.PI / 2]} material={workerMats.earCup}>
             <cylinderGeometry args={[0.044, 0.044, 0.036, 14]} />
-            <meshStandardMaterial color="#18181b" roughness={0.45} />
           </mesh>
-          <mesh position={[-0.148, 0.095, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[-0.148, 0.095, 0]} rotation={[0, 0, Math.PI / 2]} material={workerMats.earAccent}>
             <cylinderGeometry args={[0.036, 0.036, 0.012, 14]} />
-            <meshStandardMaterial color="#f97316" roughness={0.35} />
           </mesh>
-          <mesh position={[0.132, 0.095, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[0.132, 0.095, 0]} rotation={[0, 0, Math.PI / 2]} material={workerMats.earCup}>
             <cylinderGeometry args={[0.044, 0.044, 0.036, 14]} />
-            <meshStandardMaterial color="#18181b" roughness={0.45} />
           </mesh>
-          <mesh position={[0.148, 0.095, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[0.148, 0.095, 0]} rotation={[0, 0, Math.PI / 2]} material={workerMats.earAccent}>
             <cylinderGeometry args={[0.036, 0.036, 0.012, 14]} />
-            <meshStandardMaterial color="#f97316" roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0.15, 0]} castShadow>
+          <mesh position={[0, 0.15, 0]} material={workerMats.helmet} castShadow>
             <sphereGeometry args={[0.142, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
-            <meshStandardMaterial color={style.helmetColor} roughness={0.26} metalness={0.1} />
           </mesh>
-          <mesh position={[0, 0.146, 0.042]}>
+          <mesh position={[0, 0.146, 0.042]} material={workerMats.helmet}>
             <cylinderGeometry args={[0.156, 0.156, 0.018, 18]} />
-            <meshStandardMaterial color={style.helmetColor} roughness={0.28} />
           </mesh>
         </group>
 
         <group ref={leftShoulderRef} position={[-0.23, 0.4, 0]}>
-          <mesh position={[0, -0.11, 0]} castShadow>
+          <mesh position={[0, -0.11, 0]} material={workerMats.jacket} castShadow>
             <capsuleGeometry args={[0.052, 0.16, 6, 10]} />
-            <meshStandardMaterial color={style.jacketColor} roughness={0.62} />
           </mesh>
           <group ref={leftElbowRef} position={[0, -0.22, 0]}>
-            <mesh position={[0, -0.1, 0]} castShadow>
+            <mesh position={[0, -0.1, 0]} material={workerMats.jacket} castShadow>
               <capsuleGeometry args={[0.046, 0.15, 6, 10]} />
-              <meshStandardMaterial color={style.jacketColor} roughness={0.62} />
             </mesh>
-            <mesh position={[0, -0.22, 0.02]}>
+            <mesh position={[0, -0.22, 0.02]} material={workerMats.gloves}>
               <sphereGeometry args={[0.048, 10, 10]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.8} />
             </mesh>
           </group>
         </group>
 
         <group ref={rightShoulderRef} position={[0.23, 0.4, 0]}>
-          <mesh position={[0, -0.11, 0]} castShadow>
+          <mesh position={[0, -0.11, 0]} material={workerMats.jacket} castShadow>
             <capsuleGeometry args={[0.052, 0.16, 6, 10]} />
-            <meshStandardMaterial color={style.jacketColor} roughness={0.62} />
           </mesh>
           <group ref={rightElbowRef} position={[0, -0.22, 0]}>
-            <mesh position={[0, -0.1, 0]} castShadow>
+            <mesh position={[0, -0.1, 0]} material={workerMats.jacket} castShadow>
               <capsuleGeometry args={[0.046, 0.15, 6, 10]} />
-              <meshStandardMaterial color={style.jacketColor} roughness={0.62} />
             </mesh>
-            <mesh position={[0, -0.22, 0.02]}>
+            <mesh position={[0, -0.22, 0.02]} material={workerMats.gloves}>
               <sphereGeometry args={[0.048, 10, 10]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.8} />
             </mesh>
-            <group position={[0, -0.23, 0.03]}>
-              <HandheldTool action={assignment.action} activeSpin={!hudState.walking} />
-            </group>
+            {hudState.carrying === 'none' && (
+              <group position={[0, -0.23, 0.03]}>
+                <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} />
+              </group>
+            )}
           </group>
         </group>
       </group>
 
       <group ref={leftHipRef} position={[-0.1, -0.05, 0]}>
-        <mesh position={[0, -0.18, 0]} castShadow>
+        <mesh position={[0, -0.18, 0]} material={workerMats.pants} castShadow>
           <capsuleGeometry args={[0.068, 0.28, 6, 10]} />
-          <meshStandardMaterial color={style.pantsColor} roughness={0.8} />
         </mesh>
         <group ref={leftKneeRef} position={[0, -0.37, 0]}>
-          <mesh position={[0, -0.01, 0.058]}>
+          <mesh position={[0, -0.01, 0.058]} material={workerMats.darkTrim}>
             <boxGeometry args={[0.095, 0.125, 0.03]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.9} />
           </mesh>
-          <mesh position={[0, -0.18, 0]} castShadow>
+          <mesh position={[0, -0.18, 0]} material={workerMats.pants} castShadow>
             <capsuleGeometry args={[0.06, 0.27, 6, 10]} />
-            <meshStandardMaterial color={style.pantsColor} roughness={0.8} />
           </mesh>
-          <mesh position={[0, -0.37, 0.045]} castShadow>
+          <mesh position={[0, -0.37, 0.045]} material={workerMats.boots} castShadow>
             <boxGeometry args={[0.11, 0.095, 0.22]} />
-            <meshStandardMaterial color="#111827" roughness={0.85} />
           </mesh>
         </group>
       </group>
 
       <group ref={rightHipRef} position={[0.1, -0.05, 0]}>
-        <mesh position={[0, -0.18, 0]} castShadow>
+        <mesh position={[0, -0.18, 0]} material={workerMats.pants} castShadow>
           <capsuleGeometry args={[0.068, 0.28, 6, 10]} />
-          <meshStandardMaterial color={style.pantsColor} roughness={0.8} />
         </mesh>
         <group ref={rightKneeRef} position={[0, -0.37, 0]}>
-          <mesh position={[0, -0.01, 0.058]}>
+          <mesh position={[0, -0.01, 0.058]} material={workerMats.darkTrim}>
             <boxGeometry args={[0.095, 0.125, 0.03]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.9} />
           </mesh>
-          <mesh position={[0, -0.18, 0]} castShadow>
+          <mesh position={[0, -0.18, 0]} material={workerMats.pants} castShadow>
             <capsuleGeometry args={[0.06, 0.27, 6, 10]} />
-            <meshStandardMaterial color={style.pantsColor} roughness={0.8} />
           </mesh>
-          <mesh position={[0, -0.37, 0.045]} castShadow>
+          <mesh position={[0, -0.37, 0.045]} material={workerMats.boots} castShadow>
             <boxGeometry args={[0.11, 0.095, 0.22]} />
-            <meshStandardMaterial color="#111827" roughness={0.85} />
           </mesh>
         </group>
       </group>
@@ -707,7 +1047,15 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
   );
 
   return (
-    <group ref={rootRef} scale={[scale, scale, scale]} name={`worker-${assignment.id}`}>
+    <>
+      {/* World-space subtle pulsing target ring directly on the active fastener/beam contact point! */}
+      <mesh
+        ref={contactRingRef}
+        geometry={SHARED_CONTACT_RING_GEOM}
+        material={TOOL_MATS.contactRing}
+        visible={false}
+      />
+      <group ref={rootRef} scale={[scale, scale, scale]} name={`worker-${assignment.id}`}>
       {customGlbUrl ? (
         <GlbWorkerModel
           url={customGlbUrl}
@@ -719,11 +1067,36 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         proceduralBody
       )}
 
-      {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets */}
+      {/* Mobile Norwegian Aluminum Carpenter Work Trestle (Arbeidsbukk) whenever working at 0.78–0.96 m height! */}
+      {hudState.trestleHeight > 0.3 && (
+        <group name="carpenter-work-trestle" position={[0, -hudState.trestleHeight, 0]}>
+          {/* Anti-slip wooden/alu work platform directly under boots */}
+          <mesh position={[0, hudState.trestleHeight - 0.025, 0]} material={TOOL_MATS.trestleDeck} castShadow receiveShadow>
+            <boxGeometry args={[0.92, 0.05, 0.44]} />
+          </mesh>
+          {/* Yellow HMS edge stripe */}
+          <mesh position={[0, hudState.trestleHeight - 0.025, 0.224]} material={TOOL_MATS.trestleStripe}>
+            <boxGeometry args={[0.92, 0.036, 0.01]} />
+          </mesh>
+          {/* 4 splayed aluminum trestle legs reaching cleanly down to concrete floor (Y=0) */}
+          {[
+            [-0.42, -0.18],
+            [0.42, -0.18],
+            [-0.42, 0.18],
+            [0.42, 0.18],
+          ].map(([lx, lz], i) => (
+            <mesh key={i} position={[lx, hudState.trestleHeight / 2 - 0.02, lz]} material={TOOL_MATS.trestleLeg} castShadow>
+              <boxGeometry args={[0.035, hudState.trestleHeight, 0.035]} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets (only when fastening on joint!) */}
       <WorkParticles3D
-        action={assignment.action}
-        active={!hudState.walking}
-        kneeling={assignment.pose === 'kneel'}
+        action={hudState.activeAction}
+        active={!hudState.walking && !hudState.pausedOrDone && hudState.carrying === 'none'}
+        pose={hudState.activePose}
       />
 
       {/* Iconic Spinning Translucent Sims Plumbob above the Lead Worker! */}
@@ -744,17 +1117,17 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
 
       {/* Sims-Style Floating "+1 ✓" Completion Pop Badge */}
       {showBubbles && hudState.popText && (
-        <Html position={[0, 2.65, 0]} center zIndexRange={[26, 0]}>
+        <Html position={[0, 2.65, 0]} center zIndexRange={[11, 0]}>
           <div className="pointer-events-none animate-bounce whitespace-nowrap rounded-full border border-emerald-400 bg-emerald-500 px-2 py-0.5 font-mono text-[10px] font-extrabold text-slate-950 shadow-lg">
             {hudState.popText}
           </div>
         </Html>
       )}
 
-      {/* Sims-Style Floating Activity & Live Progress Bubble */}
+      {/* Sims-Style Floating Activity & Live Progress Bubble (zIndex below top UI toolbar!) */}
       {showBubbles && (
-        <Html position={[0, assignment.isLead ? 2.34 : 2.02, 0]} center zIndexRange={[22, 0]}>
-          <div className="pointer-events-none flex min-w-[165px] max-w-[225px] flex-col gap-1 rounded-xl border border-slate-600/80 bg-slate-950/92 px-2.5 py-1.5 shadow-xl backdrop-blur">
+        <Html position={[0, assignment.isLead ? 2.34 : 2.02, 0]} center zIndexRange={[9, 0]}>
+          <div className="pointer-events-none flex min-w-[175px] max-w-[248px] flex-col gap-1 rounded-xl border border-slate-600/80 bg-slate-950/92 px-2.5 py-1.5 shadow-xl backdrop-blur">
             <div className="flex items-center justify-between gap-2">
               <span className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${style.badgeBg}`}>
                 {style.label}
@@ -764,9 +1137,11 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
               </span>
             </div>
             <div className="truncate text-[10px] font-medium text-slate-100">
-              {hudState.walking
+              {hudState.pausedOrDone
+                ? hudState.liveTaskOverride
+                : hudState.walking
                 ? 'Går til neste punkt...'
-                : assignment.tasks[hudState.taskIdx] ?? assignment.tasks[0]}
+                : hudState.liveTaskOverride || assignment.tasks[hudState.taskIdx] || assignment.tasks[0]}
             </div>
             <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
               <div
@@ -780,6 +1155,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
           </div>
         </Html>
       )}
-    </group>
+      </group>
+    </>
   );
 };

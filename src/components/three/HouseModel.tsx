@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { createHouseMaterials } from './materials';
+import { createHouseMaterials, disposeHouseMaterials } from './materials';
 import { FoundationSteps } from './steps/FoundationSteps';
 import { FramingSteps } from './steps/FramingSteps';
 import { EnvelopeSteps } from './steps/EnvelopeSteps';
@@ -16,7 +16,7 @@ interface HouseModelProps {
   workersEnabled: boolean;
 }
 
-export const HouseModel: React.FC<HouseModelProps> = ({
+export const HouseModel: React.FC<HouseModelProps> = React.memo(({
   currentStep,
   layers,
   cutaway,
@@ -43,23 +43,29 @@ export const HouseModel: React.FC<HouseModelProps> = ({
         clipPlane.set(new THREE.Vector3(0, 0, -1), pos);
       }
       mats.all.forEach((m) => {
-        m.clippingPlanes = [clipPlane];
-        m.needsUpdate = true;
+        const prevCount = m.clippingPlanes?.length ?? 0;
+        if (prevCount !== 1 || m.clippingPlanes?.[0] !== clipPlane) {
+          m.clippingPlanes = [clipPlane];
+          if (prevCount !== 1) m.needsUpdate = true;
+        }
         syncGhostClippingPlanes(m, [clipPlane]);
       });
     } else {
       mats.all.forEach((m) => {
-        m.clippingPlanes = [];
-        m.needsUpdate = true;
+        const prevCount = m.clippingPlanes?.length ?? 0;
+        if (prevCount !== 0) {
+          m.clippingPlanes = [];
+          m.needsUpdate = true;
+        }
         syncGhostClippingPlanes(m, []);
       });
     }
   }, [cutaway.enabled, cutaway.axis, cutaway.value, clipPlane, mats]);
 
-  // Dispose materials cleanly on unmount
+  // Dispose materials & procedural textures cleanly on unmount
   useEffect(() => {
     return () => {
-      mats.all.forEach((m) => m.dispose());
+      disposeHouseMaterials(mats);
     };
   }, [mats]);
 
@@ -95,4 +101,4 @@ export const HouseModel: React.FC<HouseModelProps> = ({
       />
     </group>
   );
-};
+});

@@ -1,0 +1,852 @@
+import { WorkerAction } from './workerAssignments';
+
+export type CarriedMaterialType =
+  | 'none'
+  | 'timber'
+  | 'beam'
+  | 'bolt'
+  | 'pipe'
+  | 'insulation'
+  | 'board'
+  | 'batten'
+  | 'tread'
+  | 'window'
+  | 'tile'
+  | 'rebar';
+
+export type DynamicWorkerPose = 'stand' | 'kneel' | 'reach';
+
+export interface PieceChoreographySegment {
+  /** Start of this exact piece's build window [0..1] */
+  start: number;
+  /** End of this exact piece's build window [0..1] */
+  end: number;
+  /** Exact standing spot (feet on floor/deck/scaffolding) 0.45–0.55 m from the joint */
+  standPos: [number, number, number];
+  /** Exact 3D world contact point on the beam/bolt/stud/truss where tool & particles strike! */
+  workPos: [number, number, number];
+  /** Action performed once the worker arrives and sets the piece in place */
+  action: WorkerAction;
+  /** Physical body pose matching the joint height */
+  pose: DynamicWorkerPose;
+  /** 3D construction material visibly carried in hands while walking to this piece */
+  carry: CarriedMaterialType;
+  /** Short Norwegian task label shown in the Sims bubble during this exact piece */
+  label: string;
+  /** Badge popped on completion (e.g. "+1 Stender ✓", "+1 M12 Bolt ✓") */
+  doneBadge?: string;
+}
+
+/**
+ * Helper: generates evenly spaced piece segments across [start..end] from an array of pieces.
+ */
+function buildSeries(
+  start: number,
+  end: number,
+  items: {
+    standPos: [number, number, number];
+    workPos: [number, number, number];
+    action: WorkerAction;
+    pose: DynamicWorkerPose;
+    carry: CarriedMaterialType;
+    label: string;
+    doneBadge?: string;
+  }[]
+): PieceChoreographySegment[] {
+  const n = Math.max(1, items.length);
+  const span = (end - start) / n;
+  return items.map((it, i) => ({
+    ...it,
+    start: start + i * span,
+    end: start + (i + 1) * span,
+  }));
+}
+
+// Shared exact coordinates matching FoundationSteps, FramingSteps, EnvelopeSteps & SystemsAndInteriorSteps
+const STUD_XS: number[] = [];
+for (let x = -4.7; x <= 4.71; x += 0.6) STUD_XS.push(Number(x.toFixed(2)));
+
+const STUD_ZS: number[] = [];
+for (let z = -3.6; z <= 3.61; z += 0.6) STUD_ZS.push(Number(z.toFixed(2)));
+
+const TRUSS_XS: number[] = [];
+for (let x = -4.8; x <= 4.81; x += 0.6) TRUSS_XS.push(Number(x.toFixed(2)));
+
+// Exact 38 M12×180 anchor bolt coordinates in installation order (matching FramingSteps.tsx!)
+const ANCHOR_BOLTS: [number, number, number][] = (() => {
+  const pts: [number, number, number][] = [];
+  const frontXs = [4.55, 3.95, 3.05, 2.15, 1.25, 0.35, -0.55, -1.85, -2.8, -3.7, -4.55];
+  frontXs.forEach((x) => pts.push([x, 0.06, 3.8]));
+  const sideZs = [3.65, 2.65, 1.75, 0.85, -0.05, -0.95, -1.85, -2.75, -3.65];
+  sideZs.forEach((z) => pts.push([4.7, 0.06, z]));
+  const backXs = [4.55, 3.55, 2.65, 1.75, 0.85, -0.05, -0.95, -1.85, -2.75, -3.65, -4.55];
+  backXs.forEach((x) => pts.push([x, 0.06, -3.8]));
+  sideZs
+    .slice()
+    .reverse()
+    .forEach((z) => pts.push([-4.7, 0.06, z]));
+  return pts;
+})();
+
+function standOffsetForPerimeter(pos: [number, number, number], floorY: number): [number, number, number] {
+  const [x, , z] = pos;
+  // Stand ~0.52 m inside the perimeter wall so worker faces straight onto the sill/bolt/stud!
+  const sx = Math.abs(x) > 4.2 ? x - Math.sign(x) * 0.55 : x;
+  const sz = Math.abs(z) > 3.3 ? z - Math.sign(z) * 0.55 : z;
+  return [sx, floorY, sz];
+}
+
+const TRACK_CACHE = new Map<string, PieceChoreographySegment[]>();
+
+/**
+ * Returns the exact 1:1 piece-by-piece world-space choreography track for a House Mode worker!
+ * `workerIdx` = 0 (Lead worker) or 1 (Helper worker).
+ */
+export function getHouseWorkerBuildTrack(
+  step: number,
+  workerIdx: number
+): PieceChoreographySegment[] {
+  const key = `${step}-${workerIdx}`;
+  const cached = TRACK_CACHE.get(key);
+  if (cached) return cached;
+
+  let track: PieceChoreographySegment[] = [];
+
+  switch (step) {
+    // =========================================================================
+    // STEG 1: Utgraving -> Fiberduk -> Drensrør Ø110 -> 200 mm pukk
+    // =========================================================================
+    case 1:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.2, [
+            { standPos: [4.6, -0.52, 3.5], workPos: [5.5, -0.35, 4.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler salingsbukker & hjørnesnor' },
+            { standPos: [-4.4, -0.52, 3.5], workPos: [-5.5, -0.35, 4.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer diagonalmål på tomt' },
+          ]),
+          ...buildSeries(0.2, 0.45, [
+            { standPos: [-3.2, -0.52, 2.2], workPos: [-3.2, -0.64, 1.5], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut fiberduk klasse 3' },
+            { standPos: [0.0, -0.52, 2.2], workPos: [0.0, -0.64, 1.5], action: 'roller', pose: 'kneel', carry: 'board', label: 'Overlapper fiberduk min. 30 cm' },
+            { standPos: [3.2, -0.52, 2.2], workPos: [3.2, -0.64, 1.5], action: 'roller', pose: 'kneel', carry: 'board', label: 'Fester fiberduk mot skråning' },
+          ]),
+          ...buildSeries(0.45, 0.72, [
+            { standPos: [4.4, -0.52, 3.7], workPos: [5.15, -0.52, 4.2], action: 'measure', pose: 'kneel', carry: 'pipe', label: 'Sjekker 1:100 fall mot spylekum' },
+            { standPos: [4.4, -0.52, 0.0], workPos: [5.15, -0.52, 0.0], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Legger Ø110 drensrør østside' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [3.2, -0.44, 2.8], workPos: [2.5, -0.45, 2.2], action: 'trowel', pose: 'stand', carry: 'none', label: 'Avretter 200 mm pukk 16–22 mm' },
+            { standPos: [0.0, -0.44, 2.8], workPos: [0.0, -0.45, 2.0], action: 'measure', pose: 'stand', carry: 'none', label: 'Laser-sjekker kapillærbrytende lag', doneBadge: '+1 Lag OK ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.45, [
+            { standPos: [-2.2, -0.52, -1.6], workPos: [-2.4, -0.6, -2.5], action: 'measure', pose: 'kneel', carry: 'none', label: 'Måler dybde for vann/avløpsgrøft' },
+          ]),
+          ...buildSeries(0.45, 0.72, [
+            { standPos: [-2.1, -0.52, -1.6], workPos: [-2.2, -0.46, -2.5], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Legger Ø32 PEL vanninntak', doneBadge: '+1 Inntak ✓' },
+            { standPos: [-2.7, -0.52, -1.6], workPos: [-2.6, -0.46, -2.5], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Kobler Ø110 avløp m/fall 1:60', doneBadge: '+1 Avløp ✓' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [-3.2, -0.44, -2.2], workPos: [-2.6, -0.45, -2.5], action: 'trowel', pose: 'stand', carry: 'none', label: 'Beskytter rør med finpukk' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 2: L-element ringmur -> 250 mm EPS -> Radonbrønn -> Radonsperre
+    // =========================================================================
+    case 2:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.3, [
+            { standPos: [0.0, -0.44, 3.3], workPos: [0.0, -0.22, 3.92], action: 'hammer', pose: 'kneel', carry: 'board', label: 'Setter L-element frontvegg', doneBadge: '+1 Ringmur ✓' },
+            { standPos: [4.25, -0.44, 0.0], workPos: [4.87, -0.22, 0.0], action: 'hammer', pose: 'kneel', carry: 'board', label: 'Setter L-element østvegg', doneBadge: '+1 Ringmur ✓' },
+            { standPos: [0.0, -0.44, -3.3], workPos: [0.0, -0.22, -3.92], action: 'hammer', pose: 'kneel', carry: 'board', label: 'Setter L-element bakvegg', doneBadge: '+1 Ringmur ✓' },
+            { standPos: [-4.25, -0.44, 0.0], workPos: [-4.87, -0.22, 0.0], action: 'hammer', pose: 'kneel', carry: 'board', label: 'Låser L-element vestvegg', doneBadge: '+1 Ringmur ✓' },
+          ]),
+          ...buildSeries(0.3, 0.58, [
+            { standPos: [-2.5, -0.14, 1.8], workPos: [-2.5, -0.24, 1.2], action: 'trowel', pose: 'kneel', carry: 'insulation', label: 'Legger 250 mm EPS i forband' },
+            { standPos: [1.5, -0.14, 1.8], workPos: [1.5, -0.24, 1.2], action: 'trowel', pose: 'kneel', carry: 'insulation', label: 'Legger frostsikringsvinger ute', doneBadge: '+1 EPS ✓' },
+          ]),
+          ...buildSeries(0.58, 1.0, [
+            { standPos: [2.4, -0.12, 2.2], workPos: [2.4, -0.13, 1.6], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut 0,40 mm radonsperre' },
+            { standPos: [0.0, -0.12, 2.2], workPos: [0.0, -0.13, 1.6], action: 'roller', pose: 'kneel', carry: 'none', label: 'Teiper radonskjøter lufttett', doneBadge: '+1 Tett skjøt ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.58, [
+            { standPos: [-1.4, -0.14, -1.2], workPos: [-0.8, -0.35, -1.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Måler plassering for radonbrønn' },
+          ]),
+          ...buildSeries(0.58, 0.78, [
+            { standPos: [-0.3, -0.14, -1.2], workPos: [-0.8, -0.25, -1.6], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Monterer radonbrønn & Ø110 rør', doneBadge: '+1 Radonbrønn ✓' },
+          ]),
+          ...buildSeries(0.78, 1.0, [
+            { standPos: [-0.35, -0.12, -1.25], workPos: [-0.8, -0.12, -1.6], action: 'roller', pose: 'kneel', carry: 'none', label: 'Forsegler rørmansjett rundt radonrør', doneBadge: '+1 Mansjett ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 3: Ø12 armering -> K131 nett -> PEX sløyfer (17 stk) -> B30 Støp
+    // =========================================================================
+    case 3:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.28, [
+            { standPos: [2.5, -0.12, 3.1], workPos: [2.5, -0.1, 3.68], action: 'pipe', pose: 'kneel', carry: 'rebar', label: 'Binder 2×Ø12 kamstål front' },
+            { standPos: [4.05, -0.12, 0.0], workPos: [4.62, -0.1, 0.0], action: 'pipe', pose: 'kneel', carry: 'rebar', label: 'Binder Ø12 kamstål øst' },
+            { standPos: [-2.2, -0.12, 3.1], workPos: [-2.2, -0.1, 3.68], action: 'pipe', pose: 'kneel', carry: 'rebar', label: 'Låser L-hjørnejern i kantbjelke', doneBadge: '+1 Armering ✓' },
+          ]),
+          ...buildSeries(0.28, 0.55, [
+            { standPos: [2.8, -0.08, 1.5], workPos: [2.8, -0.06, 0.8], action: 'hammer', pose: 'kneel', carry: 'rebar', label: 'Legger K131 nett på 35 mm stoler' },
+            { standPos: [0.0, -0.08, 1.5], workPos: [0.0, -0.06, 0.8], action: 'hammer', pose: 'kneel', carry: 'rebar', label: 'Overlapper K131 armeringsnett', doneBadge: '+1 K131 ✓' },
+          ]),
+          ...buildSeries(0.55, 0.78, [
+            { standPos: [3.2, -0.05, 2.2], workPos: [2.8, -0.05, 1.6], action: 'measure', pose: 'stand', carry: 'none', label: 'Klargjør laser & betongpumpe' },
+          ]),
+          ...buildSeries(0.78, 1.0, [
+            { standPos: [3.2, 0.0, 2.4], workPos: [2.6, 0.0, 1.8], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Støper & vibrerer B30 betong' },
+            { standPos: [1.2, 0.0, 2.4], workPos: [1.0, 0.0, 1.6], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Stålglatter 100 mm betongplate', doneBadge: '+1 Støpt ✓' },
+          ]),
+        ];
+      } else {
+        const pexXs = [0.4, 1.24, 2.08, 2.92, 3.76, -3.62, -2.66, -1.7, -0.74];
+        track = [
+          ...buildSeries(0.0, 0.55, [
+            { standPos: [-2.4, -0.12, -2.0], workPos: [-2.05, 0.2, -2.5], action: 'measure', pose: 'stand', carry: 'pipe', label: 'Klargjør PEX-rør & trykktester' },
+          ]),
+          ...buildSeries(
+            0.55,
+            0.78,
+            pexXs.map((px, i) => ({
+              standPos: [px, -0.05, i % 2 === 0 ? 1.8 : -1.2] as [number, number, number],
+              workPos: [px, -0.045, i % 2 === 0 ? 1.2 : -0.6] as [number, number, number],
+              action: 'pipe' as WorkerAction,
+              pose: 'kneel' as DynamicWorkerPose,
+              carry: 'pipe' as CarriedMaterialType,
+              label: `Stripser PEX sløyfe #${i + 1} (cc 200)`,
+              doneBadge: '+1 PEX ✓',
+            }))
+          ),
+          ...buildSeries(0.78, 1.0, [
+            { standPos: [-2.4, 0.0, 1.4], workPos: [-2.05, 0.4, -2.5], action: 'measure', pose: 'stand', carry: 'none', label: 'Overvåker 6 bar trykk under støp' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 4: Svillmembran -> 4 Bunnsviller -> 38 M12×180 Bolter (1 etter 1!)
+    // =========================================================================
+    case 4:
+      if (workerIdx === 0) {
+        // Lead carpenter Lars: Front & East svillmembran -> Front & East bunnsvill -> Bolts 0..19!
+        const frontEastBolts = ANCHOR_BOLTS.slice(0, 20);
+        track = [
+          ...buildSeries(0.0, 0.24, [
+            { standPos: [3.2, 0.0, 3.25], workPos: [3.2, 0.01, 3.8], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut EPDM svillmembran front' },
+            { standPos: [4.15, 0.0, 1.5], workPos: [4.7, 0.01, 1.5], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut svillmembran østvegg', doneBadge: '+1 Membran ✓' },
+          ]),
+          ...buildSeries(0.24, 0.48, [
+            { standPos: [1.5, 0.0, 3.25], workPos: [1.5, 0.03, 3.8], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Legger impregnert 48×198 bunnsvill front', doneBadge: '+1 Bunnsvill ✓' },
+            { standPos: [4.15, 0.0, 0.0], workPos: [4.7, 0.03, 0.0], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Legger impregnert 48×198 bunnsvill øst', doneBadge: '+1 Bunnsvill ✓' },
+          ]),
+          ...buildSeries(
+            0.48,
+            0.99,
+            frontEastBolts.map((b, i) => ({
+              standPos: standOffsetForPerimeter(b, 0.0),
+              workPos: b,
+              action: 'drill' as WorkerAction,
+              pose: 'kneel' as DynamicWorkerPose,
+              carry: 'bolt' as CarriedMaterialType,
+              label: `Borer & drar til M12 bolt #${i + 1} (45 Nm)`,
+              doneBadge: '+1 M12 Bolt ✓',
+            }))
+          ),
+        ];
+      } else {
+        // Helper carpenter Eirik: Back & West svillmembran -> Back & West bunnsvill -> Bolts 20..37!
+        const backWestBolts = ANCHOR_BOLTS.slice(20);
+        track = [
+          ...buildSeries(0.0, 0.24, [
+            { standPos: [0.0, 0.0, -3.25], workPos: [0.0, 0.01, -3.8], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut EPDM svillmembran bak' },
+            { standPos: [-4.15, 0.0, 0.0], workPos: [-4.7, 0.01, 0.0], action: 'roller', pose: 'kneel', carry: 'board', label: 'Ruller ut svillmembran vestvegg' },
+          ]),
+          ...buildSeries(0.24, 0.48, [
+            { standPos: [0.0, 0.0, -3.25], workPos: [0.0, 0.03, -3.8], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Legger bunnsvill 48×198 bakvegg', doneBadge: '+1 Bunnsvill ✓' },
+            { standPos: [-4.15, 0.0, 0.0], workPos: [-4.7, 0.03, 0.0], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Legger bunnsvill 48×198 vestvegg', doneBadge: '+1 Bunnsvill ✓' },
+          ]),
+          ...buildSeries(
+            0.48,
+            0.99,
+            backWestBolts.map((b, i) => ({
+              standPos: standOffsetForPerimeter(b, 0.0),
+              workPos: b,
+              action: 'drill' as WorkerAction,
+              pose: 'kneel' as DynamicWorkerPose,
+              carry: 'bolt' as CarriedMaterialType,
+              label: `Drar til M12 bolt #${21 + i} (50×50 skive)`,
+              doneBadge: '+1 M12 Bolt ✓',
+            }))
+          ),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 5: Stendere cc 600 (1 etter 1!) -> Overdekninger -> Toppsvill -> Innerv.
+    // =========================================================================
+    case 5:
+      if (workerIdx === 0) {
+        // Lars walks stud-by-stud along ALL 16 front wall studs (-4.7 -> +4.7), standing 0.42 m from wall so hammer touches stud!
+        track = [
+          ...buildSeries(
+            0.0,
+            0.48,
+            STUD_XS.map((x, i) => ({
+              standPos: [x, 0.0, 3.36] as [number, number, number],
+              workPos: [x, 1.15, 3.8] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Reiser & spikrer stender #${i + 1} (cc 600)`,
+              doneBadge: '+1 Stender ✓',
+            }))
+          ),
+          // Stands on 0.78 m aluminum work trestle (arbeidsbukk) to nail 2.15 m window/door headers directly!
+          ...buildSeries(0.48, 0.72, [
+            { standPos: [-1.2, 0.78, 3.36], workPos: [-1.2, 2.18, 3.8], action: 'hammer', pose: 'stand', carry: 'beam', label: 'Monterer 2×48×198 overdekning dør', doneBadge: '+1 Overdekning ✓' },
+            { standPos: [1.6, 0.78, 3.36], workPos: [1.6, 2.18, 3.8], action: 'hammer', pose: 'stand', carry: 'beam', label: 'Monterer losholt & overdekning vindu 1', doneBadge: '+1 Vindu-ramme ✓' },
+            { standPos: [3.4, 0.78, 3.36], workPos: [3.4, 2.18, 3.8], action: 'hammer', pose: 'stand', carry: 'beam', label: 'Monterer losholt & overdekning vindu 2', doneBadge: '+1 Vindu-ramme ✓' },
+          ]),
+          // Stands on 0.92 m work trestle so hammer directly strikes the 2.50 m double top plate!
+          ...buildSeries(0.72, 0.88, [
+            { standPos: [-2.5, 0.92, 3.36], workPos: [-2.5, 2.5, 3.8], action: 'hammer', pose: 'reach', carry: 'beam', label: 'Spikrer dobbel toppsvill venstre' },
+            { standPos: [2.5, 0.92, 3.36], workPos: [2.5, 2.5, 3.8], action: 'hammer', pose: 'reach', carry: 'beam', label: 'Spikrer dobbel toppsvill høyre', doneBadge: '+1 Toppsvill ✓' },
+          ]),
+          ...buildSeries(0.88, 1.0, [
+            { standPos: [-1.56, 0.0, -2.4], workPos: [-2.0, 1.25, -2.4], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Reiser innervegg bad / teknisk', doneBadge: '+1 Innervegg ✓' },
+          ]),
+        ];
+      } else {
+        // Eirik walks stud-by-stud along East wall (z = -3.6 -> +3.6), standing 0.42 m from wall!
+        track = [
+          ...buildSeries(
+            0.08,
+            0.48,
+            STUD_ZS.map((z, i) => ({
+              standPos: [4.26, 0.0, z] as [number, number, number],
+              workPos: [4.7, 1.15, z] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Spikrer gavl-stender øst #${i + 1}`,
+              doneBadge: '+1 Stender ✓',
+            }))
+          ),
+          ...buildSeries(0.48, 0.72, [
+            { standPos: [4.26, 0.78, 0.0], workPos: [4.7, 2.18, 0.0], action: 'hammer', pose: 'stand', carry: 'beam', label: 'Monterer overdekning østvindu' },
+            { standPos: [2.0, 0.78, -3.36], workPos: [2.0, 2.18, -3.8], action: 'hammer', pose: 'stand', carry: 'beam', label: 'Monterer overdekning kjøkkenvindu' },
+          ]),
+          ...buildSeries(0.72, 0.88, [
+            { standPos: [4.26, 0.92, 1.2], workPos: [4.7, 2.5, 1.2], action: 'hammer', pose: 'reach', carry: 'beam', label: 'Spikrer dobbel toppsvill østvegg' },
+          ]),
+          ...buildSeries(0.88, 1.0, [
+            { standPos: [-3.2, 0.0, 3.24], workPos: [-3.2, 1.35, 3.68], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Spikrer midlertidig skråavstivning', doneBadge: '+1 Avstivet ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 6: HEB 200 stålbjelke -> 17 Gulvbjelker (1 etter 1 på bukk!) -> Bjelkesko -> Gulvspon
+    // =========================================================================
+    case 6:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.24, [
+            { standPos: [-0.2, 0.0, 0.48], workPos: [-0.2, 0.05, 0.0], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bolter stålsøyle m/4×M16 fotplate' },
+            { standPos: [1.5, 0.96, 0.48], workPos: [1.5, 2.65, 0.0], action: 'drill', pose: 'reach', carry: 'none', label: 'Fester HEB 200 stålbjelke', doneBadge: '+1 HEB 200 ✓' },
+          ]),
+          // Stands on 0.96 m mobile aluminum work trestle (arbeidsbukk) so hammer/hands directly touch Y = 2.66 m joists!
+          ...buildSeries(
+            0.24,
+            0.62,
+            STUD_XS.map((x, i) => ({
+              standPos: [x, 0.96, 3.28] as [number, number, number],
+              workPos: [x, 2.66, 3.74] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'beam' as CarriedMaterialType,
+              label: `Legger 48×223 gulvbjelke #${i + 1}`,
+              doneBadge: '+1 Gulvbjelke ✓',
+            }))
+          ),
+          ...buildSeries(0.62, 0.82, [
+            { standPos: [-2.9, 0.96, 0.85], workPos: [-2.9, 2.66, 0.4], action: 'hammer', pose: 'reach', carry: 'bolt', label: 'Fullspikrer bjelkesko v/trappehull', doneBadge: '+1 Bjelkesko ✓' },
+            { standPos: [-1.7, 0.96, 1.95], workPos: [-1.7, 2.66, 2.4], action: 'hammer', pose: 'reach', carry: 'bolt', label: 'Fester utveksling & bjelkesko', doneBadge: '+1 Bjelkesko ✓' },
+          ]),
+          ...buildSeries(0.82, 1.0, [
+            { standPos: [2.2, 2.8, 1.8], workPos: [2.2, 2.8, 1.2], action: 'drill', pose: 'kneel', carry: 'board', label: 'Limer & skrur 22 mm gulvspon P6', doneBadge: '+1 Gulvspon ✓' },
+            { standPos: [0.4, 2.8, -1.2], workPos: [0.4, 2.8, -1.8], action: 'drill', pose: 'kneel', carry: 'board', label: 'Skrur gulvspon cc 150 mm', doneBadge: '+1 Gulvspon ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.24, [
+            { standPos: [4.05, 0.0, 0.48], workPos: [4.5, 0.05, 0.0], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bolter øst stålsøyle til betong' },
+          ]),
+          // Walks in LOCKSTEP left-to-right with Lars on the back-wall 0.96 m trestle guiding the SAME joist #i!
+          ...buildSeries(
+            0.24,
+            0.62,
+            STUD_XS.map((x, i) => ({
+              standPos: [x, 0.96, -3.28] as [number, number, number],
+              workPos: [x, 2.66, -3.74] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'beam' as CarriedMaterialType,
+              label: `Styrer gulvbjelke #${i + 1} på bakre opplegg`,
+            }))
+          ),
+          ...buildSeries(0.62, 0.82, [
+            { standPos: [1.9, 0.96, 1.45], workPos: [1.9, 2.66, 1.9], action: 'hammer', pose: 'reach', carry: 'timber', label: 'Spikrer kortlinger / kubbing i spenn' },
+          ]),
+          ...buildSeries(0.82, 1.0, [
+            { standPos: [-3.0, 2.8, -1.5], workPos: [-3.0, 2.8, -2.0], action: 'drill', pose: 'kneel', carry: 'board', label: 'Skrur 22 mm spon rundt trappehull' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 7: Bunnsvill 2.etg -> Knevegger (1 etter 1) -> Gavltrekant 34°
+    // =========================================================================
+    case 7:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.2, [
+            { standPos: [0.0, 2.8, 3.25], workPos: [0.0, 2.83, 3.8], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Spikrer bunnsvill 2. etg front', doneBadge: '+1 Bunnsvill ✓' },
+          ]),
+          ...buildSeries(
+            0.2,
+            0.52,
+            STUD_XS.map((x, i) => ({
+              standPos: [x, 2.8, 3.22] as [number, number, number],
+              workPos: [x, 3.5, 3.8] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Reiser knevegg-stender #${i + 1} (1,40 m)`,
+              doneBadge: '+1 Knevegg ✓',
+            }))
+          ),
+          ...buildSeries(
+            0.58,
+            0.96,
+            STUD_ZS.map((z, i) => ({
+              standPos: [4.12, 2.8, z] as [number, number, number],
+              workPos: [4.7, 4.1, z] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Bygger 34° gavl-stender øst #${i + 1}`,
+              doneBadge: '+1 Gavlstender ✓',
+            }))
+          ),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.2, [
+            { standPos: [0.0, 2.8, -3.25], workPos: [0.0, 2.83, -3.8], action: 'hammer', pose: 'kneel', carry: 'beam', label: 'Spikrer bunnsvill 2. etg bak' },
+          ]),
+          ...buildSeries(
+            0.2,
+            0.56,
+            STUD_XS.map((x, i) => ({
+              standPos: [x, 2.8, -3.22] as [number, number, number],
+              workPos: [x, 3.5, -3.8] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Spikrer bakre knevegg-stender #${i + 1}`,
+            }))
+          ),
+          ...buildSeries(
+            0.58,
+            0.96,
+            STUD_ZS.map((z, i) => ({
+              standPos: [-4.12, 2.8, z] as [number, number, number],
+              workPos: [-4.7, 4.1, z] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'stand' as DynamicWorkerPose,
+              carry: 'timber' as CarriedMaterialType,
+              label: `Bygger 34° gavl-stender vest #${i + 1}`,
+            }))
+          ),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 8: 17 W-takstoler (1 etter 1 med kran!) -> 90×90 Beslag -> Vindbånd
+    // =========================================================================
+    case 8:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(
+            0.0,
+            0.68,
+            TRUSS_XS.map((tx, i) => ({
+              standPos: [tx, 2.8, 3.36] as [number, number, number],
+              workPos: [tx, 4.25, 3.8] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'none' as CarriedMaterialType,
+              label: `Tar imot & fester W-takstol #${i + 1}/17`,
+              doneBadge: `+1 Takstol #${i + 1} ✓`,
+            }))
+          ),
+          ...buildSeries(
+            0.68,
+            0.88,
+            TRUSS_XS.map((tx, i) => ({
+              standPos: [tx, 2.8, 3.36] as [number, number, number],
+              workPos: [tx, 4.24, 3.8] as [number, number, number],
+              action: 'drill' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'bolt' as CarriedMaterialType,
+              label: `Skrur 90×90 vinkelbeslag #${i + 1} (CSA)`,
+              doneBadge: '+1 Beslag ✓',
+            }))
+          ),
+          ...buildSeries(0.88, 1.0, [
+            { standPos: [-2.0, 2.8, 2.2], workPos: [-2.0, 5.2, 1.8], action: 'drill', pose: 'reach', carry: 'batten', label: 'Strammer stål vindavstivningsbånd', doneBadge: '+1 Vindbånd ✓' },
+            { standPos: [2.0, 2.8, 2.2], workPos: [2.0, 5.2, 1.8], action: 'drill', pose: 'reach', carry: 'batten', label: 'Fester lengdeavstivning takstoler', doneBadge: '+1 Avstivet ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(
+            0.0,
+            0.68,
+            TRUSS_XS.map((tx, i) => ({
+              standPos: [tx, 2.8, -3.36] as [number, number, number],
+              workPos: [tx, 4.25, -3.8] as [number, number, number],
+              action: 'hammer' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'none' as CarriedMaterialType,
+              label: `Retter inn W-takstol #${i + 1} bakvegg`,
+            }))
+          ),
+          ...buildSeries(
+            0.68,
+            0.88,
+            TRUSS_XS.map((tx, i) => ({
+              standPos: [tx, 2.8, -3.36] as [number, number, number],
+              workPos: [tx, 4.24, -3.8] as [number, number, number],
+              action: 'drill' as WorkerAction,
+              pose: 'reach' as DynamicWorkerPose,
+              carry: 'bolt' as CarriedMaterialType,
+              label: `Skrur bakre vinkelbeslag #${i + 1}`,
+            }))
+          ),
+          ...buildSeries(0.88, 1.0, [
+            { standPos: [0.0, 2.8, -2.2], workPos: [0.0, 5.2, -1.8], action: 'drill', pose: 'reach', carry: 'batten', label: 'Fester bakre kryssende vindbånd' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 9: Undertak -> Sløyfer & Lekter -> Takstein & Renner -> Snøfangere
+    // =========================================================================
+    case 9:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.24, [
+            { standPos: [-3.5, 4.03, 4.65], workPos: [-3.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Ruller diffusjonsåpent undertak' },
+            { standPos: [2.5, 4.03, 4.65], workPos: [2.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper undertak-skjøter vindtett' },
+          ]),
+          ...buildSeries(0.24, 0.54, [
+            { standPos: [-3.6, 4.03, 4.65], workPos: [-3.6, 4.3, 4.0], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 36×48 sløyfer langs sperr', doneBadge: '+1 Sløyfe ✓' },
+            { standPos: [-1.2, 4.03, 4.65], workPos: [-1.2, 4.45, 3.8], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer taklekter cc 340 mm', doneBadge: '+1 Taklekt ✓' },
+            { standPos: [2.4, 4.03, 4.65], workPos: [2.4, 4.55, 3.7], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer øvre taklekter mot møne', doneBadge: '+1 Taklekt ✓' },
+          ]),
+          ...buildSeries(0.54, 0.82, [
+            { standPos: [-2.8, 4.03, 4.65], workPos: [-2.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Legger betongtakstein & stormklips', doneBadge: '+1 Takstein ✓' },
+            { standPos: [1.8, 4.03, 4.65], workPos: [1.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Monterer forkantbord & takrenne' },
+          ]),
+          ...buildSeries(0.82, 1.0, [
+            { standPos: [-2.2, 4.03, 4.65], workPos: [-2.2, 4.5, 3.9], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter snøfangere ned i takstol', doneBadge: '+1 Snøfanger ✓' },
+            { standPos: [1.85, 4.03, 4.65], workPos: [1.85, 4.6, 3.8], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Fester godkjent feier-takstige', doneBadge: '+1 Takstige ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.54, [
+            { standPos: [3.6, 2.13, 4.65], workPos: [3.6, 3.9, 4.25], action: 'measure', pose: 'reach', carry: 'batten', label: 'Kapper sløyfer & lekter på stillas' },
+          ]),
+          ...buildSeries(0.54, 1.0, [
+            { standPos: [3.9, 2.13, 4.65], workPos: [4.2, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Fester takrennekroker & utløpstrakt', doneBadge: '+1 Renne ✓' },
+            { standPos: [-2.4, 2.13, 4.65], workPos: [-2.4, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Kontrollerer fall på takrenne (3 mm/m)' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 10: Vindsperre -> Musebånd -> Luftespalte-lekter -> Kledning
+    // =========================================================================
+    case 10:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.34, [
+            { standPos: [-2.8, 0.0, 4.55], workPos: [-2.8, 1.5, 3.91], action: 'drill', pose: 'stand', carry: 'board', label: 'Skrur 9 mm GU-X vindsperreplate', doneBadge: '+1 Vindsperre ✓' },
+            { standPos: [2.4, 0.0, 4.55], workPos: [2.4, 1.5, 3.91], action: 'roller', pose: 'stand', carry: 'none', label: 'Teiper vindsperre-skjøter m/akryltape' },
+          ]),
+          ...buildSeries(0.34, 0.54, [
+            { standPos: [-3.2, 0.0, 4.55], workPos: [-3.2, 0.05, 3.93], action: 'drill', pose: 'kneel', carry: 'batten', label: 'Skrur perforert musebånd venstre', doneBadge: '+1 Musebånd ✓' },
+            { standPos: [2.8, 0.0, 4.55], workPos: [2.8, 0.05, 3.93], action: 'drill', pose: 'kneel', carry: 'batten', label: 'Skrur perforert musebånd høyre', doneBadge: '+1 Musebånd ✓' },
+          ]),
+          ...buildSeries(0.54, 0.72, [
+            { standPos: [-3.4, 0.0, 4.55], workPos: [-3.4, 1.5, 3.93], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 23×48 luftelekter front', doneBadge: '+1 Lekt ✓' },
+            { standPos: [2.5, 2.13, 4.65], workPos: [2.5, 3.2, 3.93], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Sikrer 23 mm ventilert luftespalte 2. etg', doneBadge: '+1 Lekt ✓' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [-2.6, 2.13, 4.65], workPos: [-2.6, 3.2, 3.96], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Spikrer 19×148 stående kledning', doneBadge: '+1 Kledning ✓' },
+            { standPos: [4.2, 0.0, 4.55], workPos: [4.92, 1.4, 4.02], action: 'drill', pose: 'stand', carry: 'pipe', label: 'Monterer hjørnekasser & Ø90 nedløp', doneBadge: '+1 Nedløp ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.54, [
+            { standPos: [5.38, 0.0, 2.0], workPos: [4.82, 1.5, 2.0], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer vindsperre på østgavl' },
+            { standPos: [5.38, 0.0, -1.5], workPos: [4.82, 0.05, -1.5], action: 'drill', pose: 'kneel', carry: 'batten', label: 'Skrur musebånd langs østgavl' },
+          ]),
+          ...buildSeries(0.54, 1.0, [
+            { standPos: [5.38, 0.0, 1.5], workPos: [4.84, 1.6, 1.5], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 23×48 luftelekter østgavl' },
+            { standPos: [5.38, 0.0, -1.5], workPos: [4.86, 1.6, -1.5], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Kler østgavl med dobbeltfals', doneBadge: '+1 Gavl ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 11: 7 Energivinduer (1 etter 1!) -> Ytterdør -> 15° Vannbrettbeslag
+    // =========================================================================
+    case 11:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.56, [
+            { standPos: [1.6, 0.0, 4.55], workPos: [1.6, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer stuevindu #1 (karmskruer)', doneBadge: '+1 Vindu ✓' },
+            { standPos: [3.4, 0.0, 4.55], workPos: [3.4, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer stuevindu #2 (3-lags U≤0,8)', doneBadge: '+1 Vindu ✓' },
+            { standPos: [5.35, 0.0, 0.0], workPos: [4.78, 1.45, 0.0], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer østvindu 1. etg', doneBadge: '+1 Vindu ✓' },
+            { standPos: [2.0, 0.0, -4.52], workPos: [2.0, 1.55, -3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer kjøkkenvindu bakvegg', doneBadge: '+1 Vindu ✓' },
+          ]),
+          ...buildSeries(0.56, 0.78, [
+            { standPos: [-1.2, 0.0, 4.55], workPos: [-1.2, 1.1, 3.89], action: 'drill', pose: 'stand', carry: 'window', label: 'Setter inn hovedinngangsdør (HC)', doneBadge: '+1 Ytterdør ✓' },
+          ]),
+          ...buildSeries(0.78, 1.0, [
+            { standPos: [1.6, 0.0, 4.55], workPos: [1.6, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° alu vannbrettbeslag #1', doneBadge: '+1 Beslag ✓' },
+            { standPos: [3.4, 0.0, 4.55], workPos: [3.4, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° alu vannbrettbeslag #2', doneBadge: '+1 Beslag ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.56, [
+            { standPos: [-3.1, 0.0, -4.52], workPos: [-3.1, 1.7, -3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer baderomsvindu bak' },
+            { standPos: [-1.2, 0.0, 4.55], workPos: [-1.2, 0.05, 3.89], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer terskel ≤ 25 mm (§ 12-4)' },
+          ]),
+          ...buildSeries(0.56, 1.0, [
+            { standPos: [-1.2, 0.0, 4.55], workPos: [-1.2, 1.2, 3.89], action: 'roller', pose: 'stand', carry: 'none', label: 'Utfører 3-trinns fuge rundt ytterdør', doneBadge: '+1 Tett fuge ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 12: 200+350mm ull -> PE-dampsperre -> 48×48 installasjonssjikt
+    // =========================================================================
+    case 12:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.42, [
+            { standPos: [4.0, 0.0, 2.2], workPos: [4.62, 1.25, 2.2], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Fyller 200 mm mineralull østvegg', doneBadge: '+1 Ullmatte ✓' },
+            { standPos: [4.0, 0.0, -2.2], workPos: [4.62, 1.25, -2.2], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Isolerer kuldebrofritt rundt hjørner', doneBadge: '+1 Ullmatte ✓' },
+          ]),
+          ...buildSeries(0.42, 0.74, [
+            { standPos: [4.0, 0.0, 2.2], workPos: [4.56, 1.35, 2.2], action: 'roller', pose: 'stand', carry: 'board', label: 'Stifter & teiper 0,15 mm PE-folie', doneBadge: '+1 Dampsperre ✓' },
+            { standPos: [4.0, 0.0, -2.0], workPos: [4.56, 1.35, -2.0], action: 'roller', pose: 'stand', carry: 'none', label: 'Klemmer dampsperre-skjøt lufttett' },
+          ]),
+          ...buildSeries(0.74, 1.0, [
+            { standPos: [3.95, 0.0, 2.2], workPos: [4.52, 0.6, 2.2], action: 'drill', pose: 'kneel', carry: 'batten', label: 'Skrur 48×48 utlekting rad 1', doneBadge: '+1 Sjikt ✓' },
+            { standPos: [3.95, 0.0, 2.2], workPos: [4.52, 1.2, 2.2], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 48×48 utlekting rad 2', doneBadge: '+1 Sjikt ✓' },
+            { standPos: [3.95, 0.0, 2.2], workPos: [4.52, 1.8, 2.2], action: 'drill', pose: 'reach', carry: 'batten', label: 'Skrur 48×48 utlekting rad 3', doneBadge: '+1 Sjikt ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.42, [
+            { standPos: [-3.95, 0.0, 1.6], workPos: [-4.62, 1.25, 1.6], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Isolerer vestvegg 200 mm' },
+            { standPos: [-3.95, 0.0, -1.6], workPos: [-4.62, 1.25, -1.6], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Kontrollerer 350 mm loftsisolasjon' },
+          ]),
+          ...buildSeries(0.42, 0.74, [
+            { standPos: [-3.95, 0.0, 0.0], workPos: [-4.56, 1.35, 0.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper dampsperre langs vestvegg' },
+          ]),
+          ...buildSeries(0.74, 1.0, [
+            { standPos: [-3.95, 0.0, 0.0], workPos: [-4.52, 1.2, 0.0], action: 'drill', pose: 'stand', carry: 'batten', label: 'Monterer 48×48 installasjonssjikt' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 13: Aggregat/skap -> Spirokanaler -> PEX, K-rør & Røykvarslere
+    // =========================================================================
+    case 13:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.3, [
+            { standPos: [-1.1, 0.0, -2.4], workPos: [-1.1, 1.85, -3.15], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer balansert ventilasjonsaggregat', doneBadge: '+1 Aggregat ✓' },
+            { standPos: [-1.45, 0.0, -2.5], workPos: [-2.05, 1.3, -2.5], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Kobler rør-i-rør fordelerskap', doneBadge: '+1 Fordeler ✓' },
+          ]),
+          ...buildSeries(0.3, 0.65, [
+            { standPos: [-1.1, 0.0, -2.4], workPos: [-1.1, 2.65, -3.15], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Monterer lydfeller & hovedkanaler' },
+            { standPos: [2.2, 0.0, -1.6], workPos: [2.2, 2.6, -1.8], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Henger opp Ø160 spiro tilluft', doneBadge: '+1 Spiro ✓' },
+          ]),
+          ...buildSeries(0.65, 1.0, [
+            { standPos: [-1.45, 0.0, -2.5], workPos: [-2.05, 0.9, -2.5], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Trykktester PEX rør-i-rør (10 bar)', doneBadge: '+1 Trykk OK ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.35, [
+            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 1.45, -3.55], action: 'drill', pose: 'stand', carry: 'board', label: 'Kobler NEK 400 sikringsskap' },
+          ]),
+          ...buildSeries(0.35, 0.72, [
+            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 2.05, -3.55], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Trekker K-rør i 48 mm sjikt', doneBadge: '+1 K-rør ✓' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [0.2, 0.0, 1.0], workPos: [0.2, 2.48, 1.0], action: 'measure', pose: 'reach', carry: 'none', label: 'Kobler 230V seriekoblet røykvarsler', doneBadge: '+1 Varsler ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 14: Våtrom — Membran -> Slukmansjett -> Flis, dusj, servant & WC
+    // =========================================================================
+    case 14:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.38, [
+            { standPos: [-3.0, 0.04, -2.1], workPos: [-3.3, 0.05, -2.4], action: 'roller', pose: 'kneel', carry: 'none', label: 'Ruller 2 strøk smøremembran gulv' },
+            { standPos: [-3.8, 0.04, -2.4], workPos: [-4.45, 1.2, -2.4], action: 'roller', pose: 'stand', carry: 'none', label: 'Forsegler våtsone-vegger & oppkant', doneBadge: '+1 Membran ✓' },
+          ]),
+          ...buildSeries(0.38, 0.62, [
+            { standPos: [-2.75, 0.05, -2.2], workPos: [-3.2, 0.06, -2.4], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Klemmer slukmansjett m/klemring', doneBadge: '+1 Sluk ✓' },
+          ]),
+          ...buildSeries(0.62, 1.0, [
+            { standPos: [-3.0, 0.06, -2.0], workPos: [-3.3, 0.06, -2.5], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger porcellanato gulvflis (1:50)', doneBadge: '+1 Flis ✓' },
+            { standPos: [-2.6, 0.06, -2.65], workPos: [-2.55, 0.85, -3.3], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer servant & LED-speil', doneBadge: '+1 Bad ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.62, [
+            { standPos: [-3.65, 0.05, -1.6], workPos: [-4.2, 0.44, -1.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer 1:50 fall & 25 mm oppkant' },
+          ]),
+          ...buildSeries(0.62, 1.0, [
+            { standPos: [-3.65, 0.06, -1.6], workPos: [-4.2, 0.44, -1.6], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Monterer vegghengt WC & regndusj', doneBadge: '+1 Sanitær ✓' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 15: Parkett/kjøkken -> Pipe/ovn -> Trappetrinn (14 stk!) -> Spiler (22 stk!)
+    // =========================================================================
+    case 15:
+      if (workerIdx === 0) {
+        const treadSamples = [0, 2, 4, 6, 8, 10, 12, 13];
+        track = [
+          ...buildSeries(0.0, 0.28, [
+            { standPos: [2.2, 0.02, -2.5], workPos: [2.65, 0.85, -3.28], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer skandinavisk kjøkkenbenk', doneBadge: '+1 Kjøkken ✓' },
+            { standPos: [0.8, 0.02, 1.4], workPos: [0.8, 0.02, 0.8], action: 'hammer', pose: 'kneel', carry: 'board', label: 'Klikker 14 mm eikeparkett & fotlist', doneBadge: '+1 Parkett ✓' },
+          ]),
+          ...buildSeries(0.28, 0.55, [
+            { standPos: [-1.1, 0.02, 1.4], workPos: [-1.8, 0.8, 1.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler opp trappeløp (§ 12-14)' },
+          ]),
+          ...buildSeries(0.55, 0.63, [
+            { standPos: [-1.4, 0.02, 2.38], workPos: [-2.0, 1.1, 1.9], action: 'drill', pose: 'stand', carry: 'beam', label: 'Bolter eik trappevanger til dekke', doneBadge: '+1 Vange ✓' },
+          ]),
+          ...buildSeries(
+            0.62,
+            0.8,
+            treadSamples.map((ti) => ({
+              standPos: [-1.35 - ti * 0.165, 0.02 + Math.max(0, (ti - 4) * 0.14), 2.38] as [number, number, number],
+              workPos: [-1.35 - ti * 0.165, 0.1 + ti * 0.19, 1.4] as [number, number, number],
+              action: 'drill' as WorkerAction,
+              pose: ti > 7 ? ('reach' as DynamicWorkerPose) : ('stand' as DynamicWorkerPose),
+              carry: 'tread' as CarriedMaterialType,
+              label: `Monterer eik trappetrinn #${ti + 1}/14`,
+              doneBadge: `+1 Trinn #${ti + 1} ✓`,
+            }))
+          ),
+          ...buildSeries(0.8, 1.0, [
+            { standPos: [-1.6, 0.02, 2.38], workPos: [-1.6, 1.1, 1.9], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur barnesikrede spiler ≤ 100 mm', doneBadge: '+1 Spiler ✓' },
+            { standPos: [-2.6, 2.8, 0.95], workPos: [-2.4, 3.78, 0.42], action: 'drill', pose: 'stand', carry: 'beam', label: 'Fester gallerirekkverk & håndløper 2. etg', doneBadge: '+1 Rekkverk ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.28, [
+            { standPos: [1.9, 0.02, -1.2], workPos: [1.2, 1.2, -0.6], action: 'trowel', pose: 'stand', carry: 'board', label: 'Murer 100 mm brannmur (§ 11-8)' },
+          ]),
+          ...buildSeries(0.28, 0.55, [
+            { standPos: [1.9, 0.02, -1.2], workPos: [1.5, 0.55, -0.6], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Setter elementpipe, ovn & gnistplate', doneBadge: '+1 Ildsted ✓' },
+          ]),
+          ...buildSeries(0.55, 1.0, [
+            { standPos: [1.9, 0.02, -1.2], workPos: [1.65, 0.58, -0.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer ≥300 mm gnistplate & tilluft' },
+          ]),
+        ];
+      }
+      break;
+
+    // =========================================================================
+    // STEG 16: Rampe 1:15 & Terrasse -> Blower Door -> Ø1500 snusirkler & FDV
+    // =========================================================================
+    default:
+      if (workerIdx === 0) {
+        track = [
+          ...buildSeries(0.0, 0.4, [
+            { standPos: [-1.2, 0.0, 5.2], workPos: [-1.2, 0.0, 4.75], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer 1:15 rampe & inngangsparti' },
+          ]),
+          ...buildSeries(0.4, 0.72, [
+            { standPos: [-1.2, 0.0, 4.72], workPos: [-1.2, 0.9, 3.92], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kjører Blower Door trykktest (50 Pa)', doneBadge: '0,48 h⁻¹ OK ✓' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [-0.45, 0.0, 4.8], workPos: [-1.2, 1.05, 3.92], action: 'inspect', pose: 'stand', carry: 'none', label: 'Signerer uavhengig kontroll & FDV', doneBadge: 'FERDIGATTEST ✓' },
+          ]),
+        ];
+      } else {
+        track = [
+          ...buildSeries(0.0, 0.72, [
+            { standPos: [-0.3, 0.03, 2.15], workPos: [-1.2, 0.04, 2.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler Ø 1500 mm snusirkel gang (§ 12-2)' },
+          ]),
+          ...buildSeries(0.72, 1.0, [
+            { standPos: [-1.8, 0.03, 2.15], workPos: [-1.2, 0.04, 2.15], action: 'inspect', pose: 'stand', carry: 'none', label: 'Verifiserer tilgjengelig boenhet OK!' },
+          ]),
+        ];
+      }
+      break;
+  }
+
+  TRACK_CACHE.set(key, track);
+  return track;
+}

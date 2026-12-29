@@ -95,27 +95,6 @@ function makeWoodBump(repeatX = 2, repeatY = 2) {
   );
 }
 
-function makeConcreteTexture() {
-  return createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#9ca3af';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 3200; i++) {
-        const x = (i * 73) % w;
-        const y = (i * 137) % h;
-        const v = 128 + ((i * 29) % 52);
-        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-        ctx.fillRect(x, y, 2, 2);
-      }
-    },
-    4,
-    4,
-    true
-  );
-}
-
 function makeConcreteBump() {
   return createCanvasTexture(
     256,
@@ -142,21 +121,29 @@ function makeGravelTexture() {
     256,
     256,
     (ctx, w, h) => {
-      ctx.fillStyle = '#525866';
+      ctx.fillStyle = '#565c68';
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 800; i++) {
-        const x = (i * 97) % w;
-        const y = (i * 53) % h;
-        const r = 2 + (i % 5);
-        const shade = 70 + ((i * 31) % 72);
-        ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 6})`;
+      // Deterministic sin-hash PRNG (eliminates periodic horizontal banding!)
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+      for (let i = 0; i < 1600; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const rx = 2 + rand() * 4.5;
+        const ry = 1.6 + rand() * 3.5;
+        const rot = rand() * Math.PI;
+        const shade = Math.floor(66 + rand() * 78);
+        ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
         ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
         ctx.fill();
       }
     },
-    6,
-    6,
+    7,
+    7,
     true
   );
 }
@@ -187,28 +174,8 @@ function makeInsulationTexture() {
   );
 }
 
-function makeCladdingMaps() {
-  const color = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#e6e2d8';
-      ctx.fillRect(0, 0, w, h);
-      const planks = 6;
-      const pw = w / planks;
-      for (let i = 0; i < planks; i++) {
-        const x = i * pw;
-        ctx.fillStyle = i % 2 === 0 ? '#ede9e0' : '#e3dfd5';
-        ctx.fillRect(x, 0, pw - 3, h);
-        ctx.fillStyle = '#b4aea2';
-        ctx.fillRect(x + pw - 3, 0, 3, h);
-      }
-    },
-    4,
-    2,
-    true
-  );
-  const bump = createCanvasTexture(
+function makeCladdingBump(repeatX = 0.52, repeatY = 0.52) {
+  return createCanvasTexture(
     256,
     256,
     (ctx, w, h) => {
@@ -222,42 +189,14 @@ function makeCladdingMaps() {
         ctx.fillRect(x + pw - 4, 0, 4, h);
       }
     },
-    4,
-    2,
+    repeatX,
+    repeatY,
     false
   );
-  return { color, bump };
 }
 
-function makeRoofTileMaps() {
-  const color = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#272c35';
-      ctx.fillRect(0, 0, w, h);
-      const cols = 8;
-      const rows = 8;
-      const cw = w / cols;
-      const rh = h / rows;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const grad = ctx.createLinearGradient(c * cw, 0, (c + 1) * cw, 0);
-          grad.addColorStop(0, '#1c2129');
-          grad.addColorStop(0.45, '#3a4250');
-          grad.addColorStop(1, '#1a1e26');
-          ctx.fillStyle = grad;
-          ctx.fillRect(c * cw, r * rh, cw, rh - 2);
-          ctx.fillStyle = '#0f1318';
-          ctx.fillRect(c * cw, (r + 1) * rh - 2, cw, 2);
-        }
-      }
-    },
-    5,
-    4,
-    true
-  );
-  const bump = createCanvasTexture(
+function makeRoofTileBump() {
+  return createCanvasTexture(
     256,
     256,
     (ctx, w, h) => {
@@ -284,37 +223,10 @@ function makeRoofTileMaps() {
     4,
     false
   );
-  return { color, bump };
 }
 
-function makeTileFloorMaps() {
-  const color = createCanvasTexture(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#d7dde5';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#8e9bab';
-      ctx.lineWidth = 3;
-      const step = 64;
-      for (let x = 0; x <= w; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= h; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
-    },
-    3,
-    3,
-    true
-  );
-  const bump = createCanvasTexture(
+function makeTileFloorBump() {
+  return createCanvasTexture(
     256,
     256,
     (ctx, w, h) => {
@@ -340,7 +252,108 @@ function makeTileFloorMaps() {
     3,
     false
   );
+}
+
+/**
+ * Scandinavian 3-strip Oak Parquet (3-stavs eikeparkett) with staggered joints & micro-bevel bump!
+ */
+function makeParquetMaps() {
+  const shades = ['#c89b62', '#bc8e55', '#d1a66e', '#b5864c', '#c5965c', '#cca066'];
+  const color = createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      const strips = 8;
+      const sh = h / strips;
+      for (let r = 0; r < strips; r++) {
+        const offset = ((r * 73) % 128);
+        const segW = 128;
+        for (let sx = -offset; sx < w; sx += segW) {
+          const idx = (r * 3 + Math.abs(Math.floor(sx / segW))) % shades.length;
+          ctx.fillStyle = shades[idx];
+          ctx.fillRect(sx, r * sh, segW, sh);
+          // Fine oak grain lines
+          ctx.strokeStyle = '#8b5e2b';
+          ctx.globalAlpha = 0.16;
+          ctx.lineWidth = 1;
+          for (let g = 4; g < sh - 2; g += 5) {
+            ctx.beginPath();
+            ctx.moveTo(sx, r * sh + g);
+            ctx.lineTo(sx + segW, r * sh + g + ((r + g) % 3) - 1);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          // End joint seam
+          ctx.fillStyle = '#7c5328';
+          ctx.fillRect(sx, r * sh, 1.5, sh);
+        }
+        // Longitudinal micro-bevel seam
+        ctx.fillStyle = '#7c5328';
+        ctx.fillRect(0, (r + 1) * sh - 1.5, w, 1.5);
+      }
+    },
+    4,
+    4,
+    true
+  );
+  const bump = createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#d8d8d8';
+      ctx.fillRect(0, 0, w, h);
+      const strips = 8;
+      const sh = h / strips;
+      ctx.fillStyle = '#404040';
+      for (let r = 0; r < strips; r++) {
+        const offset = (r * 73) % 128;
+        for (let sx = -offset; sx < w; sx += 128) {
+          ctx.fillRect(sx, r * sh, 2, sh);
+        }
+        ctx.fillRect(0, (r + 1) * sh - 2, w, 2);
+      }
+    },
+    4,
+    4,
+    false
+  );
   return { color, bump };
+}
+
+/**
+ * 22 mm P6 Moisture-Resistant Chipboard Subfloor (Gulvspon) with subtle staggered board seams
+ */
+function makeSubfloorTexture() {
+  return createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#c2a373';
+      ctx.fillRect(0, 0, w, h);
+      // Fine compressed wood-chip flecks
+      for (let i = 0; i < 1600; i++) {
+        const x = (i * 67) % w;
+        const y = (i * 113) % h;
+        const shade = (i % 3 === 0) ? '#b08f5d' : (i % 3 === 1) ? '#d0b484' : '#a48352';
+        ctx.fillStyle = shade;
+        ctx.fillRect(x, y, 3, 2);
+      }
+      // Tongue-and-groove board seam grid (600×2400 mm feel)
+      ctx.strokeStyle = '#8b6f45';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 128);
+      ctx.lineTo(w, 128);
+      ctx.moveTo(64, 0);
+      ctx.lineTo(64, 128);
+      ctx.moveTo(192, 128);
+      ctx.lineTo(192, h);
+      ctx.stroke();
+    },
+    3,
+    3,
+    true
+  );
 }
 
 export interface HouseMaterialBank {
@@ -364,6 +377,7 @@ export interface HouseMaterialBank {
   steelBeam: THREE.MeshStandardMaterial;
   galvanizedSteel: THREE.MeshStandardMaterial;
   boltSteel: THREE.MeshStandardMaterial;
+  brass: THREE.MeshStandardMaterial;
   underlayment: THREE.MeshStandardMaterial;
   roofTile: THREE.MeshStandardMaterial;
   roofMetal: THREE.MeshStandardMaterial;
@@ -388,6 +402,14 @@ export interface HouseMaterialBank {
   stoveIron: THREE.MeshStandardMaterial;
   fireGlow: THREE.MeshStandardMaterial;
   oakStair: THREE.MeshStandardMaterial;
+  sofaFabric: THREE.MeshStandardMaterial;
+  rugFabric: THREE.MeshStandardMaterial;
+  plantLeaf: THREE.MeshStandardMaterial;
+  warmLed: THREE.MeshStandardMaterial;
+  warmLightWash: THREE.MeshBasicMaterial;
+  cyanLed: THREE.MeshStandardMaterial;
+  redLed: THREE.MeshStandardMaterial;
+  greenLed: THREE.MeshStandardMaterial;
   tek17Circle: THREE.MeshStandardMaterial;
   blowerDoorRed: THREE.MeshStandardMaterial;
   all: THREE.Material[];
@@ -398,21 +420,24 @@ export function createHouseMaterials(): HouseMaterialBank {
   const spruceBump = makeWoodBump(1, 3);
   const impTex = loadTiledPhotoTexture('/textures/impregnated_wood.jpg', 3, 1);
   const oakTex = makeWoodTexture('#c29156', '#8a5d29', 2, 2);
+  const parquetMaps = makeParquetMaps();
+  const subfloorTex = makeSubfloorTexture();
   const concreteTex = loadTiledPhotoTexture('/textures/concrete.jpg', 4, 4);
   const concreteBump = makeConcreteBump();
   const gravelTex = makeGravelTexture();
   const insulTex = makeInsulationTexture();
   const claddingMaps = {
-    color: loadTiledPhotoTexture('/textures/cladding.jpg', 4, 2),
-    bump: makeCladdingMaps().bump,
+    // ExtrudeGeometry uses world-meter UVs (~9.6m x 4.2m), so 0.52 repeat/m gives crisp ~15 cm Norwegian vertical boards!
+    color: loadTiledPhotoTexture('/textures/cladding.jpg', 0.52, 0.52),
+    bump: makeCladdingBump(0.52, 0.52),
   };
   const roofMaps = {
     color: loadTiledPhotoTexture('/textures/rooftile.jpg', 5, 4),
-    bump: makeRoofTileMaps().bump,
+    bump: makeRoofTileBump(),
   };
   const tileMaps = {
     color: loadTiledPhotoTexture('/textures/bathtile.jpg', 2, 2),
-    bump: makeTileFloorMaps().bump,
+    bump: makeTileFloorBump(),
   };
 
   const bank: Omit<HouseMaterialBank, 'all'> = {
@@ -439,10 +464,11 @@ export function createHouseMaterials(): HouseMaterialBank {
     impregnatedWood: new THREE.MeshStandardMaterial({ map: impTex, bumpMap: spruceBump, bumpScale: 0.012, roughness: 0.8 }),
     spruceWood: new THREE.MeshStandardMaterial({ map: spruceTex, bumpMap: spruceBump, bumpScale: 0.012, roughness: 0.76 }),
     trussWood: new THREE.MeshStandardMaterial({ map: spruceTex, bumpMap: spruceBump, bumpScale: 0.01, color: '#e8bc7d', roughness: 0.74 }),
-    subfloorWood: new THREE.MeshStandardMaterial({ color: '#bfa071', bumpMap: concreteBump, bumpScale: 0.008, roughness: 0.8 }),
+    subfloorWood: new THREE.MeshStandardMaterial({ map: subfloorTex, bumpMap: concreteBump, bumpScale: 0.008, roughness: 0.8 }),
     steelBeam: new THREE.MeshStandardMaterial({ color: '#991b1b', metalness: 0.62, roughness: 0.36, envMapIntensity: 1.3 }),
     galvanizedSteel: new THREE.MeshStandardMaterial({ color: '#d1d8e0', metalness: 0.88, roughness: 0.24, envMapIntensity: 1.5 }),
     boltSteel: new THREE.MeshStandardMaterial({ color: '#eef2f6', metalness: 0.94, roughness: 0.16, envMapIntensity: 1.7 }),
+    brass: new THREE.MeshStandardMaterial({ color: '#d4a63a', metalness: 0.9, roughness: 0.22, envMapIntensity: 1.65 }),
     underlayment: new THREE.MeshStandardMaterial({
       color: '#334155',
       roughness: 0.7,
@@ -500,11 +526,51 @@ export function createHouseMaterials(): HouseMaterialBank {
       envMapIntensity: 1.35,
     }),
     drywall: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.88 }),
-    parquet: new THREE.MeshStandardMaterial({ map: oakTex, bumpMap: spruceBump, bumpScale: 0.008, roughness: 0.42, envMapIntensity: 1.1 }),
+    parquet: new THREE.MeshStandardMaterial({
+      map: parquetMaps.color,
+      bumpMap: parquetMaps.bump,
+      bumpScale: 0.012,
+      roughness: 0.38,
+      envMapIntensity: 1.15,
+    }),
     chimney: new THREE.MeshStandardMaterial({ color: '#475569', bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.85 }),
     stoveIron: new THREE.MeshStandardMaterial({ color: '#181c22', metalness: 0.72, roughness: 0.38, envMapIntensity: 1.3 }),
     fireGlow: new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 1.7 }),
     oakStair: new THREE.MeshStandardMaterial({ map: oakTex, bumpMap: spruceBump, bumpScale: 0.008, roughness: 0.46 }),
+    sofaFabric: new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.92 }),
+    rugFabric: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.96 }),
+    plantLeaf: new THREE.MeshStandardMaterial({ color: '#3f704d', roughness: 0.85 }),
+    warmLed: new THREE.MeshStandardMaterial({
+      color: '#fef9c3',
+      emissive: '#fbbf24',
+      emissiveIntensity: 2.2,
+      toneMapped: false,
+    }),
+    warmLightWash: new THREE.MeshBasicMaterial({
+      color: '#fde68a',
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    cyanLed: new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#0ea5e9',
+      emissiveIntensity: 2.0,
+      toneMapped: false,
+    }),
+    redLed: new THREE.MeshStandardMaterial({
+      color: '#ef4444',
+      emissive: '#ef4444',
+      emissiveIntensity: 2.4,
+      toneMapped: false,
+    }),
+    greenLed: new THREE.MeshStandardMaterial({
+      color: '#10b981',
+      emissive: '#10b981',
+      emissiveIntensity: 1.6,
+      toneMapped: false,
+    }),
     tek17Circle: new THREE.MeshStandardMaterial({
       color: '#10b981',
       transparent: true,
@@ -519,4 +585,26 @@ export function createHouseMaterials(): HouseMaterialBank {
     ...bank,
     all: Object.values(bank),
   };
+}
+
+/**
+ * Cleanly disposes all Three.js materials AND procedural CanvasTextures owned by a material bank
+ * without disposing shared cached photo textures in `photoTextureCache`.
+ */
+export function disposeHouseMaterials(bank: HouseMaterialBank): void {
+  const cachedTextures = new Set<THREE.Texture>(photoTextureCache.values());
+  const disposedTex = new Set<THREE.Texture>();
+
+  for (const mat of bank.all) {
+    const std = mat as THREE.MeshStandardMaterial;
+    if (std.map && !cachedTextures.has(std.map) && !disposedTex.has(std.map)) {
+      std.map.dispose();
+      disposedTex.add(std.map);
+    }
+    if (std.bumpMap && !cachedTextures.has(std.bumpMap) && !disposedTex.has(std.bumpMap)) {
+      std.bumpMap.dispose();
+      disposedTex.add(std.bumpMap);
+    }
+    mat.dispose();
+  }
 }

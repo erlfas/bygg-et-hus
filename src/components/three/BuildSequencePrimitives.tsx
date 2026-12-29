@@ -14,6 +14,8 @@ interface BuildPhaseWindowProps {
   active: boolean;
   style?: RevealStyle;
   distance?: number;
+  /** Optional local pivot so scaleX/scaleY/scaleZ unrolls from the true geometry origin instead of world (0,0,0) */
+  origin?: [number, number, number];
   children: React.ReactNode;
 }
 
@@ -27,16 +29,20 @@ export const BuildPhaseWindow: React.FC<BuildPhaseWindowProps> = ({
   active,
   style = 'drop',
   distance = 0.35,
+  origin,
   children,
 }) => {
   const ref = useRef<THREE.Group | null>(null);
+  const ox = origin ? origin[0] : 0;
+  const oy = origin ? origin[1] : 0;
+  const oz = origin ? origin[2] : 0;
 
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     if (!active) {
       g.visible = true;
-      g.position.set(0, 0, 0);
+      g.position.set(ox, oy, oz);
       g.scale.set(1, 1, 1);
       return;
     }
@@ -51,13 +57,13 @@ export const BuildPhaseWindow: React.FC<BuildPhaseWindowProps> = ({
     const rawT = Math.min(1, (p - start) / Math.max(0.001, end - start));
     const ease = 1 - Math.pow(1 - rawT, 3);
 
-    g.position.set(0, 0, 0);
+    g.position.set(ox, oy, oz);
     g.scale.set(1, 1, 1);
 
     if (style === 'drop') {
-      g.position.y = (1 - ease) * distance;
+      g.position.y = oy + (1 - ease) * distance;
     } else if (style === 'rise') {
-      g.position.y = -(1 - ease) * distance;
+      g.position.y = oy - (1 - ease) * distance;
     } else if (style === 'scaleY') {
       g.scale.y = Math.max(0.01, ease);
     } else if (style === 'scaleX') {
@@ -69,6 +75,14 @@ export const BuildPhaseWindow: React.FC<BuildPhaseWindowProps> = ({
       g.scale.set(s, s, s);
     }
   });
+
+  if (origin) {
+    return (
+      <group ref={ref} position={[ox, oy, oz]}>
+        <group position={[-ox, -oy, -oz]}>{children}</group>
+      </group>
+    );
+  }
 
   return <group ref={ref}>{children}</group>;
 };
@@ -82,6 +96,8 @@ interface BuildPieceSequenceProps {
   active: boolean;
   dropY?: number;
   spinY?: boolean;
+  /** Optional local pivot so spinY spins in-place around the piece's own axis rather than orbiting (0,0,0)! */
+  pivot?: [number, number, number];
   children: React.ReactNode;
 }
 
@@ -97,16 +113,20 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
   active,
   dropY = 0.45,
   spinY = false,
+  pivot,
   children,
 }) => {
   const ref = useRef<THREE.Group | null>(null);
+  const px = pivot ? pivot[0] : 0;
+  const py = pivot ? pivot[1] : 0;
+  const pz = pivot ? pivot[2] : 0;
 
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
     if (!active) {
       g.visible = true;
-      g.position.set(0, 0, 0);
+      g.position.set(px, py, pz);
       g.rotation.y = 0;
       return;
     }
@@ -115,22 +135,33 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
     const span = Math.max(0.01, end - start);
     const pieceStep = span / Math.max(1, total);
     const pStart = start + index * pieceStep;
-    // Slight overlap so neighboring pieces flow smoothly without stuttering
-    const pDur = Math.max(pieceStep * 1.35, 0.025);
 
-    if (p <= pStart) {
+    // Synchronize placement with worker's two-beat rhythm:
+    // 0..25% of slice: worker carries beam toward slot -> 25..62%: beam glides cleanly into slot -> 62..100%: locked solid while worker nails/drills!
+    const arriveAt = pStart + pieceStep * 0.24;
+    const lockDur = Math.max(pieceStep * 0.42, 0.012);
+
+    if (p <= arriveAt) {
       g.visible = false;
       return;
     }
 
     g.visible = true;
-    const rawT = Math.min(1, (p - pStart) / pDur);
+    const rawT = Math.min(1, (p - arriveAt) / lockDur);
     const ease = 1 - Math.pow(1 - rawT, 3);
-    g.position.y = (1 - ease) * dropY;
+    g.position.set(px, py + (1 - ease) * dropY, pz);
     if (spinY) {
       g.rotation.y = (1 - ease) * Math.PI * 4;
     }
   });
+
+  if (pivot) {
+    return (
+      <group ref={ref} position={[px, py, pz]}>
+        <group position={[-px, -py, -pz]}>{children}</group>
+      </group>
+    );
+  }
 
   return <group ref={ref}>{children}</group>;
 };
@@ -151,7 +182,7 @@ export const BuildSequenceClock: React.FC<{
     if (liveBuildSync.playing && liveBuildSync.stepProgress < 1) {
       liveBuildSync.stepProgress = Math.min(
         1,
-        liveBuildSync.stepProgress + dt / liveBuildSync.stepDurationSec
+        liveBuildSync.stepProgress + (dt * liveBuildSync.speed) / liveBuildSync.stepDurationSec
       );
     }
     if (onSyncHud) {

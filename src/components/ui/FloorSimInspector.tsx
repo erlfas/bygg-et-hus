@@ -20,7 +20,7 @@ interface FloorSimInspectorProps {
   simulateDefect: boolean;
 }
 
-export const FloorSimInspector: React.FC<FloorSimInspectorProps> = ({
+export const FloorSimInspector: React.FC<FloorSimInspectorProps> = React.memo(({
   currentStage,
   stageData,
   isPlaying,
@@ -171,4 +171,4 @@ export const FloorSimInspector: React.FC<FloorSimInspectorProps> = ({
       </div>
     </aside>
   );
-};
+});

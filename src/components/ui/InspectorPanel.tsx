@@ -31,7 +31,7 @@ interface InspectorPanelProps {
   onOpenCalculator: () => void;
 }
 
-export const InspectorPanel: React.FC<InspectorPanelProps> = ({
+export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
   mode,
   stepData,
   activeHotspot,
@@ -389,4 +389,4 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </div>
     </aside>
   );
-};
+});

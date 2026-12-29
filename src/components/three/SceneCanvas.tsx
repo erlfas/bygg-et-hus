@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Grid, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -126,7 +126,7 @@ const HOTSPOT_COLORS: Record<DetailHotspot['category'], string> = {
   tek17: 'border-emerald-400 bg-emerald-500/90 text-slate-950',
 };
 
-export const SceneCanvas: React.FC<SceneCanvasProps> = ({
+export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
   mode,
   currentStepData,
   bathroomStepData,
@@ -154,6 +154,22 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
   macroLabels,
   wallInsulationMm,
 }) => {
+  const houseWorkers = useMemo(
+    () => (workersEnabled && mode === 'house' ? getHouseWorkersForStep(currentStepData.id) : []),
+    [workersEnabled, mode, currentStepData.id]
+  );
+  const bathroomWorkers = useMemo(
+    () =>
+      workersEnabled && mode === 'bathroom'
+        ? getBathroomWorkersForStep(bathroomStepData.id)
+        : [],
+    [workersEnabled, mode, bathroomStepData.id]
+  );
+  const floorSimWorkers = useMemo(
+    () => (workersEnabled && mode === 'floorsim' ? getFloorSimWorkersForStage(simStage) : []),
+    [workersEnabled, mode, simStage]
+  );
+
   // Slightly wider camera in macro mode so 3D leader-line badges fit with generous breathing room
   const macroCamPos: [number, number, number] =
     macroId === 'wall_section' ? [4.9, 1.9, 5.2] : [4.6, 2.4, 5.0];
@@ -163,7 +179,12 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
     <Canvas
       shadows
       dpr={[1, 2]}
-      gl={{ antialias: true, localClippingEnabled: true }}
+      gl={{
+        antialias: true,
+        localClippingEnabled: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.06,
+      }}
       camera={{ position: [10.5, 6.2, 10.2], fov: 42, near: 0.05, far: 120 }}
       className="h-full w-full"
     >
@@ -222,13 +243,29 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-10}
-        shadow-camera-right={10}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
-        shadow-bias={-0.0004}
+        shadow-camera-left={-13.5}
+        shadow-camera-right={13.5}
+        shadow-camera-top={13.5}
+        shadow-camera-bottom={-13.5}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.035}
       />
       <directionalLight position={[-10, 8, -9]} intensity={0.55} color="#bae6fd" />
+      {/* Warm Evening Architectural Accent Lights (porch sconce + warm living-room hearth glow) in Dark/Studio Mode */}
+      {mode === 'house' && !daylightMode && currentStepData.id >= 11 && (
+        <>
+          <pointLight position={[-1.95, 1.9, 4.35]} intensity={3.6} distance={6.8} decay={2} color="#fde68a" />
+          {currentStepData.id >= 15 && (
+            <>
+              <pointLight position={[2.4, 1.55, 2.3]} intensity={6.5} distance={9.0} decay={1.6} color="#fed7aa" />
+              <pointLight position={[2.3, 3.6, -1.2]} intensity={3.5} distance={6.5} decay={1.8} color="#fef08a" />
+            </>
+          )}
+          {currentStepData.id >= 16 && (
+            <pointLight position={[5.3, 1.85, 1.35]} intensity={3.2} distance={6.5} decay={2} color="#fde68a" />
+          )}
+        </>
+      )}
 
       {mode === 'house' ? (
         <>
@@ -263,16 +300,16 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
             climateZone={climateZone}
           />
 
-          {/* Live Sims-inspired Norwegian Construction Crew (House Mode) */}
-          {workersEnabled &&
-            getHouseWorkersForStep(currentStepData.id).map((w, idx) => (
-              <ConstructionWorker3D
-                key={w.id}
-                assignment={w}
-                showBubbles={workerBubbles}
-                indexOffset={idx}
-              />
-            ))}
+          {/* Live Sims-inspired Norwegian Construction Crew (House Mode — synced to Micro-Phases!) */}
+          {houseWorkers.map((w, idx) => (
+            <ConstructionWorker3D
+              key={w.id}
+              assignment={w}
+              showBubbles={workerBubbles}
+              indexOffset={idx}
+              houseStep={currentStepData.id}
+            />
+          ))}
 
           {!daylightMode && (
             <Grid
@@ -321,7 +358,7 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
             currentStepData.hotspots.map((hs) => {
               const isSelected = activeHotspot?.id === hs.id;
               return (
-                <Html key={hs.id} position={hs.position} center zIndexRange={[30, 0]}>
+                <Html key={hs.id} position={hs.position} center zIndexRange={[14, 0]}>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -361,9 +398,9 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
             onSelectHotspot={onSelectHotspot}
           />
           {workersEnabled && <BathroomSiteProps3D step={bathroomStepData.id} />}
-          {workersEnabled && (
+          {bathroomWorkers.length > 0 && (
             <group position={[0, -0.45, 0]}>
-              {getBathroomWorkersForStep(bathroomStepData.id).map((w, idx) => (
+              {bathroomWorkers.map((w, idx) => (
                 <ConstructionWorker3D
                   key={w.id}
                   assignment={{ ...w, scale: 0.84 }}
@@ -400,9 +437,9 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
             simulateDefect={simDefect}
             showCallouts={simShowCallouts}
           />
-          {workersEnabled && (
+          {floorSimWorkers.length > 0 && (
             <group position={[0, -0.35, 0]}>
-              {getFloorSimWorkersForStage(simStage).map((w, idx) => (
+              {floorSimWorkers.map((w, idx) => (
                 <ConstructionWorker3D
                   key={w.id}
                   assignment={{ ...w, scale: 0.84 }}
@@ -454,4 +491,4 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = ({
       )}
     </Canvas>
   );
-};
+});

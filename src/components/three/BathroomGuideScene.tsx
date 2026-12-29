@@ -1,10 +1,19 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
-import { createHouseMaterials } from './materials';
+import { createHouseMaterials, disposeHouseMaterials } from './materials';
 import { StepGroup } from './StepGroup';
 import { DetailHotspot } from '../../types/tek17';
+
+// Shared GPU geometries for repeated bathroom joists, studs & 3 mm rebar mesh
+const SHARED_BATH_GEOMS = {
+  joist: new THREE.BoxGeometry(0.048, 0.22, 2.44),
+  backStud: new THREE.BoxGeometry(0.048, 2.34, 0.098),
+  leftStud: new THREE.BoxGeometry(0.098, 2.34, 0.048),
+  meshX: new THREE.BoxGeometry(0.005, 0.004, 2.08),
+  meshZ: new THREE.BoxGeometry(2.08, 0.004, 0.005),
+};
 
 /**
  * Individual 10×10 shower mosaic tiles snapping into place row-by-row when Workers Mode is ON!
@@ -86,7 +95,7 @@ const HOTSPOT_COLORS: Record<DetailHotspot['category'], string> = {
   tek17: 'border-emerald-400 bg-emerald-500/90 text-slate-950',
 };
 
-export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
+export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(({
   currentStep,
   highlightNewOnly,
   workersEnabled = false,
@@ -97,6 +106,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
   onSelectHotspot,
 }) => {
   const mats = useMemo(() => createHouseMaterials(), []);
+  useEffect(() => () => disposeHouseMaterials(mats), [mats]);
 
   // cc 300 mm floor joists across X ∈ [-1.2, 1.2]
   const joistXs = [-1.2, -0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2];
@@ -115,9 +125,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
           <group name="bath-step-1-joists-drains">
             {/* 48×223 mm Floor Joists spaced cc 300 mm (L/600 stiffness!) */}
             {joistXs.map((x) => (
-              <mesh key={`bj-${x}`} position={[x, -0.15, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.048, 0.22, 2.44]} />
-              </mesh>
+              <mesh key={`bj-${x}`} position={[x, -0.15, 0]} geometry={SHARED_BATH_GEOMS.joist} material={mats.spruceWood} castShadow />
             ))}
             {/* Rim beams */}
             <mesh position={[0, -0.15, -1.2]} material={mats.spruceWood}>
@@ -194,9 +202,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               <boxGeometry args={[2.42, 0.048, 0.098]} />
             </mesh>
             {studCoords.map((x) => (
-              <mesh key={`bs-${x}`} position={[x, 1.2, -1.16]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.048, 2.34, 0.098]} />
-              </mesh>
+              <mesh key={`bs-${x}`} position={[x, 1.2, -1.16]} geometry={SHARED_BATH_GEOMS.backStud} material={mats.spruceWood} castShadow />
             ))}
 
             {/* Left Wall (X = -1.16) bottom/top plates & cc 400 studs */}
@@ -207,9 +213,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               <boxGeometry args={[0.098, 0.048, 2.32]} />
             </mesh>
             {studCoords.map((z) => (
-              <mesh key={`ls-${z}`} position={[-1.16, 1.2, z]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.098, 2.34, 0.048]} />
-              </mesh>
+              <mesh key={`ls-${z}`} position={[-1.16, 1.2, z]} geometry={SHARED_BATH_GEOMS.leftStud} material={mats.spruceWood} castShadow />
             ))}
 
             {/* Horizontal Solid Spikerslag (48×148 mm) at exact Norwegian standard heights! */}
@@ -272,21 +276,61 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
       {currentStep >= 3 && (
         <StepGroup stepId={3} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-3-piping">
-            {/* Recessed Watertight Rør-i-rør Manifold Cabinet at X=0.82, Y=1.35, Z=-1.14 */}
-            <group position={[0.82, 1.35, -1.12]}>
-              <mesh material={mats.trimWhite} castShadow>
-                <boxGeometry args={[0.48, 0.54, 0.11]} />
+            {/* Open-Front Recessed Watertight Rør-i-rør Manifold Cabinet cleanly framed between studs (X=0.45..0.85)! */}
+            <group position={[0.65, 1.35, -1.12]}>
+              {/* Cabinet back plate & 4 perimeter frame walls (open front so brass manifolds & Waterguard shine!) */}
+              <mesh position={[0, 0, -0.042]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.36, 0.54, 0.016]} />
               </mesh>
-              {/* Brass manifolds inside */}
-              <mesh position={[0, 0.09, 0.03]} rotation={[0, 0, Math.PI / 2]} material={mats.trussWood}>
-                <cylinderGeometry args={[0.02, 0.02, 0.36, 12]} />
+              <mesh position={[-0.172, 0, 0]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.016, 0.54, 0.1]} />
               </mesh>
-              <mesh position={[0, -0.04, 0.03]} rotation={[0, 0, Math.PI / 2]} material={mats.trussWood}>
-                <cylinderGeometry args={[0.02, 0.02, 0.36, 12]} />
+              <mesh position={[0.172, 0, 0]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.016, 0.54, 0.1]} />
+              </mesh>
+              <mesh position={[0, 0.262, 0]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.36, 0.016, 0.1]} />
+              </mesh>
+              <mesh position={[0, -0.262, 0]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.36, 0.016, 0.1]} />
+              </mesh>
+              {/* True metallic PBR brass manifolds + shutoff valves + automatic Waterguard leak-stopper (§ 15-5) */}
+              <mesh position={[0, 0.1, 0.012]} rotation={[0, 0, Math.PI / 2]} material={mats.brass}>
+                <cylinderGeometry args={[0.018, 0.018, 0.3, 12]} />
+              </mesh>
+              <mesh position={[0, -0.02, 0.012]} rotation={[0, 0, Math.PI / 2]} material={mats.brass}>
+                <cylinderGeometry args={[0.018, 0.018, 0.3, 12]} />
+              </mesh>
+              {[-0.1, -0.035, 0.035, 0.1].map((vx, vi) => (
+                <React.Fragment key={`bmv-${vi}`}>
+                  <mesh position={[vx, 0.125, 0.024]} material={mats.pexRed}>
+                    <boxGeometry args={[0.02, 0.028, 0.02]} />
+                  </mesh>
+                  <mesh position={[vx, 0.005, 0.024]} material={mats.pexBlue}>
+                    <boxGeometry args={[0.02, 0.028, 0.02]} />
+                  </mesh>
+                </React.Fragment>
+              ))}
+              {/* Automatic Waterguard solenoid valve & pressure gauge clearly visible inside open cabinet */}
+              <mesh position={[-0.08, -0.14, 0.016]} material={mats.windowFrame}>
+                <boxGeometry args={[0.075, 0.095, 0.045]} />
+              </mesh>
+              <mesh position={[-0.08, -0.12, 0.042]} material={mats.tek17Circle}>
+                <cylinderGeometry args={[0.014, 0.014, 0.008, 12]} />
+              </mesh>
+              <mesh position={[0.05, -0.14, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                <cylinderGeometry args={[0.026, 0.026, 0.018, 14]} />
               </mesh>
               {/* Ø25 mm Blue Overflow Pipe dropping visibly to bathroom floor! */}
-              <mesh position={[0.16, -0.78, 0.02]} material={mats.radonMembrane}>
+              <mesh position={[0.11, -0.78, 0.01]} material={mats.radonMembrane}>
                 <cylinderGeometry args={[0.015, 0.015, 1.05, 10]} />
+              </mesh>
+              {/* Short vertical red & blue varerør drops from manifold bottom into horizontal wall lines */}
+              <mesh position={[-0.07, -0.37, -0.01]} material={mats.pexRed}>
+                <cylinderGeometry args={[0.014, 0.014, 0.24, 10]} />
+              </mesh>
+              <mesh position={[0.03, -0.4, -0.01]} material={mats.pexBlue}>
+                <cylinderGeometry args={[0.014, 0.014, 0.3, 10]} />
               </mesh>
             </group>
 
@@ -382,14 +426,39 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
       {currentStep >= 5 && (
         <StepGroup stepId={5} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-5-heating-screed">
-            {/* Red Electric Heating Cable Loops (cc 100 mm, keeping clear of drain at -0.65,-0.65!) */}
-            {heatLoopsZ.map((z, idx) => (
-              <mesh key={`hc-${idx}`} position={[z < -0.35 ? 0.35 : 0.05, 0.005, z]} material={mats.pexRed}>
-                <boxGeometry args={[z < -0.35 ? 1.45 : 2.05, 0.012, 0.012]} />
-              </mesh>
+            {/* 3 mm Welded Steel Mesh (Armeringsnett 100×100 mm) supporting heating cable */}
+            {Array.from({ length: 10 }, (_, i) => -0.95 + i * 0.21).map((pos) => (
+              <React.Fragment key={`bm-${pos}`}>
+                <mesh position={[pos, -0.002, 0]} geometry={SHARED_BATH_GEOMS.meshX} material={mats.rebar} />
+                <mesh position={[0, -0.001, pos]} geometry={SHARED_BATH_GEOMS.meshZ} material={mats.rebar} />
+              </React.Fragment>
             ))}
+            {/* Continuous Serpentine Red Electric Heating Cable (cc 100 mm, keeping clear of drain!) */}
+            {heatLoopsZ.map((z, idx) => {
+              const nearDrain = z < -0.35;
+              const len = nearDrain ? 1.45 : 2.05;
+              const cx = nearDrain ? 0.35 : 0.05;
+              const nextZ = heatLoopsZ[idx + 1];
+              const turnX = idx % 2 === 0 ? cx + len / 2 : cx - len / 2;
+              return (
+                <React.Fragment key={`hc-${idx}`}>
+                  <mesh position={[cx, 0.006, z]} material={mats.pexRed}>
+                    <boxGeometry args={[len, 0.011, 0.011]} />
+                  </mesh>
+                  {nextZ !== undefined && (
+                    <mesh position={[turnX, 0.006, (z + nextZ) / 2]} material={mats.pexRed}>
+                      <boxGeometry args={[0.011, 0.011, Math.abs(nextZ - z) + 0.011]} />
+                    </mesh>
+                  )}
+                </React.Fragment>
+              );
+            })}
+            {/* Cold-lead splice sleeve (skjøtemuffe inside screed!) */}
+            <mesh position={[0.96, 0.008, -0.98]} material={mats.windowFrame}>
+              <cylinderGeometry args={[0.012, 0.012, 0.055, 10]} />
+            </mesh>
             {/* Purple 16 mm K-rør floor thermostat sensor conduit */}
-            <mesh position={[0.55, 0.006, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.electricConduit}>
+            <mesh position={[0.55, 0.007, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.electricConduit}>
               <cylinderGeometry args={[0.01, 0.01, 1.85, 10]} />
             </mesh>
 
@@ -496,9 +565,12 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
             <mesh position={[-1.052, 1.2, -0.04]} material={mats.wetroomTile} receiveShadow>
               <boxGeometry args={[0.018, 2.26, 2.16]} />
             </mesh>
-            {/* Tiled WC Cistern Box */}
+            {/* Tiled WC Cistern Box with mandatory 15 mm bottom leak-indicator drain slot (BVN 42.105!) */}
             <mesh position={[-0.95, 0.62, 0.45]} material={mats.wetroomTile} castShadow receiveShadow>
               <boxGeometry args={[0.27, 1.15, 0.65]} />
+            </mesh>
+            <mesh position={[-0.812, 0.088, 0.45]} material={mats.windowFrame}>
+              <boxGeometry args={[0.012, 0.022, 0.36]} />
             </mesh>
           </group>
         </StepGroup>
@@ -521,12 +593,24 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               <cylinderGeometry args={[0.01, 0.01, 2.14, 8]} />
             </mesh>
 
-            {/* Stainless Steel Square Drain Grate (Syrefast slukrist) */}
-            <mesh position={[-0.65, 0.082, -0.65]} material={mats.boltSteel} castShadow>
-              <boxGeometry args={[0.18, 0.01, 0.18]} />
+            {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser) */}
+            <group position={[-0.65, 0.082, -0.65]}>
+              <mesh material={mats.boltSteel} castShadow>
+                <boxGeometry args={[0.19, 0.01, 0.19]} />
+              </mesh>
+              {[-0.06, -0.03, 0, 0.03, 0.06].map((sz, i) => (
+                <mesh key={`slot-${i}`} position={[0, 0.0055, sz]} material={mats.windowFrame}>
+                  <boxGeometry args={[0.145, 0.003, 0.012]} />
+                </mesh>
+              ))}
+            </group>
+
+            {/* Oak Stepped Wetroom Door Threshold (Terskel over 25 mm oppkant) */}
+            <mesh position={[0.25, 0.112, 1.14]} material={mats.oakStair} castShadow>
+              <boxGeometry args={[1.06, 0.022, 0.095]} />
             </mesh>
 
-            {/* Partial Painted Moisture-Resistant Ceiling Strip + Ø125 mm Exhaust Vent */}
+            {/* Partial Painted Moisture-Resistant Ceiling Strip + Ø125 mm Exhaust Vent + IP44 LED Downlights */}
             <mesh position={[-0.1, 2.34, -0.52]} material={mats.drywall}>
               <boxGeometry args={[2.25, 0.025, 1.15]} />
             </mesh>
@@ -538,6 +622,20 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
                 <cylinderGeometry args={[0.065, 0.065, 0.015, 20]} />
               </mesh>
             </group>
+            {[
+              [-0.65, -0.65],
+              [0.42, -0.65],
+            ].map(([sx, sz], i) => (
+              <group key={`spot-${i}`} position={[sx, 2.322, sz]}>
+                <mesh material={mats.trimWhite}>
+                  <cylinderGeometry args={[0.048, 0.048, 0.014, 16]} />
+                </mesh>
+                <mesh position={[0, -0.008, 0]}>
+                  <cylinderGeometry args={[0.034, 0.034, 0.006, 16]} />
+                  <meshStandardMaterial color="#fef9c3" emissive="#fde047" emissiveIntensity={2.2} toneMapped={false} />
+                </mesh>
+              </group>
+            ))}
           </group>
         </StepGroup>
       )}
@@ -548,14 +646,28 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
       {currentStep >= 9 && (
         <StepGroup stepId={9} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-9-fixtures">
-            {/* Thermostatic Shower Mixer (cc 150) + Riser + Rain Shower Head */}
+            {/* Thermostatic Shower Mixer (cc 150) + Riser + Rain Shower Head + Handheld Wand */}
             <group position={[-0.65, 1.1, -1.0]}>
               <mesh rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel} castShadow>
                 <cylinderGeometry args={[0.026, 0.026, 0.28, 16]} />
               </mesh>
+              {/* Rosettes against wall tile */}
+              <mesh position={[-0.075, 0, -0.032]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                <cylinderGeometry args={[0.034, 0.034, 0.018, 14]} />
+              </mesh>
+              <mesh position={[0.075, 0, -0.032]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                <cylinderGeometry args={[0.034, 0.034, 0.018, 14]} />
+              </mesh>
               {/* Riser pipe */}
               <mesh position={[0, 0.52, 0.04]} material={mats.boltSteel}>
                 <cylinderGeometry args={[0.012, 0.012, 1.05, 12]} />
+              </mesh>
+              {/* Handheld shower wand & flexible chrome hose */}
+              <mesh position={[0.08, 0.28, 0.06]} rotation={[0.25, 0, -0.18]} material={mats.boltSteel}>
+                <cylinderGeometry args={[0.016, 0.01, 0.2, 10]} />
+              </mesh>
+              <mesh position={[0.05, -0.14, 0.06]} material={mats.galvanizedSteel}>
+                <cylinderGeometry args={[0.007, 0.007, 0.56, 8]} />
               </mesh>
               {/* Horizontal arm + Rain shower head */}
               <mesh position={[0, 1.02, 0.22]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
@@ -566,7 +678,24 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               </mesh>
             </group>
 
-            {/* 8 mm Tempered Safety Glass Shower Screen (90×200 cm) */}
+            {/* Recessed Tiled Shower Niche (Innbygget dusjnisje m/alulist & flasker) on Left Shower Wall */}
+            <group position={[-1.032, 1.32, -0.65]}>
+              <mesh material={mats.windowFrame}>
+                <boxGeometry args={[0.036, 0.34, 0.44]} />
+              </mesh>
+              <mesh position={[0.012, 0, 0]} material={mats.wetroomTile}>
+                <boxGeometry args={[0.02, 0.28, 0.38]} />
+              </mesh>
+              {/* Shampoo & soap bottles sitting cleanly on tiled niche shelf */}
+              <mesh position={[0.028, -0.06, -0.08]} material={mats.trimWhite}>
+                <cylinderGeometry args={[0.024, 0.026, 0.15, 10]} />
+              </mesh>
+              <mesh position={[0.028, -0.075, 0.04]} material={mats.pexBlue}>
+                <cylinderGeometry args={[0.022, 0.024, 0.12, 10]} />
+              </mesh>
+            </group>
+
+            {/* 8 mm Tempered Safety Glass Shower Screen (90×200 cm) + Stabilizer Arm + Silicone Sweep */}
             <group position={[-0.14, 1.08, -0.62]}>
               <mesh material={mats.windowGlass}>
                 <boxGeometry args={[0.014, 2.0, 0.88]} />
@@ -575,32 +704,86 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               <mesh position={[0, 0, -0.43]} material={mats.windowFrame}>
                 <boxGeometry args={[0.032, 2.0, 0.032]} />
               </mesh>
+              {/* Top stabilizer rod (støttestag) anchoring glass screen to left wall */}
+              <mesh position={[-0.45, 0.94, 0.38]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
+                <cylinderGeometry args={[0.01, 0.01, 0.92, 10]} />
+              </mesh>
+              {/* Translucent bottom silicone water sweep strip (slepelist) */}
+              <mesh position={[0, -0.995, 0]} material={mats.trimWhite}>
+                <boxGeometry args={[0.018, 0.022, 0.86]} />
+              </mesh>
             </group>
 
-            {/* Wall-Hung Rimless Porcelain WC + Chrome Flush Plate on Left Wall */}
+            {/* Sculpted Wall-Hung Rimless Porcelain WC + Dual-Flush Chrome Plate on Left Wall */}
             <group position={[-0.62, 0.42, 0.45]}>
-              <mesh material={mats.trimWhite} castShadow>
-                <boxGeometry args={[0.52, 0.32, 0.36]} />
+              {/* Rear ceramic shroud */}
+              <mesh position={[-0.08, 0, 0]} material={mats.trimWhite} castShadow>
+                <boxGeometry args={[0.34, 0.31, 0.35]} />
               </mesh>
-              {/* WC seat lid */}
-              <mesh position={[0.02, 0.175, 0]} material={mats.drywall}>
-                <boxGeometry args={[0.46, 0.03, 0.35]} />
+              {/* Rounded sculpted porcelain front bowl */}
+              <mesh position={[0.1, -0.01, 0]} material={mats.trimWhite} castShadow>
+                <cylinderGeometry args={[0.175, 0.135, 0.3, 20]} />
+              </mesh>
+              {/* Soft-close WC seat & lid */}
+              <mesh position={[0.02, 0.165, 0]} material={mats.drywall}>
+                <boxGeometry args={[0.32, 0.028, 0.35]} />
+              </mesh>
+              <mesh position={[0.11, 0.165, 0]} material={mats.drywall}>
+                <cylinderGeometry args={[0.172, 0.172, 0.028, 20]} />
               </mesh>
             </group>
-            {/* Flush plate on cistern box */}
-            <mesh position={[-0.81, 1.02, 0.45]} material={mats.boltSteel}>
-              <boxGeometry args={[0.015, 0.14, 0.22]} />
-            </mesh>
+            {/* Dual-Flush Chrome Plate (Trykkplate stor/liten spyling) */}
+            <group position={[-0.81, 1.02, 0.45]}>
+              <mesh material={mats.boltSteel}>
+                <boxGeometry args={[0.015, 0.14, 0.22]} />
+              </mesh>
+              <mesh position={[0.009, 0, -0.04]} material={mats.galvanizedSteel}>
+                <boxGeometry args={[0.008, 0.08, 0.075]} />
+              </mesh>
+              <mesh position={[0.009, 0, 0.05]} material={mats.galvanizedSteel}>
+                <boxGeometry args={[0.008, 0.08, 0.048]} />
+              </mesh>
+            </group>
 
-            {/* Modern Oak Vanity Cabinet + Ceramic Basin + Faucet + Backlit IP44 LED Mirror */}
+            {/* Chrome Heated Towel Rail (Håndkletørker) on Left Wall */}
+            <group position={[-1.0, 1.38, -0.06]}>
+              {[-0.2, 0.2].map((dz, i) => (
+                <mesh key={`trv-${i}`} position={[0.04, 0, dz]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.86, 10]} />
+                </mesh>
+              ))}
+              {[-0.32, -0.16, 0, 0.16, 0.32].map((dy, i) => (
+                <mesh key={`trh-${i}`} position={[0.04, dy, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.009, 0.009, 0.42, 10]} />
+                </mesh>
+              ))}
+            </group>
+
+            {/* Modern Oak Vanity Cabinet (2 Drawers + Handles) + Ceramic Basin + Faucet */}
             <group position={[0.42, 0.62, -0.8]}>
-              {/* Oak cabinet */}
+              {/* Oak cabinet body */}
               <mesh material={mats.oakStair} castShadow receiveShadow>
                 <boxGeometry args={[0.84, 0.52, 0.46]} />
               </mesh>
-              {/* White ceramic basin top */}
+              {/* Recessed horizontal drawer gap & brushed steel handles */}
+              <mesh position={[0, 0, 0.232]} material={mats.windowFrame}>
+                <boxGeometry args={[0.82, 0.012, 0.008]} />
+              </mesh>
+              <mesh position={[0, 0.14, 0.24]} material={mats.boltSteel}>
+                <boxGeometry args={[0.24, 0.016, 0.022]} />
+              </mesh>
+              <mesh position={[0, -0.12, 0.24]} material={mats.boltSteel}>
+                <boxGeometry args={[0.24, 0.016, 0.022]} />
+              </mesh>
+              {/* White ceramic basin top + recessed bowl rim + chrome pop-up waste */}
               <mesh position={[0, 0.28, 0]} material={mats.trimWhite} castShadow>
                 <boxGeometry args={[0.86, 0.05, 0.48]} />
+              </mesh>
+              <mesh position={[0, 0.308, 0.02]} material={mats.drywall}>
+                <boxGeometry args={[0.56, 0.008, 0.3]} />
+              </mesh>
+              <mesh position={[0, 0.312, 0.02]} material={mats.boltSteel}>
+                <cylinderGeometry args={[0.028, 0.028, 0.008, 14]} />
               </mesh>
               {/* Basin faucet */}
               <mesh position={[0, 0.38, -0.16]} material={mats.boltSteel}>
@@ -618,17 +801,23 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               </mesh>
               <mesh position={[0, 0, -0.014]}>
                 <boxGeometry args={[0.82, 0.89, 0.008]} />
-                <meshStandardMaterial color="#e0f2fe" emissive="#38bdf8" emissiveIntensity={1.1} />
+                <meshStandardMaterial color="#e0f2fe" emissive="#38bdf8" emissiveIntensity={1.4} toneMapped={false} />
               </mesh>
             </group>
 
-            {/* IP44 Electrical Outlet + Floor Thermostat safely outside NEK 400 Zone 2! */}
+            {/* IP44 Electrical Outlet + Glowing Digital Floor Thermostat safely outside NEK 400 Zone 2! */}
             <mesh position={[0.96, 1.15, -1.03]} material={mats.trimWhite}>
               <boxGeometry args={[0.085, 0.085, 0.03]} />
             </mesh>
-            <mesh position={[0.96, 1.48, -1.03]} material={mats.windowFrame}>
-              <boxGeometry args={[0.085, 0.085, 0.025]} />
-            </mesh>
+            <group position={[0.96, 1.48, -1.03]}>
+              <mesh material={mats.windowFrame}>
+                <boxGeometry args={[0.085, 0.085, 0.025]} />
+              </mesh>
+              <mesh position={[0, 0.006, 0.014]}>
+                <boxGeometry args={[0.056, 0.042, 0.004]} />
+                <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={1.5} />
+              </mesh>
+            </group>
           </group>
         </StepGroup>
       )}
@@ -649,7 +838,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
             <planeGeometry args={[1.15, 2.2]} />
             <meshBasicMaterial color="#0ea5e9" transparent opacity={0.22} side={2} depthWrite={false} />
           </mesh>
-          <Html position={[-0.62, 1.95, -1.0]} center zIndexRange={[15, 0]}>
+          <Html position={[-0.62, 1.95, -1.0]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400 bg-sky-950/90 px-2 py-0.5 text-[10px] font-bold text-sky-200 shadow">
               BVN VÅTSONE (membran + 100 % lim)
             </div>
@@ -665,7 +854,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
             <boxGeometry args={[0.94, 2.15, 0.94]} />
             <meshBasicMaterial color="#ef4444" transparent opacity={0.14} depthWrite={false} />
           </mesh>
-          <Html position={[-0.62, 2.18, -0.62]} center zIndexRange={[15, 0]}>
+          <Html position={[-0.62, 2.18, -0.62]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-rose-400 bg-rose-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 shadow">
               SONE 1 (NEK 400): Maks 12V / IPX4
             </div>
@@ -676,7 +865,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
             <boxGeometry args={[1.54, 2.15, 1.54]} />
             <meshBasicMaterial color="#f59e0b" transparent opacity={0.09} depthWrite={false} />
           </mesh>
-          <Html position={[0.18, 1.85, 0.25]} center zIndexRange={[15, 0]}>
+          <Html position={[0.18, 1.85, 0.25]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-amber-400 bg-amber-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 shadow">
               SONE 2 (+60 cm): IP44 · Ingen 230V stikk!
             </div>
@@ -691,7 +880,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
           <Line points={[[-0.15, 0.1, -0.15], [-0.55, 0.1, -0.55]]} color="#38bdf8" lineWidth={2.5} />
           <Line points={[[-0.15, 0.1, -0.65], [-0.52, 0.1, -0.65]]} color="#38bdf8" lineWidth={2.5} />
           <Line points={[[-0.65, 0.1, -0.15], [-0.65, 0.1, -0.52]]} color="#38bdf8" lineWidth={2.5} />
-          <Html position={[-0.28, 0.14, -0.28]} center zIndexRange={[15, 0]}>
+          <Html position={[-0.28, 0.14, -0.28]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
               Fall 1:50 → sluk
             </div>
@@ -715,7 +904,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
         hotspots.map((hs) => {
           const isSelected = activeHotspot?.id === hs.id;
           return (
-            <Html key={hs.id} position={hs.position} center zIndexRange={[30, 0]}>
+            <Html key={hs.id} position={hs.position} center zIndexRange={[14, 0]}>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -730,7 +919,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
               >
                 <span className="font-mono text-[10px]">{hs.shortCode}</span>
                 {!isSelected && (
-                  <span className="max-w-[140px] truncate whitespace-nowrap">{hs.label}</span>
+                  <span className="max-w-[190px] truncate whitespace-nowrap">{hs.label}</span>
                 )}
               </button>
             </Html>
@@ -738,4 +927,4 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = ({
         })}
     </group>
   );
-};
+});

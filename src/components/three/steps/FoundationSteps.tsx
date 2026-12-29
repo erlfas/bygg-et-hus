@@ -1,8 +1,20 @@
 import React, { useMemo } from 'react';
+import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPhaseWindow, BuildPieceSequence } from '../BuildSequencePrimitives';
+
+// Shared GPU geometries for repeated foundation rebar mesh, spacer chairs, Ø8 stirrups & batter boards
+const SHARED_FOUNDATION_GEOMS = {
+  k131X: new THREE.BoxGeometry(0.01, 0.01, 7.1),
+  k131Z: new THREE.BoxGeometry(9.0, 0.01, 0.01),
+  rebarChair: new THREE.CylinderGeometry(0.018, 0.032, 0.065, 8),
+  stirrupV: new THREE.BoxGeometry(0.01, 0.17, 0.01),
+  stirrupH: new THREE.BoxGeometry(0.01, 0.01, 0.16),
+  batterPost: new THREE.BoxGeometry(0.05, 0.84, 0.05),
+  drainCornerElbow: new THREE.SphereGeometry(0.068, 10, 10),
+};
 
 interface Props {
   step: number;
@@ -56,11 +68,46 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 1 && layers.terrain && (
         <StepGroup stepId={1} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-1-groundwork">
-            {/* 1.1 Excavated site bed */}
+            {/* 1.1 Excavated site bed + Norwegian Salingsbukker (Batter Boards & Orange String Lines) */}
             <BuildPhaseWindow start={0.0} end={0.2} active={anim1} style="rise" distance={0.2}>
               <mesh position={[0, -0.78, 0]} material={mats.soil} receiveShadow>
                 <boxGeometry args={[14.0, 0.24, 12.2]} />
               </mesh>
+              {step <= 3 && (
+                <group name="salingsbukker-batter-boards">
+                  {[
+                    [-5.75, 4.75, 1, 1],
+                    [5.75, 4.75, -1, 1],
+                    [-5.75, -4.75, 1, -1],
+                    [5.75, -4.75, -1, -1],
+                  ].map(([bx, bz, sx, sz], i) => (
+                    <group key={`sb-${i}`} position={[bx, -0.66, bz]}>
+                      <mesh position={[0, 0.42, 0]} geometry={SHARED_FOUNDATION_GEOMS.batterPost} material={mats.spruceWood} castShadow />
+                      <mesh position={[sx * -0.55, 0.42, 0]} geometry={SHARED_FOUNDATION_GEOMS.batterPost} material={mats.spruceWood} castShadow />
+                      <mesh position={[0, 0.42, sz * -0.55]} geometry={SHARED_FOUNDATION_GEOMS.batterPost} material={mats.spruceWood} castShadow />
+                      <mesh position={[sx * -0.28, 0.72, 0]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.7, 0.09, 0.025]} />
+                      </mesh>
+                      <mesh position={[0, 0.72, sz * -0.28]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.025, 0.09, 0.7]} />
+                      </mesh>
+                    </group>
+                  ))}
+                  {/* Taut orange mason's string lines showing exact ringmur footprint */}
+                  <mesh position={[0, 0.06, 3.92]} material={mats.radonPipe}>
+                    <boxGeometry args={[11.5, 0.008, 0.008]} />
+                  </mesh>
+                  <mesh position={[0, 0.06, -3.92]} material={mats.radonPipe}>
+                    <boxGeometry args={[11.5, 0.008, 0.008]} />
+                  </mesh>
+                  <mesh position={[4.87, 0.06, 0]} material={mats.radonPipe}>
+                    <boxGeometry args={[0.008, 0.008, 9.5]} />
+                  </mesh>
+                  <mesh position={[-4.87, 0.06, 0]} material={mats.radonPipe}>
+                    <boxGeometry args={[0.008, 0.008, 9.5]} />
+                  </mesh>
+                </group>
+              )}
             </BuildPhaseWindow>
 
             {/* 1.2 Geotextile / Fiberduk unrolling */}
@@ -85,9 +132,33 @@ export const FoundationSteps: React.FC<Props> = ({
                 <mesh position={[-5.18, -0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 8.6, 12]} />
                 </mesh>
-                <mesh position={[5.18, -0.35, 4.28]} material={mats.drainPipe} castShadow>
-                  <cylinderGeometry args={[0.08, 0.08, 0.45, 14]} />
-                </mesh>
+                {/* 90° Drainage Corner Elbows (Drensbend Ø110) sealing the two opposite corners without flush wells */}
+                {[
+                  [-5.18, 4.28],
+                  [5.18, -4.28],
+                ].map(([ex, ez], idx) => (
+                  <mesh
+                    key={`drain-elbow-${idx}`}
+                    position={[ex, -0.55, ez]}
+                    geometry={SHARED_FOUNDATION_GEOMS.drainCornerElbow}
+                    material={mats.drainPipe}
+                    castShadow
+                  />
+                ))}
+                {/* Diagonal Ø200 Inspection & Flush Wells (Spylekummer) with Green Lids */}
+                {[
+                  [5.18, 4.28],
+                  [-5.18, -4.28],
+                ].map(([wx, wz], idx) => (
+                  <group key={`spylekum-${idx}`} position={[wx, -0.34, wz]}>
+                    <mesh material={mats.drainPipe} castShadow>
+                      <cylinderGeometry args={[0.1, 0.1, 0.48, 14]} />
+                    </mesh>
+                    <mesh position={[0, 0.25, 0]} material={mats.tapeGreen} castShadow>
+                      <cylinderGeometry args={[0.112, 0.112, 0.028, 14]} />
+                    </mesh>
+                  </group>
+                ))}
                 <mesh position={[-2.2, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
                   <cylinderGeometry args={[0.025, 0.025, 4.0, 8]} />
                 </mesh>
@@ -165,15 +236,25 @@ export const FoundationSteps: React.FC<Props> = ({
               <mesh position={[-0.8, -0.35, -1.6]} material={mats.radonPipe} castShadow>
                 <cylinderGeometry args={[0.22, 0.28, 0.24, 16]} />
               </mesh>
-              <mesh position={[-0.8, step >= 8 ? 3.1 : 0.45, -1.6]} material={mats.radonPipe} castShadow>
-                <cylinderGeometry args={[0.055, 0.055, step >= 8 ? 6.8 : 1.5, 12]} />
+              <mesh position={[-0.8, step >= 8 ? 2.65 : 0.45, -1.6]} material={mats.radonPipe} castShadow>
+                <cylinderGeometry args={[0.055, 0.055, step >= 8 ? 5.6 : 1.5, 12]} />
               </mesh>
             </BuildPhaseWindow>
 
-            {/* 2.4 Continuous Blue Radon Membrane (0.40 mm) unrolling cleanly */}
+            {/* 2.4 Continuous Blue Radon Membrane (0.40 mm) + Taped Overlap Seams & Pipe Collar */}
             <BuildPhaseWindow start={0.78} end={1.0} active={anim2} style="scaleX">
               <mesh position={[0, -0.132, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.radonMembrane}>
                 <planeGeometry args={[9.78, 7.88]} />
+              </mesh>
+              {/* Sealed overlap seam tape strips (Skjøtetape for radonsperre) */}
+              {[-2.4, 0, 2.4].map((tx) => (
+                <mesh key={`rtape-${tx}`} position={[tx, -0.129, 0]} material={mats.tapeGreen}>
+                  <boxGeometry args={[0.07, 0.004, 7.84]} />
+                </mesh>
+              ))}
+              {/* Airtight Radon Pipe Collar (Rørmansjett) sealed around exhaust riser */}
+              <mesh position={[-0.8, -0.125, -1.6]} material={mats.tapeGreen}>
+                <cylinderGeometry args={[0.16, 0.19, 0.018, 16]} />
               </mesh>
             </BuildPhaseWindow>
           </group>
@@ -205,24 +286,36 @@ export const FoundationSteps: React.FC<Props> = ({
                     </mesh>
                   </React.Fragment>
                 ))}
+                {/* Ø8 mm Steel Rebar Stirrups (Bøyler) binding top & bottom Ø12 ringmur bars (Eurokode 2) */}
+                {[-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((sx) =>
+                  [3.68, -3.68].map((sz, si) => (
+                    <group key={`stir-${sx}-${si}`} position={[sx, -0.15, sz]}>
+                      <mesh position={[0, 0, -0.075]} geometry={SHARED_FOUNDATION_GEOMS.stirrupV} material={mats.rebar} />
+                      <mesh position={[0, 0, 0.075]} geometry={SHARED_FOUNDATION_GEOMS.stirrupV} material={mats.rebar} />
+                      <mesh position={[0, 0.08, 0]} geometry={SHARED_FOUNDATION_GEOMS.stirrupH} material={mats.rebar} />
+                      <mesh position={[0, -0.08, 0]} geometry={SHARED_FOUNDATION_GEOMS.stirrupH} material={mats.rebar} />
+                    </group>
+                  ))
+                )}
               </group>
             </BuildPhaseWindow>
 
-            {/* 3.2 K131 Welded Rebar Mesh Grid */}
+            {/* 3.2 K131 Welded Rebar Mesh Grid + Plastic Spacer Chairs (Armeringsstoler 35 mm) */}
             <BuildPhaseWindow start={0.28} end={0.55} active={anim3} style="drop" distance={0.28}>
               {k131X.map((x) => (
-                <mesh key={`rx-${x}`} position={[x, -0.06, 0]} material={mats.rebar}>
-                  <boxGeometry args={[0.01, 0.01, 7.1]} />
-                </mesh>
+                <mesh key={`rx-${x}`} position={[x, -0.06, 0]} geometry={SHARED_FOUNDATION_GEOMS.k131X} material={mats.rebar} />
               ))}
               {k131Z.map((z) => (
-                <mesh key={`rz-${z}`} position={[0, -0.056, z]} material={mats.rebar}>
-                  <boxGeometry args={[9.0, 0.01, 0.01]} />
-                </mesh>
+                <mesh key={`rz-${z}`} position={[0, -0.056, z]} geometry={SHARED_FOUNDATION_GEOMS.k131Z} material={mats.rebar} />
               ))}
+              {[-3.4, -1.7, 0, 1.7, 3.4].map((cx) =>
+                [-2.4, 0, 2.4].map((cz) => (
+                  <mesh key={`chair-${cx}-${cz}`} position={[cx, -0.095, cz]} geometry={SHARED_FOUNDATION_GEOMS.rebarChair} material={mats.drainPipe} />
+                ))
+              )}
             </BuildPhaseWindow>
 
-            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip */}
+            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends */}
             <group name="pex-floor-heating">
               {pexLoops.map((seg, idx) => (
                 <BuildPieceSequence
@@ -237,6 +330,21 @@ export const FoundationSteps: React.FC<Props> = ({
                   <mesh position={seg.pos} material={mats.pexRed}>
                     <boxGeometry args={seg.size} />
                   </mesh>
+                  {idx < pexLoops.length - 1 &&
+                    Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) < 0.6 && (
+                      <mesh
+                        position={[
+                          (seg.pos[0] + pexLoops[idx + 1].pos[0]) / 2,
+                          seg.pos[1],
+                          seg.pos[2] + (idx % 2 === 0 ? seg.size[2] / 2 : -seg.size[2] / 2),
+                        ]}
+                        material={mats.pexRed}
+                      >
+                        <boxGeometry
+                          args={[Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) + 0.024, 0.024, 0.024]}
+                        />
+                      </mesh>
+                    )}
                 </BuildPieceSequence>
               ))}
             </group>
@@ -245,18 +353,24 @@ export const FoundationSteps: React.FC<Props> = ({
             {showSlab && (
               <BuildPhaseWindow start={0.78} end={1.0} active={anim3} style="rise" distance={0.12}>
                 <group name="concrete-slab">
-                  <mesh position={[0, -0.05, 0]} castShadow receiveShadow>
-                    <boxGeometry args={[9.64, 0.1, 7.74]} />
-                    <meshStandardMaterial
-                      map={mats.concrete.map}
-                      bumpMap={mats.concrete.bumpMap}
-                      bumpScale={0.016}
-                      roughness={0.84}
-                      transparent={concreteOpacity < 1}
-                      opacity={concreteOpacity}
-                      clippingPlanes={mats.concrete.clippingPlanes}
-                    />
-                  </mesh>
+                  {concreteOpacity < 1 ? (
+                    <mesh position={[0, -0.05, 0]} castShadow receiveShadow>
+                      <boxGeometry args={[9.64, 0.1, 7.74]} />
+                      <meshStandardMaterial
+                        map={mats.concrete.map}
+                        bumpMap={mats.concrete.bumpMap}
+                        bumpScale={0.016}
+                        roughness={0.84}
+                        transparent
+                        opacity={concreteOpacity}
+                        clippingPlanes={mats.concrete.clippingPlanes}
+                      />
+                    </mesh>
+                  ) : (
+                    <mesh position={[0, -0.05, 0]} material={mats.concrete} castShadow receiveShadow>
+                      <boxGeometry args={[9.64, 0.1, 7.74]} />
+                    </mesh>
+                  )}
                   <mesh position={[0, -0.22, 3.68]} material={mats.concrete} receiveShadow>
                     <boxGeometry args={[9.58, 0.25, 0.34]} />
                   </mesh>

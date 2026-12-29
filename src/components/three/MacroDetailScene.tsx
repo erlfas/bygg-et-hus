@@ -1,7 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
 import { Html, Line } from '@react-three/drei';
 import { MacroDetailId } from '../../types/tek17';
-import { createHouseMaterials } from './materials';
+import { createHouseMaterials, disposeHouseMaterials } from './materials';
+
+// Shared GPU geometries & callout material for Macro 1:1 exploded scenes (eliminates ~80 duplicate allocations!)
+const SHARED_MACRO_GEOMS = {
+  calloutDot: new THREE.SphereGeometry(0.032, 10, 10),
+  boltThread: new THREE.TorusGeometry(0.068, 0.011, 8, 20),
+  nailHead: new THREE.CylinderGeometry(0.02, 0.02, 0.04, 8),
+  subfloorScrew: new THREE.CylinderGeometry(0.022, 0.018, 0.014, 6),
+};
+const SHARED_CALLOUT_MAT = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
 
 interface Props {
   macroId: MacroDetailId;
@@ -24,14 +34,11 @@ const LeaderCallout: React.FC<{
   if (!show) return null;
   return (
     <group>
-      <mesh position={anchor}>
-        <sphereGeometry args={[0.032, 10, 10]} />
-        <meshBasicMaterial color="#38bdf8" />
-      </mesh>
+      <mesh position={anchor} geometry={SHARED_MACRO_GEOMS.calloutDot} material={SHARED_CALLOUT_MAT} />
       <Line points={[anchor, labelPos]} color="#38bdf8" lineWidth={1.35} transparent opacity={0.85} />
-      <Html position={labelPos} center zIndexRange={[20, 0]}>
-        <div className="pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-md border border-sky-400/55 bg-slate-950/92 px-2 py-0.5 text-[10px] font-medium text-slate-100 shadow-lg backdrop-blur">
-          <span className="rounded bg-sky-500/25 px-1 font-mono text-[10px] font-bold text-sky-300">{code}</span>
+      <Html position={labelPos} center zIndexRange={[12, 0]}>
+        <div className="pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-md border border-sky-400/75 bg-slate-950 px-2 py-0.5 text-[10px] font-medium text-slate-100 shadow-lg">
+          <span className="rounded bg-sky-500/30 px-1 font-mono text-[10px] font-bold text-sky-300">{code}</span>
           <span>{label}</span>
         </div>
       </Html>
@@ -45,7 +52,25 @@ export const MacroDetailScene: React.FC<Props> = ({
   showLabels,
   wallInsulationMm,
 }) => {
-  const mats = useMemo(() => createHouseMaterials(), []);
+  const mats = useMemo(() => {
+    const bank = createHouseMaterials();
+    // Macro cutaways use standard BoxGeometry ([0..1] UVs) instead of world-meter ExtrudeGeometry,
+    // so override cladding map repeat cleanly for razor-sharp 1:1 vertical board detail!
+    if (bank.cladding.map) {
+      const mTex = bank.cladding.map.clone();
+      mTex.repeat.set(1.5, 1.5);
+      mTex.needsUpdate = true;
+      bank.cladding.map = mTex;
+    }
+    if (bank.cladding.bumpMap) {
+      const mBump = bank.cladding.bumpMap.clone();
+      mBump.repeat.set(1.5, 1.5);
+      mBump.needsUpdate = true;
+      bank.cladding.bumpMap = mBump;
+    }
+    return bank;
+  }, []);
+  useEffect(() => () => disposeHouseMaterials(mats), [mats]);
   const e = explode;
 
   // =========================================================================
@@ -77,6 +102,10 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <mesh position={[-0.75, 0, 0.05]} material={mats.rebar}>
             <boxGeometry args={[0.03, 0.62, 0.52]} />
+          </mesh>
+          {/* Drilled Ø12×110 mm anchor borehole wall inside concrete foundation */}
+          <mesh position={[0, 0.15, 0]} material={mats.windowFrame}>
+            <cylinderGeometry args={[0.105, 0.105, 0.96, 16, 1, true]} />
           </mesh>
           <LeaderCallout
             anchor={[-0.95, -0.15, 0.35]}
@@ -141,9 +170,7 @@ export const MacroDetailScene: React.FC<Props> = ({
             <cylinderGeometry args={[0.065, 0.065, 1.9, 20]} />
           </mesh>
           {threadYs.map((ty, idx) => (
-            <mesh key={idx} position={[0, ty + e * 0.7, 0]} material={mats.galvanizedSteel}>
-              <torusGeometry args={[0.068, 0.011, 8, 20]} />
-            </mesh>
+            <mesh key={idx} position={[0, ty + e * 0.7, 0]} geometry={SHARED_MACRO_GEOMS.boltThread} material={mats.galvanizedSteel} />
           ))}
           <group position={[0, -0.72 + e * 0.45, 0]}>
             <mesh position={[0, -0.1, 0]} material={mats.boltSteel}>
@@ -408,6 +435,14 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[-0.11 - e * 0.4, 0, 0]} material={mats.galvanizedSteel} castShadow>
             <boxGeometry args={[0.025, 0.42, 0.72]} />
           </mesh>
+          {/* Punched nail-plate grip slots / teeth rows (stansede tenner på spikerplate) */}
+          {[-0.24, -0.08, 0.08, 0.24].map((tz, ti) =>
+            [-0.1, 0.1].map((ty, yi) => (
+              <mesh key={`np-${ti}-${yi}`} position={[0.125 + e * 0.4, ty, tz]} material={mats.windowFrame}>
+                <boxGeometry args={[0.008, 0.055, 0.022]} />
+              </mesh>
+            ))
+          )}
           <LeaderCallout
             anchor={[0.14 + e * 0.4, 0.15, 0.25]}
             labelPos={[1.85, 0.65, 0.35]}
@@ -536,6 +571,19 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0, 0.17, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
             <torusGeometry args={[0.25, 0.025, 10, 24]} />
           </mesh>
+          {/* 6 stainless clamping ring fasteners (syrefaste klemringskruer) */}
+          {[0, 1, 2, 3, 4, 5].map((si) => {
+            const ang = (si * Math.PI * 2) / 6;
+            return (
+              <mesh
+                key={`cs-${si}`}
+                position={[Math.cos(ang) * 0.25, 0.195, Math.sin(ang) * 0.25]}
+                material={mats.galvanizedSteel}
+              >
+                <cylinderGeometry args={[0.016, 0.016, 0.02, 6]} />
+              </mesh>
+            );
+          })}
           <LeaderCallout
             anchor={[0.28, 0.16, 0]}
             labelPos={[2.15, 0.32, 0.15]}
@@ -580,12 +628,20 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0, 0, 0.75]} material={mats.wetroomTile} castShadow>
             <boxGeometry args={[0.64, 0.055, 0.88]} />
           </mesh>
-          <mesh position={[0, 0.01, 0]} material={mats.boltSteel} castShadow>
-            <boxGeometry args={[0.56, 0.04, 0.56]} />
-          </mesh>
+          {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser) */}
+          <group position={[0, 0.01, 0]}>
+            <mesh material={mats.boltSteel} castShadow>
+              <boxGeometry args={[0.56, 0.04, 0.56]} />
+            </mesh>
+            {[-0.18, -0.09, 0, 0.09, 0.18].map((sz, gi) => (
+              <mesh key={`mgs-${gi}`} position={[0, 0.022, sz]} material={mats.windowFrame}>
+                <boxGeometry args={[0.42, 0.006, 0.036]} />
+              </mesh>
+            ))}
+          </group>
           <LeaderCallout
             anchor={[0.85, 0.05, -0.3]}
-            labelPos={[2.1, 0.65, -0.3]}
+            labelPos={[2.1, 0.18, -0.3]}
             code="5"
             label="C2TE S1 flislim + porcellanato + rist"
             show={showLabels}
@@ -631,33 +687,51 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[-0.86, 0.05, 0]} material={mats.windowFrame} castShadow>
             <boxGeometry args={[0.24, 1.65, 0.52]} />
           </mesh>
-          {/* 3-pane glass stack */}
+          {/* 3-pane glass stack + dark warm-edge argon-chamber spacer bars (avstandslister) */}
           {[-0.1, 0, 0.1].map((gz, i) => (
             <mesh key={i} position={[0.08, 0.08, gz]} material={mats.windowGlass}>
               <boxGeometry args={[1.65, 1.45, 0.025]} />
             </mesh>
           ))}
+          {[-0.05, 0.05].map((sz, si) => (
+            <React.Fragment key={`sp-${si}`}>
+              <mesh position={[0.08, -0.63, sz]} material={mats.windowFrame}>
+                <boxGeometry args={[1.65, 0.045, 0.072]} />
+              </mesh>
+              <mesh position={[-0.72, 0.08, sz]} material={mats.windowFrame}>
+                <boxGeometry args={[0.045, 1.45, 0.072]} />
+              </mesh>
+            </React.Fragment>
+          ))}
           <LeaderCallout
             anchor={[0.6, 0.55, 0.1]}
-            labelPos={[2.15, 0.95, 0.15]}
+            labelPos={[1.55, 0.85, 0.15]}
             code="1"
             label="3-lags energivindu (U ≤ 0,80)"
             show={showLabels}
           />
         </group>
 
-        {/* Adjustable Frame Screw 7,5×112 mm (Karmskrue m/hylse) */}
+        {/* Adjustable Frame Screw 7,5×112 mm (Karmskrue m/hylse, torx-hode & skruespiss) */}
         <group position={[-0.95 - e * 0.35, 0.52 + e * 0.45, 0.05]}>
           <mesh rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel} castShadow>
-            <cylinderGeometry args={[0.038, 0.038, 0.78, 12]} />
+            <cylinderGeometry args={[0.036, 0.036, 0.72, 12]} />
           </mesh>
-          {/* Threaded sleeve in frame */}
-          <mesh position={[0.16, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel}>
-            <cylinderGeometry args={[0.068, 0.068, 0.22, 12]} />
+          {/* Tapered wood-screw tip anchored into timber stud on left (-X) */}
+          <mesh position={[-0.4, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
+            <coneGeometry args={[0.036, 0.09, 12]} />
+          </mesh>
+          {/* Threaded sleeve in window jamb */}
+          <mesh position={[0.21, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel}>
+            <cylinderGeometry args={[0.066, 0.066, 0.22, 12]} />
+          </mesh>
+          {/* Flanged hex/torx driving head flush on right jamb entry face */}
+          <mesh position={[0.36, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
+            <cylinderGeometry args={[0.072, 0.062, 0.042, 6]} />
           </mesh>
           <LeaderCallout
-            anchor={[-0.32, 0, 0]}
-            labelPos={[-2.05, 0.85, 0.1]}
+            anchor={[-0.25, 0, 0]}
+            labelPos={[-1.45, 0.75, 0.1]}
             code="2"
             label="Karmskrue 7,5×112 mm m/hylse"
             show={showLabels}
@@ -671,7 +745,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[0.9, 0, -0.02]}
-            labelPos={[2.25, -0.2, -0.45]}
+            labelPos={[1.55, 0.02, -0.3]}
             code="3"
             label="Trinn 1: Innvendig dampsperretape"
             show={showLabels}
@@ -685,7 +759,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[-0.95, 0, 0]}
-            labelPos={[-2.25, -0.15, 0.05]}
+            labelPos={[-1.58, 0.08, 0.05]}
             code="4"
             label="Trinn 2: Dytteull / isolasjonsfuge"
             show={showLabels}
@@ -699,7 +773,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[-0.85, 0.05, 0.02]}
-            labelPos={[-2.2, -0.68, 0.55]}
+            labelPos={[-1.55, -0.38, 0.42]}
             code="5"
             label="Trinn 3: Utvendig vindsperretape"
             show={showLabels}
@@ -729,7 +803,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[0.85, -0.06, 0.25]}
-            labelPos={[2.15, -0.32, 0.65]}
+            labelPos={[1.52, -0.18, 0.45]}
             code="6"
             label="Alu vannbrettbeslag (15° + endeoppbrett)"
             show={showLabels}
@@ -761,7 +835,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[-1.05, 0.35, 0.2]}
-            labelPos={[-2.2, -0.55, 0.45]}
+            labelPos={[-1.58, 0.12, 0.35]}
             code="1"
             label="Dobbel toppsvill 1. etg (2×48×198)"
             show={showLabels}
@@ -787,7 +861,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[0.65, 0.2, -0.8]}
-            labelPos={[2.15, 0.15, -0.75]}
+            labelPos={[1.55, 0.2, -0.55]}
             code="2"
             label="Gulvbjelker 48×223 + kantbjelke"
             show={showLabels}
@@ -814,17 +888,13 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           {[-0.2, -0.06, 0.08].map((ny, i) => (
             <React.Fragment key={i}>
-              <mesh position={[-0.2, ny, -0.02]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
-                <cylinderGeometry args={[0.02, 0.02, 0.04, 8]} />
-              </mesh>
-              <mesh position={[0.2, ny, -0.02]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
-                <cylinderGeometry args={[0.02, 0.02, 0.04, 8]} />
-              </mesh>
+              <mesh position={[-0.2, ny, -0.02]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_MACRO_GEOMS.nailHead} material={mats.boltSteel} />
+              <mesh position={[0.2, ny, -0.02]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_MACRO_GEOMS.nailHead} material={mats.boltSteel} />
             </React.Fragment>
           ))}
           <LeaderCallout
             anchor={[0.22, -0.15, 0.04]}
-            labelPos={[2.15, -0.52, 0.55]}
+            labelPos={[1.48, -0.18, 0.35]}
             code="3"
             label="Bjelkesko 48×160 + 4,0×40 ankerspikre"
             show={showLabels}
@@ -845,24 +915,35 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <LeaderCallout
             anchor={[-1.12, 0.25, -0.1]}
-            labelPos={[-2.3, 0.45, -0.25]}
+            labelPos={[-1.62, 0.48, -0.15]}
             code="4"
-            label="PE-dampsperrestrimmel (hindrer luftlekkasje!)"
+            label="PE-dampsperrestrimmel (lufttett)"
             show={showLabels}
           />
         </group>
 
-        {/* 22 mm Tongue-and-Groove Subfloor (Gulvspon P6) + 2nd Floor Bottom Plate */}
+        {/* 22 mm Tongue-and-Groove Subfloor (Gulvspon P6) + Glue Bead + Countersunk Screws + 2nd Floor Bottom Plate */}
         <group position={[0, 0.46 + e * 0.82, 0]}>
           <mesh material={mats.subfloorWood} castShadow>
             <boxGeometry args={[2.34, 0.1, 2.05]} />
           </mesh>
+          {/* Countersunk 4,2×55 subfloor screws (gulvsponskruer cc 150 mm) aligned along joists */}
+          {[-0.65, 0.65].map((sx) =>
+            [-0.75, -0.35, 0.05].map((sz, si) => (
+              <mesh
+                key={`sfs-${sx}-${si}`}
+                position={[sx, 0.055, sz]}
+                geometry={SHARED_MACRO_GEOMS.subfloorScrew}
+                material={mats.boltSteel}
+              />
+            ))
+          )}
           <mesh position={[0, 0.14, 0.62]} material={mats.spruceWood} castShadow>
             <boxGeometry args={[2.34, 0.18, 0.68]} />
           </mesh>
           <LeaderCallout
             anchor={[0.9, 0.1, 0.4]}
-            labelPos={[2.1, 0.85, 0.35]}
+            labelPos={[1.52, 0.42, 0.3]}
             code="5"
             label="22 mm gulvspon (limt + skrudd cc 150)"
             show={showLabels}
@@ -879,14 +960,21 @@ export const MacroDetailScene: React.FC<Props> = ({
     const pitch = (28 * Math.PI) / 180;
     return (
       <group position={[0, -0.2, 0]}>
-        {/* Element Chimney Core & Outer Mantle */}
+        {/* Element Chimney Core, Mineral Wool Sleeve & Inner Ceramic Flue Pipe */}
         <group>
           <mesh position={[0, 0.1, 0]} material={mats.chimney} castShadow>
             <boxGeometry args={[0.88, 2.9, 0.88]} />
           </mesh>
-          {/* Ceramic flue pipe peeking at top */}
-          <mesh position={[0, 1.56, 0]} material={mats.radonPipe}>
-            <cylinderGeometry args={[0.24, 0.24, 0.2, 20]} />
+          {/* Insulated mineral wool ring surrounding inner flue */}
+          <mesh position={[0, 1.54, 0]} material={mats.insulation}>
+            <cylinderGeometry args={[0.32, 0.32, 0.14, 20]} />
+          </mesh>
+          {/* Inner fireclay ceramic flue pipe (Ø150 mm) */}
+          <mesh position={[0, 1.6, 0]} material={mats.radonPipe}>
+            <cylinderGeometry args={[0.22, 0.22, 0.24, 20]} />
+          </mesh>
+          <mesh position={[0, 1.63, 0]} material={mats.windowFrame}>
+            <cylinderGeometry args={[0.17, 0.17, 0.2, 18]} />
           </mesh>
           <LeaderCallout
             anchor={[0.44, 1.2, 0.2]}
@@ -976,10 +1064,22 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Top Rain Cap */}
-        <mesh position={[0, 1.72 + e * 0.55, 0]} material={mats.roofMetal} castShadow>
-          <boxGeometry args={[1.08, 0.08, 1.08]} />
-        </mesh>
+        {/* Top Rain Cap supported on 4 Stainless Steel Corner Legs */}
+        <group position={[0, 1.88 + e * 0.55, 0]}>
+          <mesh material={mats.roofMetal} castShadow>
+            <boxGeometry args={[1.08, 0.075, 1.08]} />
+          </mesh>
+          {[
+            [-0.38, -0.38],
+            [0.38, -0.38],
+            [-0.38, 0.38],
+            [0.38, 0.38],
+          ].map(([lx, lz], li) => (
+            <mesh key={`cl-${li}`} position={[lx, -0.18, lz]} material={mats.boltSteel}>
+              <boxGeometry args={[0.04, 0.34, 0.04]} />
+            </mesh>
+          ))}
+        </group>
       </group>
     );
   }
@@ -1017,24 +1117,46 @@ export const MacroDetailScene: React.FC<Props> = ({
         />
       </group>
 
-      {/* Brass Hot & Cold Distribution Manifolds with Individual Shutoff Valves */}
+      {/* Metallic PBR Brass Hot & Cold Distribution Manifolds with Compression Nuts & Pressure Gauge */}
       <group position={[0, 0.32, 0.05 + e * 0.35]}>
-        {/* Hot manifold bar */}
-        <mesh position={[0, 0.25, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.trussWood} castShadow>
+        {/* Hot brass manifold bar */}
+        <mesh position={[0, 0.25, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.brass} castShadow>
           <cylinderGeometry args={[0.085, 0.085, 1.55, 16]} />
         </mesh>
-        {/* Cold manifold bar */}
-        <mesh position={[0, -0.25, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.trussWood} castShadow>
+        {/* Cold brass manifold bar */}
+        <mesh position={[0, -0.25, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.brass} castShadow>
           <cylinderGeometry args={[0.085, 0.085, 1.55, 16]} />
         </mesh>
-        {/* Red/Blue valve handles */}
+        {/* Brass pressure gauge (manometer) on cold main intake */}
+        <group position={[-0.78, -0.05, 0.08]}>
+          <mesh material={mats.brass}>
+            <cylinderGeometry args={[0.025, 0.025, 0.22, 10]} />
+          </mesh>
+          <mesh position={[0, 0.14, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+            <cylinderGeometry args={[0.095, 0.095, 0.045, 18]} />
+          </mesh>
+          <mesh position={[0, 0.14, 0.046]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
+            <cylinderGeometry args={[0.08, 0.08, 0.01, 18]} />
+          </mesh>
+          {/* Red pressure gauge needle reading ~4 bar */}
+          <mesh position={[0.012, 0.155, 0.054]} rotation={[0, 0, -0.55]} material={mats.pexRed}>
+            <boxGeometry args={[0.01, 0.062, 0.004]} />
+          </mesh>
+        </group>
+        {/* Red/Blue valve handles + hexagonal brass PEX compression nuts */}
         {[-0.5, -0.18, 0.14, 0.46].map((vx, i) => (
           <React.Fragment key={i}>
             <mesh position={[vx, 0.36, 0.08]} material={mats.pexRed}>
               <boxGeometry args={[0.1, 0.08, 0.08]} />
             </mesh>
+            <mesh position={[vx, 0.12, 0]} material={mats.brass}>
+              <cylinderGeometry args={[0.052, 0.052, 0.09, 6]} />
+            </mesh>
             <mesh position={[vx, -0.14, 0.08]} material={mats.pexBlue}>
               <boxGeometry args={[0.1, 0.08, 0.08]} />
+            </mesh>
+            <mesh position={[vx, -0.38, 0]} material={mats.brass}>
+              <cylinderGeometry args={[0.052, 0.052, 0.09, 6]} />
             </mesh>
           </React.Fragment>
         ))}
@@ -1080,15 +1202,15 @@ export const MacroDetailScene: React.FC<Props> = ({
           <cylinderGeometry args={[0.065, 0.065, 0.85, 14]} />
         </mesh>
         <LeaderCallout
-          anchor={[0.06, -0.15, 0]}
-          labelPos={[1.95, -0.35, 0.2]}
+          anchor={[0.06, 0.05, 0]}
+          labelPos={[1.18, 0.72, 0.15]}
           code="4"
           label="Overløp Ø25 mm til rom med sluk (§ 15-5)"
           show={showLabels}
         />
       </group>
 
-      {/* Motorized Water-Stop Valve (Automatisk Lekkasjestopper) + Moisture Sensor */}
+      {/* Motorized Water-Stop Valve (Automatisk Lekkasjestopper) + Sensor Wire & Bottom Drip-Pan Moisture Puck */}
       <group position={[-0.78, -0.55, 0.12 + e * 0.95]}>
         <mesh material={mats.tek17Circle} castShadow>
           <boxGeometry args={[0.32, 0.26, 0.24]} />
@@ -1096,9 +1218,19 @@ export const MacroDetailScene: React.FC<Props> = ({
         <mesh position={[0, -0.32, 0]} material={mats.boltSteel}>
           <cylinderGeometry args={[0.045, 0.045, 0.5, 12]} />
         </mesh>
+        {/* Moisture sensor lead wire dropping cleanly onto open left drip-pan floor (clear of red pipe at X=-0.50!) */}
+        <mesh position={[0.08, -0.24, -0.02]} rotation={[0, 0, 0.12]} material={mats.windowFrame}>
+          <cylinderGeometry args={[0.008, 0.008, 0.28, 8]} />
+        </mesh>
+        <mesh position={[0.08, -0.365, -0.02]} material={mats.trimWhite} castShadow>
+          <cylinderGeometry args={[0.058, 0.065, 0.032, 16]} />
+        </mesh>
+        <mesh position={[0.08, -0.346, -0.02]} material={mats.tek17Circle}>
+          <cylinderGeometry args={[0.018, 0.018, 0.01, 10]} />
+        </mesh>
         <LeaderCallout
           anchor={[-0.16, 0, 0.12]}
-          labelPos={[-2.15, -0.95, 0.65]}
+          labelPos={[-1.55, 0.12, 0.25]}
           code="5"
           label="Automatisk vannstoppventil + fuktsensor"
           show={showLabels}

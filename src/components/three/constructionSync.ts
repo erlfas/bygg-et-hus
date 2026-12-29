@@ -11,7 +11,9 @@ export interface LiveBuildProgress {
   stepProgress: number;
   /** Whether the step micro-sequence is currently playing forward */
   playing: boolean;
-  /** Total duration in seconds for one full step micro-sequence */
+  /** Playback speed multiplier (0.5x, 1x, 2x) */
+  speed: number;
+  /** Total duration in seconds for one full step micro-sequence at 1x speed */
   stepDurationSec: number;
   /** Monotonic step clock */
   stepElapsed: number;
@@ -28,7 +30,8 @@ export interface LiveBuildProgress {
 export const liveBuildSync: LiveBuildProgress = {
   stepProgress: 0,
   playing: true,
-  stepDurationSec: 13.5,
+  speed: 1,
+  stepDurationSec: 22.0,
   stepElapsed: 0,
   installedCount: 0,
   activePieceProgress: 0,

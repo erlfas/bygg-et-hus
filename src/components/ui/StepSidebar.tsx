@@ -10,7 +10,7 @@ interface StepSidebarProps {
   onToggleCollapse: () => void;
 }
 
-export const StepSidebar: React.FC<StepSidebarProps> = ({
+export const StepSidebar: React.FC<StepSidebarProps> = React.memo(({
   currentStep,
   onSelectStep,
   checkedItems,
@@ -132,4 +132,4 @@ export const StepSidebar: React.FC<StepSidebarProps> = ({
       </div>
     </aside>
   );
-};
+});

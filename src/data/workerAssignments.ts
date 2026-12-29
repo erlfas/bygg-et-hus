@@ -117,9 +117,9 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'measure',
           pose: 'stand',
           waypoints: [
-            [5.35, -0.45, 3.6],
-            [5.35, -0.45, 1.0],
-            [5.35, -0.45, -2.0],
+            [4.55, -0.45, 3.3],
+            [4.55, -0.45, 0.8],
+            [4.55, -0.45, -1.8],
           ],
           lookAt: [4.6, -0.5, 0],
           tasks: ['Sjekker fall 1:100 på Ø110 drensrør', 'Måler laserhøyde på pukk 16–22 mm'],

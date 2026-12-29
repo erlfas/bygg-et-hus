@@ -179,6 +179,16 @@ export default function App() {
     [autoCutaway]
   );
 
+  const handleToggleSidebar = useCallback(() => setSidebarCollapsed((c) => !c), []);
+  const handleClearHotspot = useCallback(() => setActiveHotspot(null), []);
+  const handleOpenCalc = useCallback(() => setCalcOpen(true), []);
+  const handleExitMacro = useCallback(() => handleSelectStep(currentStep), [handleSelectStep, currentStep]);
+  const handleToggleSimPlay = useCallback(() => setSimPlaying((p) => !p), []);
+  const handleRestartSim = useCallback(() => {
+    setSimTotalProgress(0);
+    setSimPlaying(true);
+  }, []);
+
   const handleSelectBathroomStep = useCallback((stepId: number) => {
     const found = BATHROOM_STEPS.find((s) => s.id === stepId);
     if (!found) return;
@@ -724,7 +734,7 @@ export default function App() {
             onSelectStep={handleSelectStep}
             checkedItems={checkedItems}
             collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onToggleCollapse={handleToggleSidebar}
           />
         )}
 
@@ -734,7 +744,7 @@ export default function App() {
             onSelectStep={handleSelectBathroomStep}
             checkedItems={checkedItems}
             collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onToggleCollapse={handleToggleSidebar}
           />
         )}
 
@@ -752,7 +762,7 @@ export default function App() {
               setSimTotalProgress(val);
             }}
             simPlaying={simPlaying}
-            onToggleSimPlay={() => setSimPlaying((p) => !p)}
+            onToggleSimPlay={handleToggleSimPlay}
             simSpeed={simSpeed}
             onCycleSimSpeed={() => setSimSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 2 : 0.5))}
             simExaggeratedSlope={simExaggeratedSlope}
@@ -849,12 +859,9 @@ export default function App() {
             currentStage={simStage}
             stageData={simStageData}
             isPlaying={simPlaying}
-            onTogglePlay={() => setSimPlaying((p) => !p)}
+            onTogglePlay={handleToggleSimPlay}
             onSelectStage={handleSelectSimStage}
-            onRestart={() => {
-              setSimTotalProgress(0);
-              setSimPlaying(true);
-            }}
+            onRestart={handleRestartSim}
             simulateDefect={simDefect}
           />
         ) : mode === 'bathroom' ? (
@@ -872,15 +879,15 @@ export default function App() {
             mode={mode}
             stepData={currentStepData}
             activeHotspot={activeHotspot}
-            onClearHotspot={() => setActiveHotspot(null)}
+            onClearHotspot={handleClearHotspot}
             checkedItems={checkedItems}
             onToggleCheck={handleToggleCheck}
             onOpenMacro={handleOpenMacro}
             onOpenBathroomGuide={handleOpenBathroomMode}
             macroId={macroId}
-            onExitMacro={() => handleSelectStep(currentStep)}
+            onExitMacro={handleExitMacro}
             climateZone={climateZone}
-            onOpenCalculator={() => setCalcOpen(true)}
+            onOpenCalculator={handleOpenCalc}
           />
         )}
       </div>
