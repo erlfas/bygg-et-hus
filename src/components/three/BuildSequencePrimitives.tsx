@@ -33,6 +33,8 @@ export const BuildPhaseWindow: React.FC<BuildPhaseWindowProps> = ({
   children,
 }) => {
   const ref = useRef<THREE.Group | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
   const ox = origin ? origin[0] : 0;
   const oy = origin ? origin[1] : 0;
   const oz = origin ? origin[2] : 0;
@@ -41,13 +43,21 @@ export const BuildPhaseWindow: React.FC<BuildPhaseWindowProps> = ({
     const g = ref.current;
     if (!g) return;
     if (!active) {
-      g.visible = true;
-      g.position.set(ox, oy, oz);
-      g.scale.set(1, 1, 1);
+      if (wasActiveRef.current) {
+        g.visible = true;
+        g.position.set(ox, oy, oz);
+        g.scale.set(1, 1, 1);
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
       return;
     }
 
+    wasActiveRef.current = true;
     const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
     if (p <= start) {
       g.visible = false;
       return;
@@ -117,6 +127,8 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
   children,
 }) => {
   const ref = useRef<THREE.Group | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
   const px = pivot ? pivot[0] : 0;
   const py = pivot ? pivot[1] : 0;
   const pz = pivot ? pivot[2] : 0;
@@ -125,21 +137,29 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
     const g = ref.current;
     if (!g) return;
     if (!active) {
-      g.visible = true;
-      g.position.set(px, py, pz);
-      g.rotation.y = 0;
+      if (wasActiveRef.current) {
+        g.visible = true;
+        g.position.set(px, py, pz);
+        g.rotation.y = 0;
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
       return;
     }
 
+    wasActiveRef.current = true;
     const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
     const span = Math.max(0.01, end - start);
     const pieceStep = span / Math.max(1, total);
     const pStart = start + index * pieceStep;
 
-    // Synchronize placement with worker's two-beat rhythm:
-    // 0..25% of slice: worker carries beam toward slot -> 25..62%: beam glides cleanly into slot -> 62..100%: locked solid while worker nails/drills!
-    const arriveAt = pStart + pieceStep * 0.24;
-    const lockDur = Math.max(pieceStep * 0.42, 0.012);
+    // Synchronize placement with worker's true 3-beat physical contact rhythm:
+    // 0..30% of slice: worker carries beam/bolt toward slot -> 30..52%: worker lowers & seats piece cleanly into slot -> 52..100%: piece 100% solid while worker nails/drills!
+    const arriveAt = pStart + pieceStep * 0.3;
+    const lockDur = Math.max(pieceStep * 0.22, 0.008);
 
     if (p <= arriveAt) {
       g.visible = false;

@@ -161,12 +161,15 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
   const bathroomWorkers = useMemo(
     () =>
       workersEnabled && mode === 'bathroom'
-        ? getBathroomWorkersForStep(bathroomStepData.id)
+        ? getBathroomWorkersForStep(bathroomStepData.id).map((w) => ({ ...w, scale: 0.84 }))
         : [],
     [workersEnabled, mode, bathroomStepData.id]
   );
   const floorSimWorkers = useMemo(
-    () => (workersEnabled && mode === 'floorsim' ? getFloorSimWorkersForStage(simStage) : []),
+    () =>
+      workersEnabled && mode === 'floorsim'
+        ? getFloorSimWorkersForStage(simStage).map((w) => ({ ...w, scale: 0.84 }))
+        : [],
     [workersEnabled, mode, simStage]
   );
 
@@ -231,15 +234,15 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
 
       <hemisphereLight
         args={[
-          daylightMode && mode === 'house' ? '#e8f4ff' : '#e0f2fe',
-          daylightMode && mode === 'house' ? '#5e7356' : '#334155',
-          daylightMode && mode === 'house' ? 1.05 : 0.85,
+          daylightMode && mode === 'house' ? '#e8f4ff' : mode === 'house' ? '#93c5fd' : '#e0f2fe',
+          daylightMode && mode === 'house' ? '#5e7356' : mode === 'house' ? '#1e293b' : '#334155',
+          daylightMode && mode === 'house' ? 1.05 : mode === 'house' ? 0.58 : 0.85,
         ]}
       />
       <directionalLight
         position={[11, 16, 10]}
-        intensity={daylightMode && mode === 'house' ? 2.1 : 1.75}
-        color={daylightMode && mode === 'house' ? '#fff7ea' : '#ffffff'}
+        intensity={daylightMode && mode === 'house' ? 2.1 : mode === 'house' ? 1.15 : 1.75}
+        color={daylightMode && mode === 'house' ? '#fff7ea' : mode === 'house' ? '#dbeafe' : '#ffffff'}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -250,19 +253,20 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
         shadow-bias={-0.0003}
         shadow-normalBias={0.035}
       />
-      <directionalLight position={[-10, 8, -9]} intensity={0.55} color="#bae6fd" />
-      {/* Warm Evening Architectural Accent Lights (porch sconce + warm living-room hearth glow) in Dark/Studio Mode */}
+      <directionalLight position={[-10, 8, -9]} intensity={mode === 'house' && !daylightMode ? 0.42 : 0.55} color="#bae6fd" />
+      {/* Warm Evening Architectural Accent Lights (porch sconce + facade sconces + warm living-room hearth glow) in Dark/Studio Mode */}
       {mode === 'house' && !daylightMode && currentStepData.id >= 11 && (
         <>
-          <pointLight position={[-1.95, 1.9, 4.35]} intensity={3.6} distance={6.8} decay={2} color="#fde68a" />
+          <pointLight position={[-1.95, 1.9, 4.35]} intensity={4.8} distance={7.5} decay={2} color="#fde68a" />
+          <pointLight position={[2.45, 1.9, 4.45]} intensity={4.5} distance={8.5} decay={2} color="#fde68a" />
           {currentStepData.id >= 15 && (
             <>
-              <pointLight position={[2.4, 1.55, 2.3]} intensity={6.5} distance={9.0} decay={1.6} color="#fed7aa" />
-              <pointLight position={[2.3, 3.6, -1.2]} intensity={3.5} distance={6.5} decay={1.8} color="#fef08a" />
+              <pointLight position={[2.4, 1.55, 2.3]} intensity={7.5} distance={9.5} decay={1.6} color="#fed7aa" />
+              <pointLight position={[2.3, 3.6, -1.2]} intensity={4.2} distance={7.0} decay={1.8} color="#fef08a" />
             </>
           )}
           {currentStepData.id >= 16 && (
-            <pointLight position={[5.3, 1.85, 1.35]} intensity={3.2} distance={6.5} decay={2} color="#fde68a" />
+            <pointLight position={[5.3, 1.85, 1.35]} intensity={4.4} distance={7.2} decay={2} color="#fde68a" />
           )}
         </>
       )}
@@ -403,14 +407,14 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
               {bathroomWorkers.map((w, idx) => (
                 <ConstructionWorker3D
                   key={w.id}
-                  assignment={{ ...w, scale: 0.84 }}
+                  assignment={w}
                   showBubbles={workerBubbles}
                   indexOffset={idx}
                 />
               ))}
             </group>
           )}
-          <ContactShadows position={[0, -0.78, 0]} opacity={0.4} scale={6} blur={2.2} far={3} />
+          <ContactShadows position={[0, -0.78, 0]} opacity={0.4} scale={6} blur={2.2} far={3} resolution={256} />
           <Grid
             position={[0, -0.79, 0]}
             args={[10, 10]}
@@ -442,14 +446,14 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
               {floorSimWorkers.map((w, idx) => (
                 <ConstructionWorker3D
                   key={w.id}
-                  assignment={{ ...w, scale: 0.84 }}
+                  assignment={w}
                   showBubbles={workerBubbles}
                   indexOffset={idx}
                 />
               ))}
             </group>
           )}
-          <ContactShadows position={[0, -0.68, 0]} opacity={0.4} scale={6} blur={2.2} far={3} />
+          <ContactShadows position={[0, -0.68, 0]} opacity={0.4} scale={6} blur={2.2} far={3} resolution={256} />
           <Grid
             position={[0, -0.69, 0]}
             args={[10, 10]}
@@ -475,7 +479,7 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             showLabels={macroLabels}
             wallInsulationMm={wallInsulationMm}
           />
-          <ContactShadows position={[0, -1.9, 0]} opacity={0.45} scale={9} blur={2.4} far={4} />
+          <ContactShadows position={[0, -1.9, 0]} opacity={0.45} scale={9} blur={2.4} far={4} resolution={256} />
           <Grid
             position={[0, -1.92, 0]}
             args={[14, 14]}

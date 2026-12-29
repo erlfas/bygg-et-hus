@@ -5,11 +5,32 @@ import * as THREE from 'three';
 import { createHouseMaterials, disposeHouseMaterials } from './materials';
 import { DRAIN_X, DRAIN_Z, getFloorSlopeY } from './floorSlopeMath';
 
-// Shared GPU geometries for Floor-Pour Simulator steel mesh bars & floor joists
+// Shared GPU geometries & pooled materials for Floor-Pour Simulator (eliminates inline material churn!)
 const SHARED_SIM_GEOMS = {
   meshX: new THREE.BoxGeometry(0.006, 0.006, 2.15),
   meshZ: new THREE.BoxGeometry(2.15, 0.006, 0.006),
   joist: new THREE.BoxGeometry(0.048, 0.2, 2.4),
+  clampingScrew: new THREE.CylinderGeometry(0.006, 0.006, 0.012, 6),
+  tileSpacerArm: new THREE.BoxGeometry(0.034, 0.004, 0.006),
+  unitPin: new THREE.CylinderGeometry(0.01, 0.01, 1.0, 8),
+  pinDot: new THREE.SphereGeometry(0.018, 10, 10),
+};
+
+const SIM_MATS = {
+  yellowCase: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.4 }),
+  yellowMetal: new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.5, roughness: 0.35 }),
+  darkHousing: new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4 }),
+  greenLcd: new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#22c55e', emissiveIntensity: 1.6, toneMapped: false }),
+  laserGreen: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 2.2, toneMapped: false }),
+  pinYellow: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 }),
+  pinDotGreen: new THREE.MeshBasicMaterial({ color: '#4ade80' }),
+  rollerBlue: new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.55 }),
+  wetroomBoard: new THREE.MeshStandardMaterial({ color: '#86a889', roughness: 0.88 }),
+  primerCoat: new THREE.MeshStandardMaterial({ color: '#93c5fd', transparent: true, opacity: 0.22, roughness: 0.2 }),
+  safetyRing: new THREE.MeshBasicMaterial({ color: '#f43f5e', side: THREE.DoubleSide }),
+  laserPlane: new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+  vialGreen: new THREE.MeshStandardMaterial({ color: '#a3e635', emissive: '#84cc16', emissiveIntensity: 0.8 }),
+  waterStream: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35, transparent: true, opacity: 0.78, roughness: 0.1 }),
 };
 
 /**
@@ -267,13 +288,11 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
           <boxGeometry args={[2.42, 0.024, 2.42]} />
         </mesh>
         {/* Low cutaway walls (Back Z=-1.18, Left X=-1.18) with shower & vanity pipe stubs */}
-        <mesh position={[0, 0.68, -1.18]} receiveShadow>
+        <mesh position={[0, 0.68, -1.18]} material={SIM_MATS.wetroomBoard} receiveShadow>
           <boxGeometry args={[2.42, 1.4, 0.06]} />
-          <meshStandardMaterial color="#86a889" roughness={0.88} />
         </mesh>
-        <mesh position={[-1.18, 0.68, 0]} receiveShadow>
+        <mesh position={[-1.18, 0.68, 0]} material={SIM_MATS.wetroomBoard} receiveShadow>
           <boxGeometry args={[0.06, 1.4, 2.38]} />
-          <meshStandardMaterial color="#86a889" roughness={0.88} />
         </mesh>
         {/* Shower veggbokser (cc 150) mounted on galvanized bracket + thermostat conduit box on back wall */}
         <mesh position={[-0.65, 0.95, -1.148]} material={mats.galvanizedSteel}>
@@ -319,17 +338,21 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 2 && (
         <group name="sim-stage-2-primer-edge">
-          {/* Slight glossy primer layer over gulvspon */}
-          <mesh position={[0, -0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[2.32 * p(2), 2.32 * p(2)]} />
-            <meshStandardMaterial color="#93c5fd" transparent opacity={0.22} roughness={0.2} />
+          {/* Slight glossy primer layer over gulvspon (scaled statically — zero per-frame BufferGeometry churn!) */}
+          <mesh
+            position={[0, -0.005, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            scale={[Math.max(0.001, p(2)), Math.max(0.001, p(2)), 1]}
+            material={SIM_MATS.primerCoat}
+          >
+            <planeGeometry args={[2.32, 2.32]} />
           </mesh>
           {/* 8 mm white/blue expansion foam edge band along walls */}
-          <mesh position={[0, 0.04, -1.14]} material={mats.epsFoam}>
-            <boxGeometry args={[2.32 * p(2), 0.1, 0.015]} />
+          <mesh position={[0, 0.04, -1.14]} scale={[Math.max(0.001, p(2)), 1, 1]} material={mats.epsFoam}>
+            <boxGeometry args={[2.32, 0.1, 0.015]} />
           </mesh>
-          <mesh position={[-1.14, 0.04, 0]} material={mats.epsFoam}>
-            <boxGeometry args={[0.015, 0.1, 2.32 * p(2)]} />
+          <mesh position={[-1.14, 0.04, 0]} scale={[1, 1, Math.max(0.001, p(2))]} material={mats.epsFoam}>
+            <boxGeometry args={[0.015, 0.1, 2.32]} />
           </mesh>
         </group>
       )}
@@ -367,9 +390,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
           />
           {/* Safety clearance ring around floor drain (≥ 50 mm!) */}
           {stage === 4 && (
-            <mesh position={[DRAIN_X, 0.025, DRAIN_Z]} rotation={[-Math.PI / 2, 0, 0]}>
+            <mesh position={[DRAIN_X, 0.025, DRAIN_Z]} rotation={[-Math.PI / 2, 0, 0]} material={SIM_MATS.safetyRing}>
               <ringGeometry args={[0.16, 0.18, 28]} />
-              <meshBasicMaterial color="#f43f5e" side={2} />
             </mesh>
           )}
         </group>
@@ -403,17 +425,15 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
             <group name="digital-megger-tester">
               <group position={[0.76, 0.036, -0.52]} rotation={[0, -0.35, 0]}>
                 {/* Yellow ruggedized rubber instrument casing */}
-                <mesh castShadow>
+                <mesh material={SIM_MATS.yellowCase} castShadow>
                   <boxGeometry args={[0.14, 0.048, 0.22]} />
-                  <meshStandardMaterial color="#eab308" roughness={0.4} />
                 </mesh>
                 {/* Dark bezel & glowing green LCD (> 500 MΩ PASS) */}
                 <mesh position={[0, 0.026, -0.035]} material={mats.windowFrame}>
                   <boxGeometry args={[0.105, 0.008, 0.095]} />
                 </mesh>
-                <mesh position={[0, 0.031, -0.035]}>
+                <mesh position={[0, 0.031, -0.035]} material={SIM_MATS.greenLcd}>
                   <boxGeometry args={[0.088, 0.004, 0.072]} />
-                  <meshStandardMaterial color="#4ade80" emissive="#22c55e" emissiveIntensity={1.6} toneMapped={false} />
                 </mesh>
                 {/* Rotary 500V DC selector dial */}
                 <mesh position={[0, 0.029, 0.045]} material={mats.windowFrame}>
@@ -463,42 +483,39 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
                 key={li}
                 position={[Math.cos(ang) * 0.055, 0.1, Math.sin(ang) * 0.055]}
                 rotation={[Math.sin(ang) * 0.28, 0, -Math.cos(ang) * 0.28]}
+                material={SIM_MATS.yellowMetal}
               >
                 <cylinderGeometry args={[0.008, 0.01, 0.22, 8]} />
-                <meshStandardMaterial color="#eab308" metalness={0.5} roughness={0.35} />
               </mesh>
             ))}
-            <mesh position={[0, 0.21, 0]} castShadow>
+            <mesh position={[0, 0.21, 0]} material={SIM_MATS.darkHousing} castShadow>
               <boxGeometry args={[0.09, 0.1, 0.09]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.4} />
             </mesh>
-            <mesh position={[0, 0.24, 0]}>
+            <mesh position={[0, 0.24, 0]} material={SIM_MATS.laserGreen}>
               <cylinderGeometry args={[0.036, 0.036, 0.04, 14]} />
-              <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={2.2} toneMapped={false} />
             </mesh>
           </group>
           {/* Glowing 360° Green Cross-Laser Horizontal Reference Plane */}
-          <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]} material={SIM_MATS.laserPlane}>
             <planeGeometry args={[2.4, 2.4]} />
-            <meshBasicMaterial color="#22c55e" transparent opacity={0.1} side={2} depthWrite={false} />
           </mesh>
           <Line points={[[-1.15, 0.24, -1.14], [1.15, 0.24, -1.14]]} color="#4ade80" lineWidth={2.5} />
           <Line points={[[-1.14, 0.24, -1.15], [-1.14, 0.24, 1.15]]} color="#4ade80" lineWidth={2.5} />
 
-          {/* Clipped Level Gauge Pins (Nivåpinner) with exact millimeter elevations! */}
+          {/* Clipped Level Gauge Pins (Nivåpinner) with exact millimeter elevations (pooled geometry, zero per-frame alloc!) */}
           {levelPins.map((pin, i) => {
             const pinH = screedBaseY + (pin.mm / 1000) * visualScale;
+            const curH = Math.max(0.01, pinH * p(6));
             return (
               <group key={i} position={[pin.x, 0, pin.z]}>
-                <mesh position={[0, (pinH * p(6)) / 2, 0]}>
-                  <cylinderGeometry args={[0.01, 0.01, Math.max(0.01, pinH * p(6)), 8]} />
-                  <meshStandardMaterial color="#facc15" />
-                </mesh>
+                <mesh
+                  position={[0, curH / 2, 0]}
+                  scale={[1, curH, 1]}
+                  geometry={SHARED_SIM_GEOMS.unitPin}
+                  material={SIM_MATS.pinYellow}
+                />
                 {/* Green dot where laser hits pin */}
-                <mesh position={[0, pinH * p(6), 0]}>
-                  <sphereGeometry args={[0.018, 10, 10]} />
-                  <meshBasicMaterial color="#4ade80" />
-                </mesh>
+                <mesh position={[0, curH, 0]} geometry={SHARED_SIM_GEOMS.pinDot} material={SIM_MATS.pinDotGreen} />
                 {showCallouts && p(6) > 0.4 && (
                   <Html position={[0, pinH + 0.08, 0]} center zIndexRange={[12, 0]}>
                     <div className="pointer-events-none whitespace-nowrap rounded border border-emerald-400 bg-slate-950 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200 shadow-lg">
@@ -530,12 +547,20 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
               opacity={stage === 7 ? 0.55 + screedP * 0.42 : 1}
             />
           </mesh>
-          {/* Solid perimeter skirt under sloped screed */}
-          <mesh position={[0, screedBaseY * screedP * 0.5, 1.14]} material={mats.ringmurFront}>
-            <boxGeometry args={[2.3, Math.max(0.01, screedBaseY * screedP), 0.04]} />
+          {/* Solid perimeter skirt under sloped screed (static geometry scaled cleanly — zero per-frame realloc!) */}
+          <mesh
+            position={[0, screedBaseY * screedP * 0.5, 1.14]}
+            scale={[1, Math.max(0.01, screedBaseY * screedP), 1]}
+            material={mats.ringmurFront}
+          >
+            <boxGeometry args={[2.3, 1.0, 0.04]} />
           </mesh>
-          <mesh position={[1.14, screedBaseY * screedP * 0.5, 0]} material={mats.ringmurFront}>
-            <boxGeometry args={[0.04, Math.max(0.01, screedBaseY * screedP), 2.3]} />
+          <mesh
+            position={[1.14, screedBaseY * screedP * 0.5, 0]}
+            scale={[1, Math.max(0.01, screedBaseY * screedP), 1]}
+            material={mats.ringmurFront}
+          >
+            <boxGeometry args={[0.04, 1.0, 2.3]} />
           </mesh>
 
           {/* Animated Aluminum Rettholt (Screed Bar) with Spirit Level Vial + Fresh Mortar Wave! */}
@@ -553,9 +578,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
                 <cylinderGeometry args={[0.022, 0.026, 0.92, 10]} />
               </mesh>
               {/* Green spirit-level vial (vaterlibelle) on top edge of rettholt */}
-              <mesh position={[0.48, 0.072, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <mesh position={[0.48, 0.072, 0]} rotation={[0, 0, Math.PI / 2]} material={SIM_MATS.vialGreen}>
                 <cylinderGeometry args={[0.01, 0.01, 0.075, 10]} />
-                <meshStandardMaterial color="#a3e635" emissive="#84cc16" emissiveIntensity={0.8} />
               </mesh>
               {showCallouts && (
                 <Html position={[0.6, 0.14, 0]} center zIndexRange={[12, 0]}>
@@ -574,20 +598,29 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 8 && (
         <group name="sim-stage-8-bands-curb">
-          {/* Bright Cyan Elastomer Corner Bands along wall/floor & corner */}
-          <mesh position={[-1.13, 0.65, -1.13]} material={mats.radonMembrane}>
-            <boxGeometry args={[0.055, 1.3 * p(8), 0.055]} />
-          </mesh>
-          <mesh position={[0, screedBaseY + 0.08, -1.13]} material={mats.radonMembrane}>
-            <boxGeometry args={[2.3 * p(8), 0.06, 0.05]} />
-          </mesh>
-          <mesh position={[-1.13, screedBaseY + 0.08, 0]} material={mats.radonMembrane}>
-            <boxGeometry args={[0.05, 0.06, 2.3 * p(8)]} />
-          </mesh>
+          {/* Bright Cyan Elastomer Corner Bands along wall/floor & corner (concealed behind Stage 11–12 tiles & white silicone!) */}
+          {stage <= 10 && (
+            <>
+              <mesh position={[-1.13, 0.65, -1.13]} scale={[1, Math.max(0.001, p(8)), 1]} material={mats.radonMembrane}>
+                <boxGeometry args={[0.055, 1.3, 0.055]} />
+              </mesh>
+              <mesh position={[0, screedBaseY + 0.08, -1.13]} scale={[Math.max(0.001, p(8)), 1, 1]} material={mats.radonMembrane}>
+                <boxGeometry args={[2.3, 0.06, 0.05]} />
+              </mesh>
+              <mesh position={[-1.13, screedBaseY + 0.08, 0]} scale={[1, 1, Math.max(0.001, p(8))]} material={mats.radonMembrane}>
+                <boxGeometry args={[0.05, 0.06, 2.3]} />
+              </mesh>
+            </>
+          )}
 
           {/* 25 mm Waterproof Threshold Curb at Doorway (+Z) */}
-          <mesh position={[0.25, screedBaseY + 0.08 + 0.035 * p(8), 1.13]} material={mats.wetroomMembrane} castShadow>
-            <boxGeometry args={[1.05, 0.075 * p(8), 0.07]} />
+          <mesh
+            position={[0.25, screedBaseY + 0.08 + 0.035 * p(8), 1.13]}
+            scale={[1, Math.max(0.01, p(8)), 1]}
+            material={mats.wetroomMembrane}
+            castShadow
+          >
+            <boxGeometry args={[1.05, 0.075, 0.07]} />
           </mesh>
           {stage === 8 && showCallouts && (
             <Html position={[0.25, screedBaseY + 0.24, 1.13]} center zIndexRange={[12, 0]}>
@@ -611,19 +644,29 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
           >
             <boxGeometry args={[0.42, 0.008, 0.42]} />
           </mesh>
-          {/* Stainless Steel Clamping Ring descending AFTER mansjett lands! */}
-          <mesh
+          {/* Stainless Steel Clamping Ring + 6 Stainless Fasteners descending AFTER mansjett lands! */}
+          <group
             position={[
               DRAIN_X,
               screedBaseY + 0.02 + (1 - Math.max(0, (drainCollarP - 0.45) / 0.55)) * 0.34,
               DRAIN_Z,
             ]}
-            rotation={[Math.PI / 2, 0, 0]}
-            material={mats.boltSteel}
-            castShadow
           >
-            <torusGeometry args={[0.095, 0.014, 12, 28]} />
-          </mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel} castShadow>
+              <torusGeometry args={[0.095, 0.014, 12, 28]} />
+            </mesh>
+            {[0, 1, 2, 3, 4, 5].map((si) => {
+              const ang = (si * Math.PI * 2) / 6;
+              return (
+                <mesh
+                  key={`scs-${si}`}
+                  position={[Math.cos(ang) * 0.095, 0.012, Math.sin(ang) * 0.095]}
+                  geometry={SHARED_SIM_GEOMS.clampingScrew}
+                  material={mats.galvanizedSteel}
+                />
+              );
+            })}
+          </group>
           {/* Pipe Collars (Rørmansjetter) snapping onto shower wall boxes */}
           <mesh position={[-0.725, 0.95, -1.14 + (1 - drainCollarP) * 0.15]} material={mats.radonMembrane}>
             <boxGeometry args={[0.13, 0.13, 0.014]} />
@@ -656,23 +699,33 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
             <boxGeometry args={[0.008, 1.32, 2.32]} />
           </mesh>
 
-          {/* Animated 3D Paint Roller applying crossing coats during Stage 10 */}
+          {/* Animated 3D Paint Roller + Blue 15 kg Waterproof Membrane Bucket during Stage 10 */}
           {stage === 10 && (
-            <group
-              position={[
-                rollerX,
-                membraneBaseY + getFloorSlopeY(rollerX, rollerZ, visualScale, simulateDefect) + 0.055,
-                rollerZ,
-              ]}
-            >
-              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-                <cylinderGeometry args={[0.038, 0.038, 0.24, 16]} />
-                <meshStandardMaterial color="#0284c7" roughness={0.6} />
-              </mesh>
-              <mesh position={[0, 0.22, 0.18]} rotation={[0.6, 0, 0]} material={mats.galvanizedSteel}>
-                <cylinderGeometry args={[0.01, 0.01, 0.55, 8]} />
-              </mesh>
-            </group>
+            <>
+              <group
+                position={[
+                  rollerX,
+                  membraneBaseY + getFloorSlopeY(rollerX, rollerZ, visualScale, simulateDefect) + 0.055,
+                  rollerZ,
+                ]}
+              >
+                <mesh rotation={[0, 0, Math.PI / 2]} material={SIM_MATS.rollerBlue} castShadow>
+                  <cylinderGeometry args={[0.038, 0.038, 0.24, 16]} />
+                </mesh>
+                <mesh position={[0, 0.22, 0.18]} rotation={[0.6, 0, 0]} material={mats.galvanizedSteel}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.55, 8]} />
+                </mesh>
+              </group>
+              {/* Blue 15 kg Liquid Membrane Bucket sitting cleanly at unobstructed rear-right corner (well above bottom scrubber!) */}
+              <group position={[0.82, membraneBaseY + getFloorSlopeY(0.82, -0.75, visualScale, simulateDefect) + 0.13, -0.75]}>
+                <mesh material={SIM_MATS.rollerBlue} castShadow>
+                  <cylinderGeometry args={[0.12, 0.1, 0.26, 16]} />
+                </mesh>
+                <mesh position={[0, 0.132, 0]} material={mats.trimWhite}>
+                  <cylinderGeometry args={[0.124, 0.124, 0.018, 16]} />
+                </mesh>
+              </group>
+            </>
           )}
         </group>
       )}
@@ -705,35 +758,80 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
               </mesh>
             ))}
           </group>
-          {/* Wall tiles */}
+          {/* Notched Steel Tile Trowel (8 mm Tannsparkel) & 2 mm White Tile Spacer Crosses (Fliskryss) during Stage 11! */}
+          {stage === 11 && (
+            <group name="stage-11-tiling-tools">
+              <group
+                position={[0.55, tileBaseY + getFloorSlopeY(0.55, 0.45, visualScale, simulateDefect) + 0.016, 0.45]}
+                rotation={[0, -0.45, 0]}
+              >
+                <mesh material={mats.galvanizedSteel} castShadow>
+                  <boxGeometry args={[0.28, 0.008, 0.13]} />
+                </mesh>
+                <mesh position={[0, 0.048, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame} castShadow>
+                  <cylinderGeometry args={[0.016, 0.016, 0.16, 10]} />
+                </mesh>
+              </group>
+              {[
+                [-0.25, -0.25],
+                [0.25, -0.25],
+                [-0.25, 0.25],
+                [0.25, 0.25],
+              ].map(([sx, sz], si) => (
+                <group
+                  key={`spacer-${si}`}
+                  position={[sx, tileBaseY + getFloorSlopeY(sx, sz, visualScale, simulateDefect) + 0.008, sz]}
+                >
+                  <mesh geometry={SHARED_SIM_GEOMS.tileSpacerArm} material={mats.trimWhite} />
+                  <mesh rotation={[0, Math.PI / 2, 0]} geometry={SHARED_SIM_GEOMS.tileSpacerArm} material={mats.trimWhite} />
+                </group>
+              ))}
+            </group>
+          )}
+          {/* Wall tiles + Crisp White Elastic Wetroom Silicone Beads in Inner Corner & Floor/Wall Perimeter! */}
           <mesh position={[0, 0.68, -1.125]} material={mats.wetroomTile} receiveShadow>
             <boxGeometry args={[2.3, 1.32, 0.016]} />
           </mesh>
           <mesh position={[-1.125, 0.68, 0]} material={mats.wetroomTile} receiveShadow>
             <boxGeometry args={[0.016, 1.32, 2.3]} />
           </mesh>
-          {/* Elastic Mold-Resistant Silicone Beads along corners */}
-          <mesh position={[-1.11, 0.68, -1.11]} material={mats.trimWhite}>
-            <cylinderGeometry args={[0.01, 0.01, 1.32 * tileP, 8]} />
+          <mesh position={[-1.112, 0.68, -1.112]} material={mats.trimWhite}>
+            <cylinderGeometry args={[0.01, 0.01, 1.32, 8]} />
           </mesh>
-          <mesh position={[0, tileBaseY + 0.085, -1.11]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
-            <cylinderGeometry args={[0.01, 0.01, 2.24 * tileP, 8]} />
+          <mesh position={[0, tileBaseY + getFloorSlopeY(0, -1.11, visualScale, simulateDefect) + 0.01, -1.112]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
+            <cylinderGeometry args={[0.01, 0.01, 2.24, 8]} />
           </mesh>
-          <mesh position={[-1.11, tileBaseY + 0.085, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
-            <cylinderGeometry args={[0.01, 0.01, 2.24 * tileP, 8]} />
+          <mesh position={[-1.112, tileBaseY + getFloorSlopeY(-1.11, 0, visualScale, simulateDefect) + 0.01, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
+            <cylinderGeometry args={[0.01, 0.01, 2.24, 8]} />
           </mesh>
         </group>
       )}
 
       {/* ================================================================= */}
-      {/* STAGE 12: LIVE 3D 5-LITER WATER TEST DROPLET PHYSICS!             */}
+      {/* STAGE 12: LIVE 3D 5-LITER WATER TEST DROPLET PHYSICS & BUCKET!    */}
       {/* ================================================================= */}
       {stage >= 12 && (
-        <WaterTestSimulation
-          baseY={tileBaseY}
-          visualScale={visualScale}
-          simulateDefect={simulateDefect}
-        />
+        <group name="stage-12-water-test-kit">
+          {/* Upright 5-Liter Graduated Water-Test Supply Bucket parked cleanly at rear-right corner (zero collision with Stage 12 inspector!) */}
+          <group
+            position={[0.88, tileBaseY + getFloorSlopeY(0.88, -0.84, visualScale, simulateDefect) + 0.11, -0.84]}
+          >
+            <mesh material={SIM_MATS.rollerBlue} castShadow>
+              <cylinderGeometry args={[0.115, 0.092, 0.22, 16]} />
+            </mesh>
+            <mesh position={[0, 0.106, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.galvanizedSteel}>
+              <torusGeometry args={[0.116, 0.007, 8, 18]} />
+            </mesh>
+            <mesh position={[0, 0.085, 0]} material={SIM_MATS.waterStream}>
+              <cylinderGeometry args={[0.104, 0.1, 0.025, 14]} />
+            </mesh>
+          </group>
+          <WaterTestSimulation
+            baseY={tileBaseY}
+            visualScale={visualScale}
+            simulateDefect={simulateDefect}
+          />
+        </group>
       )}
     </group>
   );

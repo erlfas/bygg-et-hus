@@ -18,9 +18,8 @@ const SHARED_FASTENER_GEOMS = {
   jhBottom: new THREE.BoxGeometry(0.06, 0.008, 0.065),
   jhSide: new THREE.BoxGeometry(0.008, 0.17, 0.065),
   jhFlange: new THREE.BoxGeometry(0.036, 0.16, 0.008),
-  // Shared W-truss web & factory nail-plate geometries (eliminates ~220 duplicate GPU allocations across 17 trusses!)
+  // Shared A/W-truss web & factory nail-plate geometries (eliminates ~220 duplicate GPU allocations across 17 trusses!)
   trussCollar: new THREE.BoxGeometry(0.048, 0.148, 4.1),
-  trussVertWeb: new THREE.BoxGeometry(0.048, 1.25, 0.12),
   trussKingPost: new THREE.BoxGeometry(0.048, 1.28, 0.098),
   trussDiagW: new THREE.BoxGeometry(0.046, 0.095, 1.48),
   trussPlateRidge: new THREE.BoxGeometry(0.06, 0.2, 0.34),
@@ -29,7 +28,7 @@ const SHARED_FASTENER_GEOMS = {
   studFull: new THREE.BoxGeometry(0.048, 2.4, 0.198),
   studFullZ: new THREE.BoxGeometry(0.198, 2.4, 0.048),
   kneeStud: new THREE.BoxGeometry(0.048, 1.32, 0.198),
-  trussRafter: new THREE.BoxGeometry(0.048, 0.198, (3.9 + 0.55) / Math.cos((34 * Math.PI) / 180) - 0.14),
+  trussRafter: new THREE.BoxGeometry(0.048, 0.198, (3.9 + 0.55) / Math.cos((34 * Math.PI) / 180) - 0.34),
 };
 
 interface Props {
@@ -134,7 +133,7 @@ export const FramingSteps: React.FC<Props> = ({
   const ridgeRise = halfSpan * Math.tan(pitchRad);
   const eavesY = 4.22;
   const ridgeY = eavesY + ridgeRise;
-  const rafterCenterZ = totalRun / 2 + 0.055;
+  const rafterCenterZ = totalRun / 2 - 0.04;
   const rafterCenterY = ridgeY - rafterCenterZ * Math.tan(pitchRad) - 0.02;
 
   const anim4 = workersEnabled && step === 4;
@@ -199,17 +198,32 @@ export const FramingSteps: React.FC<Props> = ({
         </StepGroup>
       )}
 
-      {/* Every single M12×180 Anchor Bolt installs sequentially ONLY AFTER sill plate is down! */}
+      {/* Every single M12×180 Anchor Bolt installs in exact 1:1 lockstep with Lead Lars (0..19) & Helper Eirik (20..37) — ZERO drilling in empty air! */}
       {step >= 4 && layers.fasteners && (
         <StepGroup stepId={4} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-4-anchor-bolts">
-            {anchorBolts.map((pos, i) => (
+            {anchorBolts.slice(0, 20).map((pos, i) => (
               <BuildPieceSequence
-                key={i}
+                key={`fb-${i}`}
                 start={0.48}
                 end={0.99}
                 index={i}
-                total={anchorBolts.length}
+                total={20}
+                active={anim4}
+                dropY={0.18}
+                spinY
+                pivot={pos}
+              >
+                <AnchorBoltM12 position={pos} mats={mats} />
+              </BuildPieceSequence>
+            ))}
+            {anchorBolts.slice(20).map((pos, i) => (
+              <BuildPieceSequence
+                key={`bb-${i}`}
+                start={0.48}
+                end={0.99}
+                index={i}
+                total={anchorBolts.length - 20}
                 active={anim4}
                 dropY={0.18}
                 spinY
@@ -405,7 +419,7 @@ export const FramingSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.098, 2.4, 0.048]} />
                 </mesh>
               ))}
-              {[-4.2, -3.6, -3.0, -2.4, -0.4].map((x) => (
+              {[-4.2, -3.6, -3.0, -2.4].map((x) => (
                 <mesh key={`iw-z-${x}`} position={[x, 1.25, -1.2]} material={mats.spruceWood}>
                   <boxGeometry args={[0.048, 2.4, 0.098]} />
                 </mesh>
@@ -543,8 +557,47 @@ export const FramingSteps: React.FC<Props> = ({
               </mesh>
             </BuildPhaseWindow>
 
-            {/* 6.4 22 mm Gulvspon Subfloor (uses shared clipped material when step > 6 so Z/X/Y cutaway slices cleanly!) */}
-            <BuildPhaseWindow start={0.82} end={1.0} active={anim6} style="drop" distance={0.35}>
+            {/* 6.4 22 mm Gulvspon Subfloor:
+                On Step 6, render 12 SOLID OPAQUE 22 mm tongue-and-groove gulvspon sheets across the North working half
+                (z ∈ [-3.85 .. -0.35]) so workers ALWAYS stand on solid opaque wood decking — while leaving the South
+                foreground (HEB 200 steel beam at z = 0, front joists & all bjelkesko joist hangers) 100% open & visible!
+                On Step >= 7, render the complete full-floor opaque subfloor around the stairwell opening. */}
+            {step === 6 ? (
+              <group name="subfloor-sponplater-step6-cutaway">
+                {/* Back North row (z ∈ [-3.85 .. -2.10]) laid FIRST (0.78..0.84) so workers stand on 100% seated opaque boards! */}
+                {[-4.0, -2.4, -0.8, 0.8, 2.4, 4.0].map((px, pi) => (
+                  <BuildPieceSequence
+                    key={`sf6-back-${pi}`}
+                    start={0.78}
+                    end={0.84}
+                    index={pi}
+                    total={6}
+                    active={anim6}
+                    dropY={0.28}
+                  >
+                    <mesh position={[px, 2.785, -2.975]} material={mats.subfloorWood} castShadow receiveShadow>
+                      <boxGeometry args={[1.592, 0.022, 1.742]} />
+                    </mesh>
+                  </BuildPieceSequence>
+                ))}
+                {/* Mid-North row (z ∈ [-2.10 .. -0.35]) laid sheet-by-sheet (0.84..0.98) right in front of kneeling workers, stopping 25 cm North of HEB 200! */}
+                {[-4.0, -2.4, -0.8, 0.8, 2.4, 4.0].map((px, pi) => (
+                  <BuildPieceSequence
+                    key={`sf6-mid-${pi}`}
+                    start={0.84}
+                    end={0.98}
+                    index={pi}
+                    total={6}
+                    active={anim6}
+                    dropY={0.28}
+                  >
+                    <mesh position={[px, 2.785, -1.225]} material={mats.subfloorWood} castShadow receiveShadow>
+                      <boxGeometry args={[1.592, 0.022, 1.742]} />
+                    </mesh>
+                  </BuildPieceSequence>
+                ))}
+              </group>
+            ) : (
               <group name="subfloor-sponplater">
                 {(
                   [
@@ -553,26 +606,13 @@ export const FramingSteps: React.FC<Props> = ({
                     { pos: [-3.0, 2.785, 3.125] as [number, number, number], size: [3.6, 0.022, 1.45] as [number, number, number] },
                     { pos: [-4.2, 2.785, 1.4] as [number, number, number], size: [1.2, 0.022, 2.0] as [number, number, number] },
                   ]
-                ).map((panel, pi) =>
-                  step === 6 ? (
-                    <mesh key={`sf-${pi}`} position={panel.pos} receiveShadow>
-                      <boxGeometry args={panel.size} />
-                      <meshStandardMaterial
-                        color="#bfa071"
-                        roughness={0.8}
-                        transparent
-                        opacity={0.35}
-                        clippingPlanes={mats.subfloorWood.clippingPlanes}
-                      />
-                    </mesh>
-                  ) : (
-                    <mesh key={`sf-${pi}`} position={panel.pos} material={mats.subfloorWood} receiveShadow>
-                      <boxGeometry args={panel.size} />
-                    </mesh>
-                  )
-                )}
+                ).map((panel, pi) => (
+                  <mesh key={`sf-${pi}`} position={panel.pos} material={mats.subfloorWood} receiveShadow>
+                    <boxGeometry args={panel.size} />
+                  </mesh>
+                ))}
               </group>
-            </BuildPhaseWindow>
+            )}
           </group>
         </StepGroup>
       )}
@@ -762,11 +802,9 @@ export const FramingSteps: React.FC<Props> = ({
                     material={mats.trussWood}
                     castShadow
                   />
-                  <mesh position={[0, 5.45, 0]} geometry={SHARED_FASTENER_GEOMS.trussCollar} material={mats.trussWood} castShadow />
-                  <mesh position={[0, 4.82, 2.0]} geometry={SHARED_FASTENER_GEOMS.trussVertWeb} material={mats.trussWood} />
-                  <mesh position={[0, 4.82, -2.0]} geometry={SHARED_FASTENER_GEOMS.trussVertWeb} material={mats.trussWood} />
+                  <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussCollar} material={mats.trussWood} castShadow />
                   <mesh position={[0, 6.1, 0]} geometry={SHARED_FASTENER_GEOMS.trussKingPost} material={mats.trussWood} />
-                  {/* Authentic Angled Diagonal "W" Web Struts (Diagonalstaver) forming true Norwegian W-takstol! */}
+                  {/* Authentic Angled Diagonal "W" Web Struts (Diagonalstaver) inside cold attic above collar beam */}
                   <mesh
                     position={[0, 5.82, 0.62]}
                     rotation={[-0.64, 0, 0]}
@@ -779,13 +817,13 @@ export const FramingSteps: React.FC<Props> = ({
                     geometry={SHARED_FASTENER_GEOMS.trussDiagW}
                     material={mats.trussWood}
                   />
-                  {/* Factory-pressed spikerplater seated flush inside all truss nodes (never poking above rafters!) */}
+                  {/* Factory-pressed spikerplater seated flush inside all truss nodes (cleanly above 2nd-floor loft ceiling!) */}
                   {layers.fasteners && (
                     <>
                       <mesh position={[0, ridgeY - 0.16, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateRidge} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.45, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateCenter} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.38, 1.82]} rotation={[pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.38, -1.82]} rotation={[-pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
+                      <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateCenter} material={mats.galvanizedSteel} />
+                      <mesh position={[0, 5.47, 1.82]} rotation={[pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
+                      <mesh position={[0, 5.47, -1.82]} rotation={[-pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
                     </>
                   )}
                 </group>

@@ -3,6 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { liveBuildSync } from './constructionSync';
 
+const PROP_GEOMS = {
+  scaffPost: new THREE.CylinderGeometry(0.024, 0.024, 6.34, 8),
+  scaffFoot: new THREE.BoxGeometry(0.16, 0.026, 0.16),
+  scaffLadderRung: new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8),
+};
+
 // Pooled module-level materials for Site Props (cuts ~50 shader allocations on step switches!)
 const PROP_MATS = {
   alu: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.82, roughness: 0.28 }),
@@ -28,6 +34,7 @@ const PROP_MATS = {
   paper: new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.85 }),
   slingPurple: new THREE.MeshStandardMaterial({ color: '#9333ea', roughness: 0.65 }),
   laserGreen: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 1.6 }),
+  insulationWrap: new THREE.MeshStandardMaterial({ color: '#e5be43', roughness: 0.72 }),
 };
 
 /**
@@ -155,17 +162,43 @@ const FacadeScaffolding: React.FC = () => {
   const decksY = [2.55, 4.45];
   return (
     <group name="facade-scaffolding" position={[0, -0.45, 4.65]}>
-      {/* Vertical Aluminum Frames */}
+      {/* Vertical Aluminum Frames with Galvanized Base-Jack Footplates (Stillasføtter) grounded cleanly down to gravel pad (Y = -0.89 world) */}
       {postXs.map((x) => (
         <group key={`sp-${x}`} position={[x, 0, 0]}>
-          <mesh position={[0, 2.95, -0.38]} material={PROP_MATS.alu} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 5.9, 8]} />
-          </mesh>
-          <mesh position={[0, 2.95, 0.38]} material={PROP_MATS.alu} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 5.9, 8]} />
-          </mesh>
+          <mesh position={[0, 2.73, -0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
+          <mesh position={[0, 2.73, 0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
+          <mesh position={[0, -0.43, -0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
+          <mesh position={[0, -0.43, 0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
         </group>
       ))}
+      {/* Diagonal HMS Aluminum Sway-Braces (Diagonalstag) stiffening end bays */}
+      {[-3.2, 3.7].map((bx, bi) => (
+        <React.Fragment key={`diag-${bi}`}>
+          <mesh position={[bx, 1.35, 0.38]} rotation={[0, 0, bi === 0 ? -0.78 : 0.72]} material={PROP_MATS.alu}>
+            <cylinderGeometry args={[0.016, 0.016, 2.95, 8]} />
+          </mesh>
+          <mesh position={[bx, 3.5, 0.38]} rotation={[0, 0, bi === 0 ? 0.78 : -0.72]} material={PROP_MATS.alu}>
+            <cylinderGeometry args={[0.016, 0.016, 2.75, 8]} />
+          </mesh>
+        </React.Fragment>
+      ))}
+      {/* Integrated Aluminum Scaffolding Access Ladder (Stillasstige) on far-right bay */}
+      <group name="scaffolding-access-ladder" position={[4.15, 0, 0.42]}>
+        {[-0.18, 0.18].map((rx, ri) => (
+          <mesh key={`lr-${ri}`} position={[rx, 2.15, 0]} material={PROP_MATS.alu}>
+            <cylinderGeometry args={[0.016, 0.016, 5.15, 8]} />
+          </mesh>
+        ))}
+        {Array.from({ length: 14 }, (_, i) => (
+          <mesh
+            key={`srg-${i}`}
+            position={[0, -0.15 + i * 0.34, 0]}
+            rotation={[0, 0, Math.PI / 2]}
+            geometry={PROP_GEOMS.scaffLadderRung}
+            material={PROP_MATS.alu}
+          />
+        ))}
+      </group>
 
       {/* Wooden / Anti-Slip Work Decks + HMS Safety Guardrails (1.0 m) + Toe-Boards */}
       {decksY.map((dy) => (
@@ -372,35 +405,64 @@ const CraneTrussHoist: React.FC = () => {
   );
 };
 
+/**
+ * Norwegian EUR-Pallet stacked with Mineral Wool Insulation Bales / Building Supplies (Steps 8–12)
+ */
+const MaterialSupplyPallet: React.FC<{ position: [number, number, number] }> = ({ position }) => (
+  <group position={position} rotation={[0, 0.2, 0]}>
+    {/* Wooden EUR-pallet base */}
+    <mesh position={[0, 0.07, 0]} material={PROP_MATS.woodB} castShadow receiveShadow>
+      <boxGeometry args={[1.2, 0.14, 0.85]} />
+    </mesh>
+    {/* Stacked shrink-wrapped yellow mineral wool bales */}
+    {[0.32, 0.68].map((by, bi) => (
+      <React.Fragment key={`bale-${bi}`}>
+        <mesh position={[-0.28, by, 0]} material={PROP_MATS.insulationWrap} castShadow>
+          <boxGeometry args={[0.52, 0.32, 0.76]} />
+        </mesh>
+        <mesh position={[0.28, by, 0]} material={PROP_MATS.insulationWrap} castShadow>
+          <boxGeometry args={[0.52, 0.32, 0.76]} />
+        </mesh>
+      </React.Fragment>
+    ))}
+    {/* Blue protective tarpaulin cap strapped on top */}
+    <mesh position={[0, 0.86, 0]} material={PROP_MATS.blue} castShadow>
+      <boxGeometry args={[1.14, 0.04, 0.82]} />
+    </mesh>
+  </group>
+);
+
 export const HouseSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }) => (
   <group name="house-site-props">
     {/* Active Norwegian site infrastructure (steps 1–15, cleared for final Step 16 handover!) */}
     {step <= 15 && (
       <>
-        <SitePowerAndHmsSign position={[-6.4, -0.82, 5.9]} />
-        <WasteContainer position={[7.4, -0.82, -2.6]} />
+        <SitePowerAndHmsSign position={[-6.4, -0.89, 5.9]} />
+        <WasteContainer position={[7.4, -0.89, -2.6]} />
       </>
     )}
     {/* Steps 1–3: Groundwork & Concrete Props + Step 3 Concrete Pump Boom */}
     {step <= 3 && (
       <>
-        <LaserTripod position={[6.1, -0.65, 4.6]} />
-        <Wheelbarrow position={[6.1, -0.65, 2.2]} />
+        <LaserTripod position={[6.1, -0.89, 4.6]} />
+        <Wheelbarrow position={[6.1, -0.89, 2.2]} />
       </>
     )}
     {step === 3 && <ConcretePumpBoom />}
     {/* Steps 4–8: Carpentry Sawhorse, Miter Saw & Lumber Stack + Step 8 Crane Hoist */}
     {step >= 4 && step <= 8 && (
       <>
-        <CarpenterStation position={[0.6, -0.45, 5.9]} />
-        <LaserTripod position={[5.9, -0.45, 4.5]} />
+        <CarpenterStation position={[0.6, -0.89, 5.9]} />
+        <LaserTripod position={[5.9, -0.89, 4.5]} />
       </>
     )}
     {step === 8 && <CraneTrussHoist />}
     {/* Steps 9–11: Full Aluminum HMS Facade Scaffolding! */}
     {step >= 9 && step <= 11 && <FacadeScaffolding />}
-    {/* Steps 12–15: Interior / Wetroom Buckets & Tools */}
-    {step >= 12 && step <= 15 && <TilerBuckets position={[5.6, -0.45, 3.6]} />}
+    {/* Steps 8–12: EUR-Pallet with Shrink-Wrapped Mineral Wool & Supplies beside Gravel Pad */}
+    {step >= 8 && step <= 12 && <MaterialSupplyPallet position={[6.55, -0.89, 4.15]} />}
+    {/* Steps 12–15: Interior / Wetroom Buckets & Tools grounded flush on gravel pad */}
+    {step >= 12 && step <= 15 && <TilerBuckets position={[6.05, -0.89, 2.95]} />}
   </group>
 ));
 

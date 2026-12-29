@@ -105,7 +105,7 @@ const LAYER_LABELS: { key: LayerKey; label: string }[] = [
   { key: 'tek17Overlays', label: 'TEK17-mål & Blower Door' },
 ];
 
-export const ViewportControls: React.FC<ViewportControlsProps> = ({
+export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
   mode,
   currentStepData,
   bathroomStepData,
@@ -822,4 +822,4 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
       )}
     </>
   );
-};
+});

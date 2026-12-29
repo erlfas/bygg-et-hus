@@ -15,6 +15,12 @@ const SHARED_BATH_GEOMS = {
   meshZ: new THREE.BoxGeometry(2.08, 0.004, 0.005),
 };
 
+// Pooled materials for repeated bathroom green wetroom boards & mosaic grout bed
+const BATH_MATS = {
+  wetroomBoard: new THREE.MeshStandardMaterial({ color: '#86a889', roughness: 0.88 }),
+  mosaicGrout: new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 }),
+};
+
 /**
  * Individual 10×10 shower mosaic tiles snapping into place row-by-row when Workers Mode is ON!
  */
@@ -402,19 +408,16 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
             </mesh>
 
             {/* Layer 2: 12,5 mm Green Moisture-Resistant Våtromsgips (10 mm clear of floor!) */}
-            <mesh position={[-0.08, 1.21, -1.08]} receiveShadow>
+            <mesh position={[-0.08, 1.21, -1.08]} material={BATH_MATS.wetroomBoard} receiveShadow>
               <boxGeometry args={[2.16, 2.32, 0.014]} />
-              <meshStandardMaterial color="#86a889" roughness={0.88} />
             </mesh>
-            <mesh position={[-1.08, 1.21, -0.04]} receiveShadow>
+            <mesh position={[-1.08, 1.21, -0.04]} material={BATH_MATS.wetroomBoard} receiveShadow>
               <boxGeometry args={[0.014, 2.32, 2.18]} />
-              <meshStandardMaterial color="#86a889" roughness={0.88} />
             </mesh>
 
             {/* Boxed-in WC Cistern Enclosure (leaving bottom 15 mm leak indicator slot open!) */}
-            <mesh position={[-0.96, 0.62, 0.45]} castShadow receiveShadow>
+            <mesh position={[-0.96, 0.62, 0.45]} material={BATH_MATS.wetroomBoard} castShadow receiveShadow>
               <boxGeometry args={[0.24, 1.12, 0.62]} />
-              <meshStandardMaterial color="#86a889" roughness={0.88} />
             </mesh>
           </group>
         </StepGroup>
@@ -482,31 +485,31 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {currentStep >= 6 && (
         <StepGroup stepId={6} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-6-membrane">
-            {/* Continuous Blue Waterproof Membrane across ENTIRE Floor */}
+            {/* Continuous Blue Waterproof Membrane sized cleanly inside Step 7 tile footprint (zero protruding foreground rim!) */}
             <mesh position={[0, 0.044, 0]} material={mats.wetroomMembrane}>
-              <boxGeometry args={[2.34, 0.008, 2.34]} />
+              <boxGeometry args={[2.26, 0.008, 2.26]} />
             </mesh>
             {/* Membrane on Back & Left Wet-Zone Walls */}
             <mesh position={[-0.08, 1.18, -1.068]} material={mats.wetroomMembrane}>
-              <boxGeometry args={[2.16, 2.28, 0.008]} />
+              <boxGeometry args={[2.14, 2.26, 0.008]} />
             </mesh>
             <mesh position={[-1.068, 1.18, -0.04]} material={mats.wetroomMembrane}>
-              <boxGeometry args={[0.008, 2.28, 2.18]} />
+              <boxGeometry args={[0.008, 2.26, 2.14]} />
             </mesh>
             {/* Cistern boxing membrane */}
             <mesh position={[-0.955, 0.62, 0.45]} material={mats.wetroomMembrane}>
               <boxGeometry args={[0.252, 1.13, 0.63]} />
             </mesh>
 
-            {/* Bright Cyan Reinforcing Corner Bands (visible on Step 6, cleanly concealed behind Step 7 tiles & Step 8 white silicone!) */}
+            {/* Bright Cyan Reinforcing Corner Bands (visible on Step 6, trimmed cleanly inside Step 7 tiles & Step 8 white silicone!) */}
             <mesh position={[-1.062, 1.18, -1.062]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.022, 2.28, 0.022]} />
+              <boxGeometry args={[0.022, 2.24, 0.022]} />
             </mesh>
-            <mesh position={[-0.05, 0.052, -1.062]} material={mats.radonMembrane}>
-              <boxGeometry args={[2.2, 0.022, 0.022]} />
+            <mesh position={[-0.08, 0.052, -1.062]} material={mats.radonMembrane}>
+              <boxGeometry args={[2.1, 0.022, 0.022]} />
             </mesh>
-            <mesh position={[-1.062, 0.052, 0]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.022, 0.022, 2.2]} />
+            <mesh position={[-1.062, 0.052, -0.04]} material={mats.radonMembrane}>
+              <boxGeometry args={[0.022, 0.022, 2.12]} />
             </mesh>
 
             {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring at (-0.65, -0.65) */}
@@ -552,9 +555,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <boxGeometry args={[2.28, 0.02, 2.28]} />
             </mesh>
             {/* Distinct 90×90 cm Shower Zone Mosaic (individual tiles snap in bit-by-bit on Trinn 7 when Workers are ON!) */}
-            <mesh position={[-0.62, 0.073, -0.62]} receiveShadow>
+            <mesh position={[-0.62, 0.073, -0.62]} material={BATH_MATS.mosaicGrout} receiveShadow>
               <boxGeometry args={[0.92, 0.005, 0.92]} />
-              <meshStandardMaterial color="#64748b" roughness={0.65} />
             </mesh>
             <AnimatedShowerMosaic liveBitByBit={workersEnabled && currentStep === 7} />
 

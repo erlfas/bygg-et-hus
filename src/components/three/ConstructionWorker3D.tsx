@@ -63,8 +63,18 @@ const TOOL_MATS = {
     side: THREE.DoubleSide,
     depthWrite: false,
   }),
+  plumbob: new THREE.MeshPhysicalMaterial({
+    color: '#22c55e',
+    emissive: '#16a34a',
+    emissiveIntensity: 0.9,
+    roughness: 0.1,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.9,
+  }),
 };
 const SHARED_CONTACT_RING_GEOM = new THREE.RingGeometry(0.065, 0.115, 24);
+const SHARED_PLUMBOB_GEOM = new THREE.OctahedronGeometry(1, 0);
 
 /**
  * Real 3D construction material visibly carried in BOTH hands while the worker walks to the next piece!
@@ -265,12 +275,22 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
       );
     case 'pour':
       return (
-        <group position={[0, -0.04, 0.18]} rotation={[0.65, 0, 0]}>
-          <mesh material={TOOL_MATS.rollerBlue}>
-            <cylinderGeometry args={[0.11, 0.085, 0.22, 16]} />
+        // Cumulative forearm pitch is ~-1.28 rad; +3.28 rad tips bucket mouth cleanly to +115° (forward & downward!)
+        <group position={[0, -0.1, 0.14]} rotation={[3.28, 0, 0]}>
+          <mesh material={TOOL_MATS.rollerBlue} castShadow>
+            <cylinderGeometry args={[0.105, 0.082, 0.21, 16]} />
           </mesh>
-          <mesh position={[0, 0.18, 0.07]} rotation={[0.4, 0, 0]} material={TOOL_MATS.liquid}>
-            <cylinderGeometry args={[0.022, 0.014, 0.24, 10]} />
+          {/* White rim & curved steel wire handle */}
+          <mesh position={[0, 0.102, 0]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.chrome}>
+            <torusGeometry args={[0.106, 0.008, 8, 18]} />
+          </mesh>
+          {/* Shimmering water meniscus inside bucket mouth */}
+          <mesh position={[0, 0.075, 0.015]} material={TOOL_MATS.liquid}>
+            <cylinderGeometry args={[0.095, 0.09, 0.02, 14]} />
+          </mesh>
+          {/* Pouring water stream flowing cleanly DOWNWARD onto the floor tiles (world angle ~167°) */}
+          <mesh position={[0, 0.24, 0.16]} rotation={[0.92, 0, 0]} material={TOOL_MATS.liquid}>
+            <cylinderGeometry args={[0.028, 0.014, 0.34, 10]} />
           </mesh>
         </group>
       );
@@ -296,7 +316,8 @@ const WorkParticles3D: React.FC<{
   action: WorkerAction;
   active: boolean;
   pose: DynamicWorkerPose;
-}> = ({ action, active, pose }) => {
+  contactLocalRef: React.MutableRefObject<THREE.Vector3>;
+}> = ({ action, active, pose, contactLocalRef }) => {
   const COUNT = 12;
   const instRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -332,7 +353,11 @@ const WorkParticles3D: React.FC<{
     const inst = instRef.current;
     if (!inst) return;
     const tBase = state.clock.elapsedTime;
-    const originY = pose === 'kneel' ? 0.24 : pose === 'reach' ? 1.72 : 1.05;
+    const cp = contactLocalRef.current;
+    const hasContact = cp.lengthSq() > 0.001;
+    const originX = hasContact ? cp.x : 0.08;
+    const originY = hasContact ? cp.y : pose === 'kneel' ? 0.24 : pose === 'reach' ? 1.72 : 1.05;
+    const originZ = hasContact ? cp.z : 0.46;
 
     for (let i = 0; i < COUNT; i++) {
       if (!shouldEmit) {
@@ -340,12 +365,12 @@ const WorkParticles3D: React.FC<{
       } else {
         const s = seeds[i];
         const age = (tBase * 1.45 + s.phase) % 0.8;
-        const px = 0.08 + s.vx * age;
-        const py = originY + s.vy * age - 1.9 * age * age;
-        const pz = 0.46 + s.vz * age;
+        const px = originX + s.vx * age * 0.65;
+        const py = originY + s.vy * age * 0.7 - 1.9 * age * age;
+        const pz = originZ + s.vz * age * 0.5;
         const fade = Math.max(0, 1 - age / 0.8);
         dummy.position.set(px, Math.max(0.03, py), pz);
-        dummy.scale.setScalar(0.025 * fade);
+        dummy.scale.setScalar(0.022 * fade);
         dummy.rotation.set(age * 6, age * 8, 0);
       }
       dummy.updateMatrix();
@@ -378,7 +403,7 @@ const _vTarget = new THREE.Vector3();
 const _vGoal = new THREE.Vector3();
 const _vDelta = new THREE.Vector3();
 
-export const ConstructionWorker3D: React.FC<WorkerProps> = ({
+export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   assignment,
   showBubbles,
   indexOffset = 0,
@@ -403,12 +428,14 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
   const leftElbowRef = useRef<THREE.Group | null>(null);
   const rightShoulderRef = useRef<THREE.Group | null>(null);
   const rightElbowRef = useRef<THREE.Group | null>(null);
+  const wristToolRef = useRef<THREE.Group | null>(null);
   const leftHipRef = useRef<THREE.Group | null>(null);
   const leftKneeRef = useRef<THREE.Group | null>(null);
   const rightHipRef = useRef<THREE.Group | null>(null);
   const rightKneeRef = useRef<THREE.Group | null>(null);
   const plumbobRef = useRef<THREE.Mesh | null>(null);
   const contactRingRef = useRef<THREE.Mesh | null>(null);
+  const contactLocalRef = useRef<THREE.Vector3>(new THREE.Vector3());
 
   const houseTrack = useMemo(
     () => (typeof houseStep === 'number' ? getHouseWorkerBuildTrack(houseStep, indexOffset) : []),
@@ -433,6 +460,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     taskIdx: 0,
     pct: 15,
     walking: false,
+    placing: false,
     popText: '' as string,
     liveTaskOverride: '' as string,
     pausedOrDone: false,
@@ -497,16 +525,19 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     }
 
     let isWalking = false;
+    let isPlacing = false;
     let currentPose: DynamicWorkerPose = assignment.pose;
     let currentAction: WorkerAction = assignment.action;
     let currentCarry: CarriedMaterialType = 'none';
+    let activeWorkTarget: [number, number, number] | null = assignment.lookAt ?? null;
     const isIdle = isStepFinished || isPaused;
 
     if (isHouseSynced) {
       // =========================================================================
-      // PIECE-LOCKED CHOREOGRAPHY ENGINE:
-      // Worker physically carries each beam/bolt/stud to its EXACT (x,y,z) slot,
-      // sets it down as it appears, and hammers/drills RIGHT ON THE JOINT!
+      // 3-BEAT PIECE-LOCKED CHOREOGRAPHY ENGINE:
+      // Beat 1 (0..34%): Worker carries 3D beam/bolt to exact slot (piece hidden)
+      // Beat 2 (34..54%): Worker lowers & steadies piece with both hands as it lands (NO hammering in air!)
+      // Beat 3 (54..100%): Piece is 100% seated -> worker aims tool via 3D IK directly at seg.workPos!
       // =========================================================================
       let segIdx = houseTrack.findIndex(
         (s) => buildProgress >= s.start && buildProgress < s.end
@@ -516,20 +547,22 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
       }
       const seg = houseTrack[segIdx];
       const prevSeg = segIdx > 0 ? houseTrack[segIdx - 1] : seg;
+      activeWorkTarget = seg.workPos;
 
       const segDur = Math.max(0.002, seg.end - seg.start);
       const localT = Math.max(0, Math.min(1, (buildProgress - seg.start) / segDur));
 
-      // Beat 1 (0..38%): Walk from previous piece to THIS exact piece carrying the 3D beam/bolt!
-      // Beat 2 (38..100%): Stand/kneel/reach right at this piece & strike/drill directly on workPos!
-      const moveEnd = segIdx === 0 ? 0.22 : 0.38;
+      const moveEnd = segIdx === 0 ? 0.24 : 0.34;
+      const seatEnd = seg.carry === 'none' ? moveEnd : 0.54;
       _vPrev.set(prevSeg.standPos[0], prevSeg.standPos[1], prevSeg.standPos[2]);
       _vNext.set(seg.standPos[0], seg.standPos[1], seg.standPos[2]);
       const travelDist = _vPrev.distanceTo(_vNext);
+      const isElevationChange = Math.abs(_vNext.y - _vPrev.y) > 0.25;
 
       let targetYaw = st.yaw;
 
-      if (!isIdle && localT < moveEnd && travelDist > 0.12) {
+      // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks!
+      if (!isIdle && !isElevationChange && localT < moveEnd && travelDist > 0.12) {
         isWalking = true;
         const walkFrac = Math.min(1, localT / moveEnd);
         const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
@@ -552,12 +585,21 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         }
         currentPose = isIdle ? 'stand' : seg.pose;
         currentAction = seg.action;
-        // Hold material briefly as setting it down (0..26%), then drop into building & use tool!
-        currentCarry = !isIdle && localT < 0.26 ? seg.carry : 'none';
+        // Beat 2 (moveEnd..seatEnd): steady piece cleanly as it drops into slot before using hammer/drill!
+        if (!isIdle && localT < 0.34 && seg.carry !== 'none') {
+          currentCarry = seg.carry;
+          isPlacing = true;
+        } else if (!isIdle && localT < seatEnd) {
+          currentCarry = 'none';
+          isPlacing = true;
+        } else {
+          currentCarry = 'none';
+          isPlacing = false;
+        }
       }
 
-      // Smoothly interpolate position & yaw (snaps cleanly on timeline scrub too!)
-      if (st.pos.distanceTo(_vTarget) > 4.0) {
+      // Smoothly interpolate horizontal position & snap cleanly on vertical elevation changes or timeline scrubs!
+      if (st.pos.distanceTo(_vTarget) > 4.0 || Math.abs(st.pos.y - _vTarget.y) > 0.25) {
         st.pos.copy(_vTarget);
       } else {
         st.pos.lerp(_vTarget, Math.min(1, dt * 14));
@@ -584,9 +626,9 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         liveBuildSync.activeTargetPos = seg.workPos;
       }
 
-      // Position & pulse the world-space active fastener contact ring directly on seg.workPos!
+      // Position & pulse the world-space active fastener contact ring ONLY during Beat 3 (piece 100% seated!)
       if (contactRingRef.current) {
-        const showRing = !isIdle && !isWalking && currentCarry === 'none';
+        const showRing = !isIdle && !isWalking && !isPlacing && currentCarry === 'none';
         contactRingRef.current.visible = showRing;
         if (showRing) {
           contactRingRef.current.position.set(seg.workPos[0], seg.workPos[1], seg.workPos[2]);
@@ -602,11 +644,13 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         ? `⏸ Pauset · ${activePhase?.label ?? seg.label}`
         : isWalking && currentCarry !== 'none'
         ? `Bærer emne → ${seg.label}`
+        : isPlacing
+        ? `Plasserer på plass → ${seg.label}`
         : seg.label;
       const pct = isStepFinished ? 100 : Math.round(localT * 100);
 
       const trestleH =
-        seg.standPos[1] > 0.35 && seg.standPos[1] < 1.35 ? seg.standPos[1] : 0;
+        st.pos.y > 0.35 && st.pos.y < 1.35 ? Number(st.pos.y.toFixed(2)) : 0;
       const curHud = hudRef.current;
 
       if (
@@ -614,6 +658,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         Math.abs(pct - st.lastProgressUi) >= 10 ||
         curHud.liveTaskOverride !== overrideMsg ||
         curHud.walking !== isWalking ||
+        curHud.placing !== isPlacing ||
         curHud.pausedOrDone !== isIdle ||
         curHud.carrying !== currentCarry ||
         curHud.activeAction !== currentAction ||
@@ -625,6 +670,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
           ...prev,
           pct,
           walking: isWalking,
+          placing: isPlacing,
           pausedOrDone: isIdle,
           liveTaskOverride: overrideMsg,
           activeAction: currentAction,
@@ -739,26 +785,77 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
     const isReaching = !isIdle && !isWalking && currentPose === 'reach';
     const isCarrying = !isIdle && currentCarry !== 'none';
 
+    // Compute exact 3D analytical aim vector from worker's shoulder to activeWorkTarget (so tool NEVER strikes empty air!)
+    let aimElev = 0; // + = up, - = down
+    let horizDist = 0.45;
+    let isLowFloorTarget = false;
+    if (activeWorkTarget && !isWalking && !isIdle) {
+      const dx = activeWorkTarget[0] - st.pos.x;
+      const dz = activeWorkTarget[2] - st.pos.z;
+      horizDist = Math.hypot(dx, dz);
+      const targetRelY = (activeWorkTarget[1] - st.pos.y) / scale;
+      isLowFloorTarget = isKneeling && targetRelY < 0.32;
+      const shoulderY = st.pos.y + (isLowFloorTarget ? 0.68 : isKneeling ? 0.84 : 1.24) * scale;
+      const dy = activeWorkTarget[1] - shoulderY;
+      aimElev = THREE.MathUtils.clamp(Math.atan2(dy, Math.max(0.18, horizDist)), -1.32, 1.15);
+
+      // Transform world contact point into worker-local space so WorkParticles3D erupts RIGHT ON THE JOINT!
+      const cosY = Math.cos(-st.yaw);
+      const sinY = Math.sin(-st.yaw);
+      const lx = (dx * cosY - dz * sinY) / scale;
+      const lz = (dx * sinY + dz * cosY) / scale;
+      contactLocalRef.current.set(
+        THREE.MathUtils.clamp(lx, -0.45, 0.45),
+        THREE.MathUtils.clamp(targetRelY, 0.04, 2.25),
+        THREE.MathUtils.clamp(lz, 0.16, 0.78)
+      );
+    } else {
+      contactLocalRef.current.set(0, 0, 0);
+    }
+
     if (pelvisRef.current) {
-      const targetY = isKneeling
-        ? 0.48
+      const targetY = isLowFloorTarget
+        ? 0.38
+        : isKneeling
+        ? 0.46
         : 0.84 + (isWalking ? Math.abs(Math.sin(t * 8.5)) * 0.04 : Math.sin(t * 2.2) * 0.008);
       pelvisRef.current.position.y = THREE.MathUtils.lerp(pelvisRef.current.position.y, targetY, dt * 10);
     }
 
     if (torsoRef.current) {
-      const targetLean = isKneeling ? 0.36 : isReaching ? -0.14 : isWalking ? 0.08 : 0.12;
-      torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, targetLean, dt * 9);
+      // Lean torso deeply forward for low floor bolts/sills or upright/back for overhead trusses!
+      const leanFromAim =
+        isLowFloorTarget
+          ? 0.76
+          : !isIdle && !isWalking && activeWorkTarget
+          ? THREE.MathUtils.clamp(-aimElev * 0.32 + Math.max(0, horizDist - 0.4) * 0.35, -0.18, 0.56)
+          : isKneeling
+          ? 0.42
+          : isReaching
+          ? -0.14
+          : isWalking
+          ? 0.08
+          : 0.12;
+      torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, leanFromAim, dt * 10);
       torsoRef.current.rotation.y = isWalking
         ? Math.sin(t * 8.5) * 0.06
-        : currentAction === 'trowel' || currentAction === 'roller'
-        ? Math.sin(t * 4.2) * 0.15
+        : !isPlacing && (currentAction === 'trowel' || currentAction === 'roller')
+        ? Math.sin(t * 4.2) * 0.14
         : 0;
     }
 
     if (headRef.current) {
-      headRef.current.rotation.x = isKneeling ? 0.28 : isReaching ? -0.35 : 0.08 + Math.sin(t * 1.8) * 0.05;
-      headRef.current.rotation.y = isWalking ? 0 : Math.sin(t * 1.4) * 0.14;
+      const targetHeadX =
+        !isIdle && !isWalking && activeWorkTarget
+          ? THREE.MathUtils.clamp(-aimElev * 0.55, -0.52, 0.55)
+          : isKneeling
+          ? 0.28
+          : isReaching
+          ? -0.35
+          : 0.08 + Math.sin(t * 1.8) * 0.05;
+      const targetHeadY = isWalking ? 0 : Math.sin(t * 1.4) * 0.08;
+      headRef.current.rotation.x = THREE.MathUtils.lerp(headRef.current.rotation.x, targetHeadX, dt * 8);
+      headRef.current.rotation.y = THREE.MathUtils.lerp(headRef.current.rotation.y, targetHeadY, dt * 8);
     }
 
     if (leftHipRef.current && leftKneeRef.current && rightHipRef.current && rightKneeRef.current) {
@@ -793,14 +890,15 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, -0.15, dt * 8);
         rightShoulderRef.current.rotation.z = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.z, -0.04, dt * 8);
         rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, -0.25, dt * 8);
-      } else if (isCarrying) {
-        // Two-handed carry stance holding the timber beam / panel / pipe in front of chest!
+      } else if (isCarrying || isPlacing) {
+        // Two-handed carry & precision placement stance: steadies beam/stud/bolt cleanly into its slot (NEVER swings hammer in air!)
         const bob = isWalking ? Math.sin(t * 8.5) * 0.05 : 0;
-        leftShoulderRef.current.rotation.x = -0.78 + bob;
-        leftElbowRef.current.rotation.x = -0.82;
-        rightShoulderRef.current.rotation.x = -0.78 - bob;
+        const aimShoulder = isPlacing && activeWorkTarget ? THREE.MathUtils.clamp(-1.15 - aimElev * 0.65, -2.15, -0.38) : -0.78;
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, aimShoulder + bob, dt * 12);
+        leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, isPlacing ? -0.52 : -0.82, dt * 12);
+        rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, aimShoulder - bob, dt * 12);
         rightShoulderRef.current.rotation.z = 0.05;
-        rightElbowRef.current.rotation.x = -0.82;
+        rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, isPlacing ? -0.52 : -0.82, dt * 12);
       } else if (isWalking) {
         const swing = Math.sin(t * 8.5) * 0.42;
         leftShoulderRef.current.rotation.x = -swing;
@@ -809,35 +907,71 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         rightShoulderRef.current.rotation.z = -0.08;
         rightElbowRef.current.rotation.x = -0.35;
       } else if (currentAction === 'hammer') {
-        const basePitch = isReaching ? -2.05 : isKneeling ? -0.58 : -1.05;
-        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 10.5) * 0.42;
-        rightElbowRef.current.rotation.x = -0.68 + Math.sin(t * 10.5 - 0.3) * 0.52;
-        leftShoulderRef.current.rotation.x = isReaching ? -1.65 : -0.65;
-        leftElbowRef.current.rotation.x = -0.55;
+        // True 3D IK aim directly onto seg.workPos! Left hand braces the wood/joint while right wrist drives nails precisely onto contact point!
+        const aimShoulder = THREE.MathUtils.clamp(-1.28 - aimElev * 0.85, -2.28, -0.35);
+        const reachExt = THREE.MathUtils.clamp(0.45 - Math.max(0, horizDist - 0.35) * 0.55, 0.12, 0.55);
+        const strike = Math.sin(t * 10.5);
+        rightShoulderRef.current.rotation.x = aimShoulder + strike * 0.34;
+        rightElbowRef.current.rotation.x = -reachExt + Math.sin(t * 10.5 - 0.25) * 0.42;
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.clamp(aimShoulder + 0.14, -2.1, -0.3);
+        leftElbowRef.current.rotation.x = -reachExt * 0.9;
       } else if (currentAction === 'drill') {
-        const basePitch = isReaching ? -2.0 : isKneeling ? -0.52 : -0.88;
-        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 24) * 0.03;
-        rightElbowRef.current.rotation.x = -0.58 + Math.sin(t * 24) * 0.04;
-        leftShoulderRef.current.rotation.x = isReaching ? -1.75 : -0.68;
-        leftElbowRef.current.rotation.x = -0.68;
+        if (isLowFloorTarget) {
+          // Deep forward-down reach over M12 anchor bolt: brings wrist & spinning drill chuck directly down onto Y=0.06 bolt head!
+          rightShoulderRef.current.rotation.x = -1.12 + Math.sin(t * 26) * 0.02;
+          rightElbowRef.current.rotation.x = -0.62 + Math.sin(t * 26) * 0.025;
+          leftShoulderRef.current.rotation.x = -1.02;
+          leftElbowRef.current.rotation.x = -0.58;
+        } else {
+          const aimShoulder = THREE.MathUtils.clamp(-1.32 - aimElev * 0.88, -2.25, -0.45);
+          const reachExt = THREE.MathUtils.clamp(0.42 - Math.max(0, horizDist - 0.35) * 0.55, 0.1, 0.5);
+          rightShoulderRef.current.rotation.x = aimShoulder + Math.sin(t * 26) * 0.025;
+          rightElbowRef.current.rotation.x = -reachExt + Math.sin(t * 26) * 0.03;
+          leftShoulderRef.current.rotation.x = THREE.MathUtils.clamp(aimShoulder + 0.12, -2.1, -0.35);
+          leftElbowRef.current.rotation.x = -reachExt * 1.05;
+        }
       } else if (currentAction === 'trowel' || currentAction === 'roller') {
-        const basePitch = isReaching ? -1.7 : -0.65;
-        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 4.5) * 0.28;
-        rightShoulderRef.current.rotation.z = -0.1 + Math.cos(t * 4.5) * 0.25;
-        rightElbowRef.current.rotation.x = -0.55 - Math.sin(t * 4.5) * 0.22;
-        leftShoulderRef.current.rotation.x = -0.4;
-        leftElbowRef.current.rotation.x = -0.55;
+        const aimShoulder = THREE.MathUtils.clamp(-1.18 - aimElev * 0.78, -2.05, -0.32);
+        rightShoulderRef.current.rotation.x = aimShoulder + Math.sin(t * 4.5) * 0.22;
+        rightShoulderRef.current.rotation.z = -0.08 + Math.cos(t * 4.5) * 0.22;
+        rightElbowRef.current.rotation.x = -0.38 - Math.sin(t * 4.5) * 0.18;
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.clamp(aimShoulder + 0.35, -1.8, -0.25);
+        leftElbowRef.current.rotation.x = -0.48;
       } else if (currentAction === 'pipe') {
-        const basePitch = isReaching ? -1.95 : -0.78;
-        rightShoulderRef.current.rotation.x = basePitch + Math.sin(t * 6) * 0.24;
-        rightElbowRef.current.rotation.x = -0.65 + Math.sin(t * 6) * 0.25;
-        leftShoulderRef.current.rotation.x = isReaching ? -1.7 : -0.68;
-        leftElbowRef.current.rotation.x = -0.65;
+        const aimShoulder = THREE.MathUtils.clamp(-1.26 - aimElev * 0.82, -2.18, -0.34);
+        rightShoulderRef.current.rotation.x = aimShoulder + Math.sin(t * 6) * 0.2;
+        rightElbowRef.current.rotation.x = -0.42 + Math.sin(t * 6) * 0.22;
+        leftShoulderRef.current.rotation.x = THREE.MathUtils.clamp(aimShoulder + 0.14, -2.0, -0.3);
+        leftElbowRef.current.rotation.x = -0.48;
       } else {
         rightShoulderRef.current.rotation.x = -0.58 + Math.sin(t * 2.4) * 0.06;
         rightElbowRef.current.rotation.x = -0.82;
         leftShoulderRef.current.rotation.x = -0.52;
         leftElbowRef.current.rotation.x = -0.75;
+      }
+    }
+
+    // Analytical wrist-pitch compensation: aligns drill chuck / wrench / laser meter directly along aimElev onto activeWorkTarget!
+    if (wristToolRef.current && torsoRef.current && rightShoulderRef.current && rightElbowRef.current) {
+      if (
+        !isIdle &&
+        !isWalking &&
+        !isPlacing &&
+        activeWorkTarget &&
+        (currentAction === 'drill' || currentAction === 'pipe' || currentAction === 'measure')
+      ) {
+        const forearmWorldX =
+          torsoRef.current.rotation.x +
+          rightShoulderRef.current.rotation.x +
+          rightElbowRef.current.rotation.x;
+        // Tool's +Z axis world elevation equals forearmWorldX + wristX, so wristX = -aimElev - forearmWorldX?
+        // Wait: in Three.js X-rotation, rotating +Z by angle θ sends +Z -> (0, -sin θ, cos θ)!
+        // So for downward aim (aimElev < 0, desired world Y < 0), we want +sin(θ) > 0 => θ = -aimElev!
+        const desiredToolWorldX = isLowFloorTarget ? 1.38 : THREE.MathUtils.clamp(-aimElev, -0.95, 1.35);
+        const targetWristX = THREE.MathUtils.clamp(desiredToolWorldX - forearmWorldX, -1.65, 2.35);
+        wristToolRef.current.rotation.x = THREE.MathUtils.lerp(wristToolRef.current.rotation.x, targetWristX, dt * 14);
+      } else {
+        wristToolRef.current.rotation.x = THREE.MathUtils.lerp(wristToolRef.current.rotation.x, 0, dt * 10);
       }
     }
 
@@ -1001,8 +1135,8 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
             <mesh position={[0, -0.22, 0.02]} material={workerMats.gloves}>
               <sphereGeometry args={[0.048, 10, 10]} />
             </mesh>
-            {hudState.carrying === 'none' && (
-              <group position={[0, -0.23, 0.03]}>
+            {hudState.carrying === 'none' && !hudState.placing && (
+              <group ref={wristToolRef} position={[0, -0.23, 0.03]}>
                 <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} />
               </group>
             )}
@@ -1092,27 +1226,23 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
         </group>
       )}
 
-      {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets (only when fastening on joint!) */}
+      {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets (ONLY emits at exact joint contact point during Beat 3!) */}
       <WorkParticles3D
         action={hudState.activeAction}
-        active={!hudState.walking && !hudState.pausedOrDone && hudState.carrying === 'none'}
+        active={!hudState.walking && !hudState.placing && !hudState.pausedOrDone && hudState.carrying === 'none'}
         pose={hudState.activePose}
+        contactLocalRef={contactLocalRef}
       />
 
-      {/* Iconic Spinning Translucent Sims Plumbob above the Lead Worker! */}
+      {/* Iconic Spinning Translucent Sims Plumbob above the Lead Worker! (pooled geometry + material!) */}
       {assignment.isLead && (
-        <mesh ref={plumbobRef} position={[0, 1.98, 0]} scale={[0.11, 0.22, 0.11]}>
-          <octahedronGeometry args={[1, 0]} />
-          <meshPhysicalMaterial
-            color="#22c55e"
-            emissive="#16a34a"
-            emissiveIntensity={0.9}
-            roughness={0.1}
-            metalness={0.12}
-            transparent
-            opacity={0.9}
-          />
-        </mesh>
+        <mesh
+          ref={plumbobRef}
+          position={[0, 1.98, 0]}
+          scale={[0.11, 0.22, 0.11]}
+          geometry={SHARED_PLUMBOB_GEOM}
+          material={TOOL_MATS.plumbob}
+        />
       )}
 
       {/* Sims-Style Floating "+1 ✓" Completion Pop Badge */}
@@ -1126,7 +1256,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
 
       {/* Sims-Style Floating Activity & Live Progress Bubble (zIndex below top UI toolbar!) */}
       {showBubbles && (
-        <Html position={[0, assignment.isLead ? 2.34 : 2.02, 0]} center zIndexRange={[9, 0]}>
+        <Html position={[0, assignment.isLead ? 2.48 : 2.04, 0]} center zIndexRange={[9, 0]}>
           <div className="pointer-events-none flex min-w-[175px] max-w-[248px] flex-col gap-1 rounded-xl border border-slate-600/80 bg-slate-950/92 px-2.5 py-1.5 shadow-xl backdrop-blur">
             <div className="flex items-center justify-between gap-2">
               <span className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${style.badgeBg}`}>
@@ -1158,4 +1288,4 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = ({
       </group>
     </>
   );
-};
+});

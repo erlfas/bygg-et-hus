@@ -10,6 +10,9 @@ const SHARED_MACRO_GEOMS = {
   boltThread: new THREE.TorusGeometry(0.068, 0.011, 8, 20),
   nailHead: new THREE.CylinderGeometry(0.02, 0.02, 0.04, 8),
   subfloorScrew: new THREE.CylinderGeometry(0.022, 0.018, 0.014, 6),
+  meshBarH: new THREE.BoxGeometry(0.76, 0.012, 0.012),
+  meshBarZ: new THREE.BoxGeometry(0.012, 0.012, 0.76),
+  meshBarV: new THREE.BoxGeometry(0.012, 0.24, 0.012),
 };
 const SHARED_CALLOUT_MAT = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
 
@@ -63,14 +66,28 @@ export const MacroDetailScene: React.FC<Props> = ({
       bank.cladding.map = mTex;
     }
     if (bank.cladding.bumpMap) {
-      const mBump = bank.cladding.bumpMap.clone();
-      mBump.repeat.set(1.5, 1.5);
-      mBump.needsUpdate = true;
-      bank.cladding.bumpMap = mBump;
+      // bumpMap is an uncached per-bank procedural CanvasTexture — mutate repeat in-place to avoid leaking an orphan clone!
+      bank.cladding.bumpMap.repeat.set(1.5, 1.5);
+      bank.cladding.bumpMap.needsUpdate = true;
     }
     return bank;
   }, []);
-  useEffect(() => () => disposeHouseMaterials(mats), [mats]);
+  const concreteCutawayMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: mats.concrete.map,
+        roughness: 0.85,
+        transparent: true,
+        opacity: 0.78,
+      }),
+    [mats]
+  );
+  useEffect(() => {
+    return () => {
+      concreteCutawayMat.dispose();
+      disposeHouseMaterials(mats);
+    };
+  }, [mats, concreteCutawayMat]);
   const e = explode;
 
   // =========================================================================
@@ -83,9 +100,8 @@ export const MacroDetailScene: React.FC<Props> = ({
       <group position={[0, -0.25, 0]}>
         {/* Cutaway Concrete Foundation Block */}
         <group position={[0, -0.85 - e * 0.35, 0]}>
-          <mesh position={[0, 0, -0.15]} castShadow receiveShadow>
+          <mesh position={[0, 0, -0.15]} material={concreteCutawayMat} castShadow receiveShadow>
             <boxGeometry args={[2.5, 1.25, 1.1]} />
-            <meshStandardMaterial map={mats.concrete.map} roughness={0.85} transparent opacity={0.78} />
           </mesh>
           <mesh position={[0, -0.05, 0.58 + e * 0.45]} material={mats.epsFoam} castShadow>
             <boxGeometry args={[2.5, 1.15, 0.36]} />
@@ -986,13 +1002,13 @@ export const MacroDetailScene: React.FC<Props> = ({
         </group>
 
         {/* Non-combustible Rockwool Fire-Stop Collar (100 mm clearance!) */}
-        <group position={[0, -0.18 - e * 0.25, 0]}>
+        <group position={[0, -0.22 - e * 0.25, 0]}>
           <mesh material={mats.insulation}>
-            <boxGeometry args={[1.28, 0.56, 1.28]} />
+            <boxGeometry args={[1.34, 0.62, 1.34]} />
           </mesh>
           <LeaderCallout
-            anchor={[-0.64, 0, 0.4]}
-            labelPos={[-2.15, -0.25, 0.5]}
+            anchor={[0.66, -0.22, -0.35]}
+            labelPos={[2.12, -0.18, -0.35]}
             code="2"
             label="Brannsikker 100 mm klaring + steinull A1"
             show={showLabels}
@@ -1064,11 +1080,32 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Top Rain Cap supported on 4 Stainless Steel Corner Legs */}
+        {/* Top Rain Cap supported on 4 Stainless Steel Corner Legs + Open Wire-Mesh Bird/Spark Arrestor Guard */}
         <group position={[0, 1.88 + e * 0.55, 0]}>
           <mesh material={mats.roofMetal} castShadow>
             <boxGeometry args={[1.08, 0.075, 1.08]} />
           </mesh>
+          {/* Sloped cap crown bevel */}
+          <mesh position={[0, 0.055, 0]} material={mats.roofMetal}>
+            <boxGeometry args={[0.92, 0.04, 0.92]} />
+          </mesh>
+          {/* Open galvanized wire-mesh spark/bird arrestor grille (keeps inner terracotta flue clearly visible at 0% explode!) */}
+          {[-0.25, -0.17, -0.09].map((my, mi) => (
+            <React.Fragment key={`mring-${mi}`}>
+              <mesh position={[0, my, 0.37]} geometry={SHARED_MACRO_GEOMS.meshBarH} material={mats.galvanizedSteel} />
+              <mesh position={[0, my, -0.37]} geometry={SHARED_MACRO_GEOMS.meshBarH} material={mats.galvanizedSteel} />
+              <mesh position={[0.37, my, 0]} geometry={SHARED_MACRO_GEOMS.meshBarZ} material={mats.galvanizedSteel} />
+              <mesh position={[-0.37, my, 0]} geometry={SHARED_MACRO_GEOMS.meshBarZ} material={mats.galvanizedSteel} />
+            </React.Fragment>
+          ))}
+          {[-0.22, -0.07, 0.07, 0.22].map((mp, pi) => (
+            <React.Fragment key={`mvert-${pi}`}>
+              <mesh position={[mp, -0.17, 0.37]} geometry={SHARED_MACRO_GEOMS.meshBarV} material={mats.galvanizedSteel} />
+              <mesh position={[mp, -0.17, -0.37]} geometry={SHARED_MACRO_GEOMS.meshBarV} material={mats.galvanizedSteel} />
+              <mesh position={[0.37, -0.17, mp]} geometry={SHARED_MACRO_GEOMS.meshBarV} material={mats.galvanizedSteel} />
+              <mesh position={[-0.37, -0.17, mp]} geometry={SHARED_MACRO_GEOMS.meshBarV} material={mats.galvanizedSteel} />
+            </React.Fragment>
+          ))}
           {[
             [-0.38, -0.38],
             [0.38, -0.38],

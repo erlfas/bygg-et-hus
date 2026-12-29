@@ -266,7 +266,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                       rotation={[side * pitchRad, 0, 0]}
                       material={mats.spruceWood}
                     >
-                      <boxGeometry args={[0.048, 0.036, rafterLen]} />
+                      <boxGeometry args={[0.048, 0.036, rafterLen - 0.3]} />
                     </mesh>
                   );
                 })
@@ -319,6 +319,14 @@ export const EnvelopeSteps: React.FC<Props> = ({
                     castShadow
                   >
                     <boxGeometry args={[roofLengthX + 0.04, 0.3, 0.03]} />
+                  </mesh>
+                  {/* Continuous Black Aluminum Eaves Drip Edge Flashing (Takfotbeslag, Byggforsk 544.103) sealing eaves cleanly into gutter */}
+                  <mesh
+                    position={[0, eavesTipY + 0.115, side * (totalRun + 0.055)]}
+                    rotation={[side * 0.58, 0, 0]}
+                    material={mats.roofMetal}
+                  >
+                    <boxGeometry args={[roofLengthX + 0.04, 0.022, 0.16]} />
                   </mesh>
                   {/* Ventilated Eaves Soffit Box (Raftekasse) cleanly enclosing rafter tails end-to-end with zero gap */}
                   <mesh
@@ -373,6 +381,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh position={[0, 0.68, 0]} material={mats.roofMetal} castShadow>
                   <coneGeometry args={[0.22, 0.16, 14]} />
+                </mesh>
+                {/* Uphill Aluminum Snow-Deflector Wedge (Snøskjold / avviserkile) protecting roof exhaust stack */}
+                <mesh position={[0, 0.34, 0.36]} rotation={[-pitchRad, 0, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.38, 0.18, 0.035]} />
                 </mesh>
               </group>
               <group position={[-2.9, ridgeY - 2.55 * Math.tan(pitchRad) + 0.22, 2.55]}>
@@ -770,16 +782,50 @@ export const EnvelopeSteps: React.FC<Props> = ({
                     <mesh position={[0.18, 0.25, 0]} material={mats.windowGlass}>
                       <boxGeometry args={[0.18, 1.1, 0.072]} />
                     </mesh>
-                    {/* Brushed steel handle & lock rosette */}
+                    {/* 3 Brushed Stainless Security Door Hinges (Hengsler) on right jamb */}
+                    {[-0.72, 0.0, 0.72].map((hy, hi) => (
+                      <mesh key={`dh-${hi}`} position={[0.452, hy, 0.036]} material={mats.boltSteel}>
+                        <cylinderGeometry args={[0.011, 0.011, 0.095, 8]} />
+                      </mesh>
+                    ))}
+                    {/* Brushed steel handle, lock rosette & Norwegian digital keypad smart-lock (Kodelås) */}
                     <mesh position={[-0.35, -0.05, 0.06]} material={mats.boltSteel}>
                       <boxGeometry args={[0.13, 0.025, 0.04]} />
                     </mesh>
                     <mesh position={[-0.39, -0.14, 0.042]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
                       <cylinderGeometry args={[0.022, 0.022, 0.016, 12]} />
                     </mesh>
+                    <group position={[-0.38, 0.09, 0.044]}>
+                      <mesh material={mats.stoveIron}>
+                        <boxGeometry args={[0.052, 0.14, 0.018]} />
+                      </mesh>
+                      <mesh position={[0, 0.04, 0.011]} material={mats.cyanLed}>
+                        <boxGeometry args={[0.028, 0.012, 0.004]} />
+                      </mesh>
+                    </group>
                   </group>
                 )}
               </group>
+              {/* Twin Matching Modern Up/Down Facade Wall Sconce Lamps flanking Front Living Room Windows (100% cutaway-clipped!) */}
+              {[0.45, 4.48].map((lx, li) => (
+                <group key={`fsconce-${li}`} position={[lx, 1.84, 4.015]}>
+                  <mesh material={mats.roofMetal} castShadow>
+                    <boxGeometry args={[0.088, 0.2, 0.095]} />
+                  </mesh>
+                  <mesh position={[0, 0.102, 0]} material={mats.warmLed}>
+                    <boxGeometry args={[0.07, 0.014, 0.072]} />
+                  </mesh>
+                  <mesh position={[0, -0.102, 0]} material={mats.warmLed}>
+                    <boxGeometry args={[0.07, 0.014, 0.072]} />
+                  </mesh>
+                  <mesh position={[0, -0.32, -0.02]} material={mats.warmLightWash}>
+                    <coneGeometry args={[0.2, 0.42, 16, 1, true]} />
+                  </mesh>
+                  <mesh position={[0, 0.32, -0.02]} rotation={[Math.PI, 0, 0]} material={mats.warmLightWash}>
+                    <coneGeometry args={[0.2, 0.42, 16, 1, true]} />
+                  </mesh>
+                </group>
+              ))}
             </BuildPhaseWindow>
           </group>
         </StepGroup>

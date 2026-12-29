@@ -14,9 +14,13 @@ const SHARED_INTERIOR_GEOMS = {
   birchLog: new THREE.CylinderGeometry(0.068, 0.072, 0.44, 10),
   ledTrim: new THREE.CylinderGeometry(0.052, 0.052, 0.014, 14),
   ledBulb: new THREE.CylinderGeometry(0.036, 0.036, 0.008, 14),
+  diningLeg: new THREE.CylinderGeometry(0.022, 0.018, 0.72, 8),
+  chairSeat: new THREE.BoxGeometry(0.4, 0.038, 0.4),
+  chairBack: new THREE.BoxGeometry(0.4, 0.36, 0.034),
+  chairLeg: new THREE.CylinderGeometry(0.014, 0.012, 0.44, 6),
 };
 
-const HouseNumberPlaque: React.FC<{ position: [number, number, number] }> = ({ position }) => {
+const HouseNumberPlaque: React.FC<{ position: [number, number, number]; mats: HouseMaterialBank }> = ({ position, mats }) => {
   const numTex = useMemo(() => {
     const c = document.createElement('canvas');
     c.width = 160;
@@ -46,7 +50,7 @@ const HouseNumberPlaque: React.FC<{ position: [number, number, number] }> = ({ p
   return (
     <mesh position={position} castShadow>
       <boxGeometry args={[0.22, 0.17, 0.016]} />
-      <meshStandardMaterial map={numTex} roughness={0.35} metalness={0.3} />
+      <meshStandardMaterial map={numTex} roughness={0.35} metalness={0.3} clippingPlanes={mats.trimWhite.clippingPlanes} />
     </mesh>
   );
 };
@@ -140,6 +144,47 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
   const anim15 = workersEnabled && step === 15;
   const anim16 = workersEnabled && step === 16;
 
+  // Exact polygonal 2nd-floor interior gable drywall geometry (follows 34° sloped attic ceiling & frames escape window with zero gaps or roof poke-through!)
+  const gableDrywallGeom = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-3.63, 2.81);
+    s.lineTo(3.63, 2.81);
+    s.lineTo(3.63, 4.14);
+    s.lineTo(1.82, 5.36);
+    s.lineTo(-1.82, 5.36);
+    s.lineTo(-3.63, 4.14);
+    s.closePath();
+
+    const winHole = new THREE.Path();
+    winHole.moveTo(-0.56, 3.48);
+    winHole.lineTo(0.56, 3.48);
+    winHole.lineTo(0.56, 4.7);
+    winHole.lineTo(-0.56, 4.7);
+    winHole.closePath();
+    s.holes.push(winHole);
+
+    return new THREE.ExtrudeGeometry(s, { depth: 0.024, bevelEnabled: false });
+  }, []);
+
+  // Exact 34° sloped 2nd-floor interior bedroom partition wall (separates Loftstue/Hallway from Master Bedroom at X = 0.45, leaving open doorway Z > 0.35!)
+  const partitionWall2Geom = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-3.63, 2.81);
+    s.lineTo(0.35, 2.81);
+    s.lineTo(0.35, 5.36);
+    s.lineTo(-1.82, 5.36);
+    s.lineTo(-3.63, 4.14);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: 0.095, bevelEnabled: false });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      gableDrywallGeom.dispose();
+      partitionWall2Geom.dispose();
+    };
+  }, [gableDrywallGeom, partitionWall2Geom]);
+
   return (
     <group name="systems-and-interior-phase">
       {/* ================================================================= */}
@@ -179,6 +224,19 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               </mesh>
               <mesh position={[0, 5.62, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.2, 0.35, 3.9]} />
+              </mesh>
+              {/* 2nd-Floor Knee-Wall (200 mm) & 34° Sloped Rafter Mineral Wool Insulation (Skråtakisolasjon, TEK17 § 14-3!) */}
+              <mesh position={[0, 3.5, 3.74]} material={mats.insulation}>
+                <boxGeometry args={[9.2, 1.32, 0.16]} />
+              </mesh>
+              <mesh position={[0, 3.5, -3.74]} material={mats.insulation}>
+                <boxGeometry args={[9.2, 1.32, 0.16]} />
+              </mesh>
+              <mesh position={[0, 4.86, -2.76]} rotation={[-0.593, 0, 0]} material={mats.insulation}>
+                <boxGeometry args={[9.1, 0.14, 2.02]} />
+              </mesh>
+              <mesh position={[0, 4.86, 2.76]} rotation={[0.593, 0, 0]} material={mats.insulation}>
+                <boxGeometry args={[9.1, 0.14, 2.02]} />
               </mesh>
             </BuildPhaseWindow>
 
@@ -304,13 +362,14 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
             <BuildPhaseWindow start={0.3} end={0.65} active={anim13} style="drop" distance={0.25}>
               <group name="ventilation-ducts">
                 <mesh position={[-1.25, 3.25, -3.15]} material={mats.ventSupply} castShadow>
-                  <cylinderGeometry args={[0.08, 0.08, 2.2, 14]} />
+                  <cylinderGeometry args={[0.08, 0.08, 1.95, 14]} />
                 </mesh>
                 <mesh position={[-0.95, 3.25, -3.15]} material={mats.ventExhaust} castShadow>
-                  <cylinderGeometry args={[0.08, 0.08, 2.2, 14]} />
+                  <cylinderGeometry args={[0.08, 0.08, 1.95, 14]} />
                 </mesh>
-                <mesh position={[-1.1, 4.95, -2.1]} material={mats.roofMetal} castShadow>
-                  <cylinderGeometry args={[0.11, 0.11, 1.15, 12]} />
+                {/* Insulated roof exhaust riser tucked 100% inside cold attic directly beneath rear roof takhette (zero exterior roof poke-through!) */}
+                <mesh position={[-1.1, 5.64, -1.65]} material={mats.roofMetal} castShadow>
+                  <cylinderGeometry args={[0.1, 0.1, 0.56, 12]} />
                 </mesh>
                 <mesh position={[1.2, 2.66, -1.8]} rotation={[0, 0, Math.PI / 2]} material={mats.ventSupply}>
                   <cylinderGeometry args={[0.068, 0.068, 5.2, 12]} />
@@ -335,9 +394,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
                 </mesh>
                 {[
-                  [2.8, 2.518, 1.45],
-                  [2.8, 2.518, -1.6],
-                  [-3.1, 2.518, -2.4],
+                  [2.8, 2.506, 1.45],
+                  [2.8, 2.506, -1.6],
+                  [-3.1, 2.506, -2.4],
                 ].map(([vx, vy, vz], idx) => (
                   <mesh key={`vdiff-${idx}`} position={[vx, vy, vz]} material={mats.trimWhite}>
                     <cylinderGeometry args={[0.095, 0.075, 0.035, 16]} />
@@ -393,7 +452,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 ))}
               </group>
               {/* 230V Interconnected Optical Smoke Detectors (Røykvarslere, TEK17 § 11-12) with Clipped Red Status LED */}
-              <group position={[0.2, 2.505, 1.0]}>
+              <group position={[0.2, 2.495, 1.0]}>
                 <mesh material={mats.trimWhite}>
                   <cylinderGeometry args={[0.075, 0.075, 0.035, 16]} />
                 </mesh>
@@ -600,41 +659,147 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-3.2, 0.018, 1.3]} material={mats.parquet} receiveShadow>
                 <boxGeometry args={[2.6, 0.018, 4.6]} />
               </mesh>
-              <mesh position={[-2.0, 1.25, -2.4]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[0.12, 2.4, 2.4]} />
+              <mesh position={[-2.0, 1.27, -2.4]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.12, 2.5, 2.4]} />
               </mesh>
-              <mesh position={[-3.2, 1.25, -1.2]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[2.5, 2.4, 0.12]} />
+              <mesh position={[-3.2, 1.27, -1.2]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[2.5, 2.5, 0.12]} />
               </mesh>
-              {/* Crisp White Interior Baseboards (Fotlister 12×58 mm) along living/kitchen partitions */}
+              {/* Enclosed 1st-Floor Technical Room (Teknisk rom) walls & white compact door with crisp casing trims */}
+              <mesh position={[-0.02, 1.27, -2.94]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.1, 2.5, 1.38]} />
+              </mesh>
+              <mesh position={[-1.01, 1.27, -2.26]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[2.02, 2.5, 0.1]} />
+              </mesh>
+              <group position={[-1.05, 1.05, -2.2]}>
+                <mesh material={mats.trimWhite} castShadow>
+                  <boxGeometry args={[0.82, 2.02, 0.045]} />
+                </mesh>
+                {/* Crisp white door casing trims (gerikter) */}
+                <mesh position={[-0.44, 0.02, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.068, 2.1, 0.026]} />
+                </mesh>
+                <mesh position={[0.44, 0.02, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.068, 2.1, 0.026]} />
+                </mesh>
+                <mesh position={[0, 1.045, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.95, 0.068, 0.026]} />
+                </mesh>
+                <mesh position={[0.3, -0.04, 0.04]} material={mats.boltSteel}>
+                  <boxGeometry args={[0.11, 0.02, 0.045]} />
+                </mesh>
+              </group>
+              {/* Crisp White Interior Baseboards (Fotlister 12×58 mm) along living/kitchen/technical-room partitions & East/West/rear walls */}
               <mesh position={[-1.93, 0.055, -2.4]} material={mats.trimWhite}>
                 <boxGeometry args={[0.016, 0.065, 2.4]} />
+              </mesh>
+              <mesh position={[-1.01, 0.055, -2.2]} material={mats.trimWhite}>
+                <boxGeometry args={[2.02, 0.065, 0.016]} />
+              </mesh>
+              <mesh position={[0.04, 0.055, -2.94]} material={mats.trimWhite}>
+                <boxGeometry args={[0.016, 0.065, 1.38]} />
               </mesh>
               <mesh position={[-3.2, 0.055, -1.13]} material={mats.trimWhite}>
                 <boxGeometry args={[2.5, 0.065, 0.016]} />
               </mesh>
-              {/* Modern Scandinavian Kitchen along Rear-Right Wall (Kjøkkenbenk, vask, induksjon & ventilator) */}
+              <mesh position={[4.5, 0.055, 0]} material={mats.trimWhite}>
+                <boxGeometry args={[0.016, 0.065, 7.2]} />
+              </mesh>
+              <mesh position={[-4.48, 0.055, 1.22]} material={mats.trimWhite}>
+                <boxGeometry args={[0.016, 0.065, 4.84]} />
+              </mesh>
+              <mesh position={[-0.32, 0.055, -3.6]} material={mats.trimWhite}>
+                <boxGeometry args={[2.95, 0.065, 0.016]} />
+              </mesh>
+              {/* Modern Scandinavian Kitchen along Rear-Right Wall (Høyskap m/stekeovn & kjøl, benk, vask, induksjon & ventilator) */}
               <group name="norwegian-kitchen" position={[2.65, 0, -3.28]}>
-                {/* Lower base cabinets (matte dark Nordic slate) */}
+                {/* Tall Integrated Fridge & Built-In Wall Oven Column (Høyskap) filling left nook cleanly beside Teknisk rom! */}
+                <group name="kitchen-tall-tower" position={[-2.12, 1.15, 0]}>
+                  <mesh material={mats.windowFrame} castShadow receiveShadow>
+                    <boxGeometry args={[0.86, 2.28, 0.62]} />
+                  </mesh>
+                  {/* Integrated fridge/freezer vertical seam & brushed-steel handles on left half */}
+                  <mesh position={[-0.02, 0, 0.312]} material={mats.stoveIron}>
+                    <boxGeometry args={[0.01, 2.22, 0.008]} />
+                  </mesh>
+                  <mesh position={[-0.08, 0.25, 0.324]} material={mats.boltSteel}>
+                    <boxGeometry args={[0.016, 0.38, 0.018]} />
+                  </mesh>
+                  <mesh position={[-0.08, -0.45, 0.324]} material={mats.boltSteel}>
+                    <boxGeometry args={[0.016, 0.32, 0.018]} />
+                  </mesh>
+                  {/* Built-in black-glass wall oven (Stekeovn) with brushed-steel handle & glowing clock bar on right half */}
+                  <group position={[0.2, 0.06, 0.312]}>
+                    <mesh material={mats.stoveIron}>
+                      <boxGeometry args={[0.38, 0.44, 0.014]} />
+                    </mesh>
+                    <mesh position={[0, 0.16, 0.01]} material={mats.galvanizedSteel}>
+                      <boxGeometry args={[0.34, 0.055, 0.008]} />
+                    </mesh>
+                    <mesh position={[0, 0.16, 0.016]} material={mats.cyanLed}>
+                      <boxGeometry args={[0.07, 0.016, 0.004]} />
+                    </mesh>
+                    <mesh position={[0, 0.09, 0.024]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.3, 0.016, 0.022]} />
+                    </mesh>
+                  </group>
+                </group>
+                {/* Lower base cabinets (matte dark Nordic slate) with horizontal brushed-steel drawer pulls */}
                 <mesh position={[0, 0.44, 0]} material={mats.windowFrame} castShadow receiveShadow>
                   <boxGeometry args={[3.35, 0.86, 0.62]} />
                 </mesh>
+                {[-1.25, -0.65, 0.0, 0.72, 1.35].map((dx, di) => (
+                  <React.Fragment key={`kdr-${di}`}>
+                    <mesh position={[dx, 0.72, 0.318]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.26, 0.014, 0.018]} />
+                    </mesh>
+                    <mesh position={[dx, 0.42, 0.318]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.26, 0.014, 0.018]} />
+                    </mesh>
+                  </React.Fragment>
+                ))}
                 {/* Warm solid oak countertop (Benkeplate 40 mm eik) */}
                 <mesh position={[0, 0.89, 0.01]} material={mats.oakStair} castShadow receiveShadow>
                   <boxGeometry args={[3.4, 0.042, 0.65]} />
                 </mesh>
-                {/* Stainless steel sink basin & gooseneck tap beneath kitchen window */}
+                {/* Compact Matte-Black Espresso Machine (Kaffemaskin) & White Mug on left oak counter */}
+                <group position={[-1.35, 0.91, -0.06]}>
+                  <mesh position={[0, 0.15, 0]} material={mats.stoveIron} castShadow>
+                    <boxGeometry args={[0.22, 0.3, 0.24]} />
+                  </mesh>
+                  <mesh position={[0, 0.22, 0.125]} material={mats.galvanizedSteel}>
+                    <boxGeometry args={[0.16, 0.06, 0.014]} />
+                  </mesh>
+                  <mesh position={[0, 0.045, 0.1]} material={mats.trimWhite}>
+                    <cylinderGeometry args={[0.032, 0.028, 0.07, 10]} />
+                  </mesh>
+                </group>
+                {/* Stainless steel sink basin & arched gooseneck kitchen tap beneath kitchen window */}
                 <mesh position={[-0.65, 0.916, 0]} material={mats.galvanizedSteel}>
                   <boxGeometry args={[0.68, 0.012, 0.44]} />
                 </mesh>
                 <mesh position={[-0.65, 1.05, -0.22]} material={mats.boltSteel}>
                   <cylinderGeometry args={[0.014, 0.016, 0.28, 10]} />
                 </mesh>
-                {/* Black glass induction cooktop (Induksjonstopp 60 cm) */}
+                <mesh position={[-0.65, 1.18, -0.14]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.17, 10]} />
+                </mesh>
+                {/* Black glass induction cooktop (Induksjonstopp 60 cm) with 4 subtle cooking-zone rings */}
                 <mesh position={[0.72, 0.916, 0]} material={mats.stoveIron}>
                   <boxGeometry args={[0.64, 0.01, 0.52]} />
                 </mesh>
-                {/* Brushed steel extractor hood (Kjøkkenventilator), NEK 400 Komfyrvakt sensor & upper wall cabinets */}
+                {[
+                  [0.57, -0.11],
+                  [0.87, -0.11],
+                  [0.57, 0.11],
+                  [0.87, 0.11],
+                ].map(([cx, cz], ci) => (
+                  <mesh key={`cz-${ci}`} position={[cx, 0.923, cz]} rotation={[-Math.PI / 2, 0, 0]} material={mats.galvanizedSteel}>
+                    <ringGeometry args={[0.068, 0.078, 18]} />
+                  </mesh>
+                ))}
+                {/* Brushed steel extractor hood (Kjøkkenventilator), NEK 400 Komfyrvakt sensor, upper cabinet & warm LED task strip */}
                 <mesh position={[0.72, 1.78, -0.04]} material={mats.galvanizedSteel} castShadow>
                   <boxGeometry args={[0.68, 0.22, 0.48]} />
                 </mesh>
@@ -653,23 +818,27 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[1.38, 1.92, -0.1]} material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.62, 0.72, 0.36]} />
                 </mesh>
+                {/* Warm Under-Cabinet LED Kitchen Task Light Strip (Benkebelysning, cutaway-clipped!) */}
+                <mesh position={[1.38, 1.552, -0.1]} material={mats.warmLed}>
+                  <boxGeometry args={[0.54, 0.012, 0.035]} />
+                </mesh>
                 {/* Ceramic Kitchen Backsplash Tile Strip (Sprutplate / kjøkkenflis) between oak counter & cabinets */}
                 <mesh position={[0.72, 1.28, -0.32]} material={mats.wetroomTile} receiveShadow>
                   <boxGeometry args={[1.9, 0.72, 0.016]} />
                 </mesh>
               </group>
-              {/* Finished 1st-Floor Painted White Gypsum Ceiling (12,5 mm gipshimling, Y=2.535) cleanly concealing floor joists & spiro ducts! */}
+              {/* Finished 1st-Floor Painted White Gypsum Ceiling (12,5 mm gipshimling, Y=2.523 — 18 mm clear below joists for zero Z-fighting!) */}
               <group name="first-floor-finished-ceiling">
-                <mesh position={[1.66, 2.535, 0]} material={mats.drywall} receiveShadow>
+                <mesh position={[1.66, 2.523, 0]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[5.68, 0.016, 7.22]} />
                 </mesh>
-                <mesh position={[-2.86, 2.535, -1.61]} material={mats.drywall} receiveShadow>
+                <mesh position={[-2.86, 2.523, -1.61]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[3.28, 0.016, 3.98]} />
                 </mesh>
-                <mesh position={[-2.86, 2.535, 3.02]} material={mats.drywall} receiveShadow>
+                <mesh position={[-2.86, 2.523, 3.02]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[3.28, 0.016, 1.2]} />
                 </mesh>
-                <mesh position={[-4.06, 2.535, 1.4]} material={mats.drywall} receiveShadow>
+                <mesh position={[-4.06, 2.523, 1.4]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[0.9, 0.016, 1.98]} />
                 </mesh>
                 {/* 6 Recessed Warm LED Ceiling Downlights protruding 8 mm flush beneath ceiling face (100% cutaway-clipped!) */}
@@ -681,139 +850,563 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   [0.4, 1.75],
                   [-0.2, -1.8],
                 ].map(([lx, lz], li) => (
-                  <group key={`cspot-${li}`} position={[lx, 2.518, lz]}>
+                  <group key={`cspot-${li}`} position={[lx, 2.506, lz]}>
                     <mesh geometry={SHARED_INTERIOR_GEOMS.ledTrim} material={mats.trimWhite} />
                     <mesh position={[0, -0.006, 0]} geometry={SHARED_INTERIOR_GEOMS.ledBulb} material={mats.warmLed} />
                   </group>
                 ))}
               </group>
-              {/* Solid White Interior Bathroom Door with Brushed Steel Handle (Innvendig kompakt dør 8×21) */}
+              {/* Solid White Interior Bathroom Door with Brushed Steel Handle & White Door Casing Trims (Gerikter) */}
               <group position={[-2.6, 1.05, -1.14]}>
                 <mesh material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.84, 2.02, 0.045]} />
+                </mesh>
+                <mesh position={[-0.45, 0.02, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.068, 2.1, 0.026]} />
+                </mesh>
+                <mesh position={[0.45, 0.02, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.068, 2.1, 0.026]} />
+                </mesh>
+                <mesh position={[0, 1.045, 0.015]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.97, 0.068, 0.026]} />
                 </mesh>
                 <mesh position={[0.31, -0.04, 0.04]} material={mats.boltSteel}>
                   <boxGeometry args={[0.11, 0.02, 0.045]} />
                 </mesh>
               </group>
-              {/* Finished Painted Interior Drywall Linings (12,5 mm gips) cleanly cut around rear kitchen & East living windows! */}
-              <mesh position={[-0.32, 1.25, -3.62]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[2.95, 2.4, 0.025]} />
+              {/* Finished Painted Interior Drywall Linings (12,5 mm gips) rising flush to Y=2.52 ceiling (zero exposed spruce top-plate strip!) */}
+              <mesh position={[-0.32, 1.27, -3.62]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[2.95, 2.5, 0.025]} />
               </mesh>
-              <mesh position={[3.68, 1.25, -3.62]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[1.72, 2.4, 0.025]} />
+              <mesh position={[3.68, 1.27, -3.62]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[1.72, 2.5, 0.025]} />
               </mesh>
-              <mesh position={[2.0, 0.48, -3.62]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[1.64, 0.96, 0.025]} />
+              <mesh position={[2.0, 0.5, -3.62]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[1.64, 1.0, 0.025]} />
               </mesh>
-              <mesh position={[2.0, 2.28, -3.62]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[1.64, 0.34, 0.025]} />
+              <mesh position={[2.0, 2.31, -3.62]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[1.64, 0.42, 0.025]} />
               </mesh>
-              {/* Complete East 1st-floor drywall around East living room window (no exposed insulation!) */}
-              <mesh position={[4.52, 1.25, 2.22]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[0.025, 2.4, 2.86]} />
+              {/* Complete East 1st-floor drywall around East living room window rising flush to ceiling */}
+              <mesh position={[4.52, 1.27, 2.22]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.025, 2.5, 2.86]} />
               </mesh>
-              <mesh position={[4.52, 1.25, -2.22]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[0.025, 2.4, 2.86]} />
+              <mesh position={[4.52, 1.27, -2.22]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.025, 2.5, 2.86]} />
               </mesh>
-              <mesh position={[4.52, 0.42, 0]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[0.025, 0.84, 1.62]} />
+              <mesh position={[4.52, 0.43, 0]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.025, 0.86, 1.62]} />
               </mesh>
-              <mesh position={[4.52, 2.28, 0]} material={mats.drywall} receiveShadow>
-                <boxGeometry args={[0.025, 0.34, 1.62]} />
+              <mesh position={[4.52, 2.31, 0]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.025, 0.42, 1.62]} />
               </mesh>
-              {/* White ELKO wall socket & switch faceplates aligned over the Step 13 recessed cavity boxes */}
+              {/* Crisp White Interior Window Casings (Gerikter) & Deep Reveal Linings (Utforinger) for 1st-Floor East & Rear Kitchen Windows! */}
+              <group name="first-floor-east-window-trim" position={[4.502, 1.475, 0]}>
+                <mesh position={[0, 0.655, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.022, 0.075, 1.74]} />
+                </mesh>
+                <mesh position={[0, -0.655, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.022, 0.075, 1.74]} />
+                </mesh>
+                <mesh position={[0, 0, -0.835]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.022, 1.38, 0.075]} />
+                </mesh>
+                <mesh position={[0, 0, 0.835]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.022, 1.38, 0.075]} />
+                </mesh>
+                {/* White reveal lining boxes (utforinger) concealing wall framing depth */}
+                <mesh position={[0.12, 0.62, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.24, 0.02, 1.6]} />
+                </mesh>
+                <mesh position={[0.12, -0.62, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.24, 0.02, 1.6]} />
+                </mesh>
+                <mesh position={[0.12, 0, -0.795]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.24, 1.24, 0.02]} />
+                </mesh>
+                <mesh position={[0.12, 0, 0.795]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.24, 1.24, 0.02]} />
+                </mesh>
+              </group>
+              <group name="first-floor-kitchen-window-trim" position={[2.0, 1.55, -3.602]}>
+                <mesh position={[0, 0.58, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[1.74, 0.075, 0.022]} />
+                </mesh>
+                <mesh position={[0, -0.58, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[1.74, 0.075, 0.022]} />
+                </mesh>
+                <mesh position={[-0.835, 0, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.075, 1.22, 0.022]} />
+                </mesh>
+                <mesh position={[0.835, 0, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.075, 1.22, 0.022]} />
+                </mesh>
+                <mesh position={[0, 0.545, -0.12]} material={mats.trimWhite}>
+                  <boxGeometry args={[1.6, 0.02, 0.24]} />
+                </mesh>
+                <mesh position={[0, -0.545, -0.12]} material={mats.trimWhite}>
+                  <boxGeometry args={[1.6, 0.02, 0.24]} />
+                </mesh>
+                <mesh position={[-0.795, 0, -0.12]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.02, 1.09, 0.24]} />
+                </mesh>
+                <mesh position={[0.795, 0, -0.12]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.02, 1.09, 0.24]} />
+                </mesh>
+              </group>
+              {/* Complete West 1st-floor painted drywall behind staircase rising flush to ceiling */}
+              <mesh position={[-4.5, 1.27, 1.22]} material={mats.drywall} receiveShadow>
+                <boxGeometry args={[0.025, 2.5, 4.86]} />
+              </mesh>
+              {/* White ELKO wall socket & switch faceplates aligned over ALL Step 13 recessed cavity boxes */}
               {[
                 { x: 4.5, y: 0.25, z: 2.8 },
                 { x: 4.5, y: 1.05, z: 1.5 },
+                { x: -4.48, y: 0.25, z: 2.2 },
+                { x: -4.48, y: 1.05, z: 0.4 },
               ].map((sw, si) => (
                 <mesh key={`elko-plate-${si}`} position={[sw.x, sw.y, sw.z]} material={mats.trimWhite}>
                   <boxGeometry args={[0.012, 0.084, 0.084]} />
                 </mesh>
               ))}
-              {/* 2nd-Floor Finished Oak Parquet, White Knee-Wall Drywall & Loft Ceiling (eliminates raw framing through gable windows!) */}
+              {/* 2nd-Floor Complete Finished Oak Parquet (all 4 panels around stairwell!), White Knee-Wall Drywall, Partition & Loft Ceiling */}
               <group name="second-floor-finished-interior">
-                <mesh position={[1.8, 2.81, 0]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[5.9, 0.018, 7.3]} />
+                <mesh position={[1.76, 2.814, 0]} material={mats.parquet} receiveShadow>
+                  <boxGeometry args={[5.82, 0.018, 7.26]} />
                 </mesh>
-                <mesh position={[-3.0, 2.81, -1.72]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[3.4, 0.018, 4.1]} />
+                <mesh position={[-2.86, 2.814, -1.62]} material={mats.parquet} receiveShadow>
+                  <boxGeometry args={[3.38, 0.018, 4.02]} />
                 </mesh>
-                {/* Painted white knee walls, sloped 34° attic drywall ceilings (skråhimling) & flat loft ceiling */}
+                <mesh position={[-2.86, 2.814, 3.04]} material={mats.parquet} receiveShadow>
+                  <boxGeometry args={[3.38, 0.018, 1.2]} />
+                </mesh>
+                <mesh position={[-4.08, 2.814, 1.42]} material={mats.parquet} receiveShadow>
+                  <boxGeometry args={[0.92, 0.018, 2.02]} />
+                </mesh>
+                {/* Painted white knee walls, baseboards (fotlister), sloped 34° attic drywall ceilings (skråhimling) & flat loft ceiling */}
                 <mesh position={[0, 3.5, -3.64]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[9.2, 1.38, 0.025]} />
                 </mesh>
                 <mesh position={[0, 3.5, 3.64]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[9.2, 1.38, 0.025]} />
                 </mesh>
-                <mesh position={[0, 4.78, -2.8]} rotation={[-0.593, 0, 0]} material={mats.drywall}>
-                  <boxGeometry args={[9.2, 0.025, 2.15]} />
+                <mesh position={[0, 2.852, -3.62]} material={mats.trimWhite}>
+                  <boxGeometry args={[9.0, 0.062, 0.016]} />
                 </mesh>
-                <mesh position={[0, 4.78, 2.8]} rotation={[0.593, 0, 0]} material={mats.drywall}>
-                  <boxGeometry args={[9.2, 0.025, 2.15]} />
+                <mesh position={[0, 2.852, 3.62]} material={mats.trimWhite}>
+                  <boxGeometry args={[9.0, 0.062, 0.016]} />
+                </mesh>
+                <mesh position={[0, 4.72, -2.76]} rotation={[-0.593, 0, 0]} material={mats.drywall}>
+                  <boxGeometry args={[9.18, 0.024, 2.12]} />
+                </mesh>
+                <mesh position={[0, 4.72, 2.76]} rotation={[0.593, 0, 0]} material={mats.drywall}>
+                  <boxGeometry args={[9.18, 0.024, 2.12]} />
                 </mesh>
                 <mesh position={[0, 5.36, 0]} material={mats.drywall}>
-                  <boxGeometry args={[9.2, 0.025, 3.9]} />
+                  <boxGeometry args={[9.18, 0.025, 3.88]} />
                 </mesh>
-                {/* Finished white interior West & East 2nd-floor gable drywall stepped cleanly BELOW the 34° roof slope (zero roof poke-through!) */}
-                {[-4.52, 4.52].map((gx) => (
-                  <React.Fragment key={`g2dw-${gx}`}>
-                    {/* Lower knee-height strips (top 4.18 m < roof underside 4.45 m at z=±3.55!) */}
-                    <mesh position={[gx, 3.5, -2.1]} material={mats.drywall} receiveShadow>
-                      <boxGeometry args={[0.025, 1.36, 2.9]} />
+                {/* Exact 34° Sloped 2nd-Floor Interior Partition Wall separating Loftstue/Gallery (West) from Master Bedroom (East) + Doorway Trim */}
+                <group name="second-floor-bedroom-partition">
+                  <mesh
+                    position={[0.5, 0, 0]}
+                    rotation={[0, -Math.PI / 2, 0]}
+                    geometry={partitionWall2Geom}
+                    material={mats.drywall}
+                    castShadow
+                    receiveShadow
+                  />
+                  {/* White baseboards along both faces of partition wall */}
+                  <mesh position={[0.398, 2.852, -1.64]} material={mats.trimWhite}>
+                    <boxGeometry args={[0.014, 0.062, 3.96]} />
+                  </mesh>
+                  <mesh position={[0.508, 2.852, -1.64]} material={mats.trimWhite}>
+                    <boxGeometry args={[0.014, 0.062, 3.96]} />
+                  </mesh>
+                  {/* Crisp white interior doorway casing jamb, oak threshold strip & half-open white bedroom door (8×21) */}
+                  <mesh position={[0.452, 3.86, 0.365]} material={mats.trimWhite}>
+                    <boxGeometry args={[0.125, 2.08, 0.045]} />
+                  </mesh>
+                  <mesh position={[0.452, 2.826, 0.82]} material={mats.oakStair}>
+                    <boxGeometry args={[0.11, 0.014, 0.92]} />
+                  </mesh>
+                  {/* Inviting 70°-open white compact bedroom door swung neatly inward into Master Bedroom (clear of chimney, bed & desk!) */}
+                  <group position={[0.48, 3.84, 0.39]} rotation={[0, -0.35, 0]}>
+                    <mesh position={[0.41, 0, 0]} material={mats.trimWhite} castShadow>
+                      <boxGeometry args={[0.82, 2.0, 0.042]} />
                     </mesh>
-                    <mesh position={[gx, 3.5, 2.1]} material={mats.drywall} receiveShadow>
-                      <boxGeometry args={[0.025, 1.36, 2.9]} />
+                    <mesh position={[0.72, -0.04, 0.036]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.1, 0.018, 0.04]} />
                     </mesh>
-                    {/* Upper inner gable strips flanking escape window (top 5.23 m < roof underside 5.69 m at z=±1.72!) */}
-                    <mesh position={[gx, 4.68, -1.15]} material={mats.drywall} receiveShadow>
-                      <boxGeometry args={[0.025, 1.1, 1.14]} />
+                    <mesh position={[0.72, -0.04, -0.036]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.1, 0.018, 0.04]} />
                     </mesh>
-                    <mesh position={[gx, 4.68, 1.15]} material={mats.drywall} receiveShadow>
-                      <boxGeometry args={[0.025, 1.1, 1.14]} />
+                  </group>
+                  {/* White ELKO light switches (H = 1,00 m) flanking bedroom doorway + bedside outlets */}
+                  {[
+                    { x: 0.392, y: 3.82, z: 0.18 },
+                    { x: 0.512, y: 3.82, z: 0.18 },
+                  ].map((sw2, s2i) => (
+                    <mesh key={`elko2-${s2i}`} position={[sw2.x, sw2.y, sw2.z]} material={mats.trimWhite}>
+                      <boxGeometry args={[0.012, 0.084, 0.084]} />
                     </mesh>
-                  </React.Fragment>
+                  ))}
+                  {/* Sleek Low Oak Hallway Credenza & Potted Plant along West Face of Partition Wall (visible centerpiece of 2nd-floor loft!) */}
+                  <group position={[0.2, 2.824, -1.65]}>
+                    <mesh position={[0, 0.34, 0]} material={mats.oakStair} castShadow receiveShadow>
+                      <boxGeometry args={[0.36, 0.64, 1.12]} />
+                    </mesh>
+                    <mesh position={[-0.184, 0.34, 0]} material={mats.windowFrame}>
+                      <boxGeometry args={[0.008, 0.56, 0.01]} />
+                    </mesh>
+                    <mesh position={[0, 0.74, -0.32]} material={mats.trimWhite}>
+                      <cylinderGeometry args={[0.075, 0.06, 0.16, 12]} />
+                    </mesh>
+                    <mesh position={[0, 0.88, -0.32]} material={mats.plantLeaf}>
+                      <dodecahedronGeometry args={[0.11, 1]} />
+                    </mesh>
+                    <mesh position={[0.02, 0.76, 0.25]} material={mats.warmLed}>
+                      <cylinderGeometry args={[0.065, 0.085, 0.16, 12]} />
+                    </mesh>
+                  </group>
+                </group>
+                {/* Insulated Attic Access Hatch (Loftsluke 60×120 cm, U ≤ 0,8 W/m²K) with white casing & latch */}
+                <group name="attic-access-hatch" position={[-0.85, 5.343, -0.35]}>
+                  <mesh material={mats.trimWhite}>
+                    <boxGeometry args={[1.18, 0.016, 0.62]} />
+                  </mesh>
+                  <mesh position={[0, -0.004, 0]} material={mats.drywall}>
+                    <boxGeometry args={[1.08, 0.014, 0.52]} />
+                  </mesh>
+                  <mesh position={[0.42, -0.012, 0]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.016, 0.016, 0.008, 10]} />
+                  </mesh>
+                </group>
+                {/* 5 Recessed Warm LED Spots along 2nd-floor Loft Ceiling (cleanly flanking partition wall, 100% cutaway-clipped!) */}
+                {[
+                  [-2.5, -0.6],
+                  [-0.25, -0.6],
+                  [1.6, 0.9],
+                  [2.6, -0.6],
+                  [2.6, 1.0],
+                ].map(([lx, lz], li) => (
+                  <group key={`l2spot-${li}`} position={[lx, 5.344, lz]}>
+                    <mesh geometry={SHARED_INTERIOR_GEOMS.ledTrim} material={mats.trimWhite} />
+                    <mesh position={[0, -0.006, 0]} geometry={SHARED_INTERIOR_GEOMS.ledBulb} material={mats.warmLed} />
+                  </group>
                 ))}
-                <mesh position={[4.52, 3.14, 0]} material={mats.drywall} receiveShadow>
-                  <boxGeometry args={[0.025, 0.68, 1.32]} />
+                {/* 2nd-Floor Balanced-Ventilation Supply Ceiling Diffuser Valves (Tilluftsventiler Ø125, TEK17 § 13-2) */}
+                {[
+                  [-2.4, -1.35],
+                  [2.35, -1.25],
+                ].map(([vx, vz], vi) => (
+                  <mesh key={`v2diff-${vi}`} position={[vx, 5.335, vz]} material={mats.trimWhite}>
+                    <cylinderGeometry args={[0.095, 0.075, 0.032, 16]} />
+                  </mesh>
+                ))}
+                {/* Exact polygonal 2nd-floor West & East interior gable drywall (flush along 34° skråhimling & escape windows — zero gaps or roof poke-through!) */}
+                <mesh
+                  position={[4.525, 0, 0]}
+                  rotation={[0, -Math.PI / 2, 0]}
+                  geometry={gableDrywallGeom}
+                  material={mats.drywall}
+                  receiveShadow
+                />
+                <mesh
+                  position={[-4.525, 0, 0]}
+                  rotation={[0, Math.PI / 2, 0]}
+                  geometry={gableDrywallGeom}
+                  material={mats.drywall}
+                  receiveShadow
+                />
+                {/* Crisp Interior White Window Casings (Gerikter) & Slim White Norwegian Panel Heaters (Panelovner 800W) under BOTH 2nd-Floor Escape Windows! */}
+                {[-4.495, 4.495].map((gx, gi) => {
+                  const inward = gi === 0 ? 1 : -1;
+                  return (
+                    <group key={`g2win-trim-${gi}`}>
+                      {/* Top, bottom & side white interior window casing trims */}
+                      <mesh position={[gx, 4.74, 0]} material={mats.trimWhite}>
+                        <boxGeometry args={[0.022, 0.075, 1.28]} />
+                      </mesh>
+                      <mesh position={[gx, 3.44, 0]} material={mats.trimWhite}>
+                        <boxGeometry args={[0.022, 0.075, 1.28]} />
+                      </mesh>
+                      <mesh position={[gx, 4.09, -0.6]} material={mats.trimWhite}>
+                        <boxGeometry args={[0.022, 1.3, 0.075]} />
+                      </mesh>
+                      <mesh position={[gx, 4.09, 0.6]} material={mats.trimWhite}>
+                        <boxGeometry args={[0.022, 1.3, 0.075]} />
+                      </mesh>
+                      {/* Slim wall-mounted white Norwegian electric panel heater (Panelovn) preventing cold downdraft below escape window */}
+                      <group position={[gx + inward * 0.045, 3.12, 0]}>
+                        <mesh material={mats.trimWhite} castShadow>
+                          <boxGeometry args={[0.055, 0.34, 0.88]} />
+                        </mesh>
+                        <mesh position={[inward * 0.028, 0.12, 0.34]} material={mats.windowFrame}>
+                          <boxGeometry args={[0.008, 0.04, 0.08]} />
+                        </mesh>
+                      </group>
+                    </group>
+                  );
+                })}
+                {/* Enclosed White Gypsum Technical Chase (Teknisk sjakt) trimmed cleanly BELOW 34° rear roof slope (top Y=4.29 < skråhimling 4.31 m!) */}
+                <mesh position={[-1.06, 3.55, -3.15]} material={mats.drywall} castShadow receiveShadow>
+                  <boxGeometry args={[0.72, 1.48, 0.44]} />
                 </mesh>
-                <mesh position={[4.52, 5.02, 0]} material={mats.drywall} receiveShadow>
-                  <boxGeometry args={[0.025, 0.62, 1.32]} />
-                </mesh>
-                {/* Enclosed White Gypsum Ventilation Chase (Ventilasjonssjakt) boxing in 2nd-floor vertical spiro ducts! */}
-                <mesh position={[-1.1, 3.72, -3.15]} material={mats.drywall} castShadow receiveShadow>
-                  <boxGeometry args={[0.56, 1.88, 0.44]} />
-                </mesh>
-                {/* 2nd-Floor Nordic Master Bedroom Vignette (Oak Bed, Crisp Duvet, Nightstand + Warm Lamp & Wardrobe) */}
-                <group position={[2.35, 2.82, -1.55]}>
+                {/* Built-in White Knee-Wall Storage Cupboards (Kneveggskap / Kottdører) along North-West Rear Knee Wall */}
+                <group name="knevegg-storage-cupboards" position={[-2.35, 2.82, -3.59]}>
+                  {[-0.56, 0, 0.56].map((cx, ci) => (
+                    <group key={`kott-${ci}`} position={[cx, 0.58, 0]}>
+                      <mesh material={mats.trimWhite} receiveShadow>
+                        <boxGeometry args={[0.52, 1.06, 0.032]} />
+                      </mesh>
+                      <mesh position={[0.19, 0.02, 0.024]} material={mats.boltSteel}>
+                        <sphereGeometry args={[0.016, 8, 8]} />
+                      </mesh>
+                    </group>
+                  ))}
+                </group>
+                {/* 2nd-Floor Cozy Norwegian Loftstue (Woven Rug, 2-Seater Lounge Sofa, Round Oak Table + Warm Lamp & Low Bookcase!) */}
+                <group name="second-floor-loftstue" position={[-2.85, 2.82, -1.55]}>
+                  {/* Soft wool area rug */}
+                  <mesh position={[0, 0.005, 0]} material={mats.rugFabric} receiveShadow>
+                    <boxGeometry args={[2.05, 0.012, 1.82]} />
+                  </mesh>
+                  {/* Compact Scandinavian 2-seater lounge sofa facing East (+X) */}
+                  <group position={[-0.62, 0.02, -0.1]}>
+                    <mesh position={[0, 0.22, 0]} material={mats.sofaFabric} castShadow receiveShadow>
+                      <boxGeometry args={[0.72, 0.3, 1.36]} />
+                    </mesh>
+                    <mesh position={[-0.27, 0.52, 0]} material={mats.sofaFabric} castShadow>
+                      <boxGeometry args={[0.18, 0.38, 1.36]} />
+                    </mesh>
+                    <mesh position={[0, 0.38, -0.62]} material={mats.sofaFabric} castShadow>
+                      <boxGeometry args={[0.72, 0.28, 0.12]} />
+                    </mesh>
+                    <mesh position={[0, 0.38, 0.62]} material={mats.sofaFabric} castShadow>
+                      <boxGeometry args={[0.72, 0.28, 0.12]} />
+                    </mesh>
+                  </group>
+                  {/* Round Scandinavian oak lounge table + glowing warm ceramic lamp */}
+                  <group position={[0.25, 0, -0.1]}>
+                    <mesh position={[0, 0.44, 0]} material={mats.oakStair} castShadow receiveShadow>
+                      <cylinderGeometry args={[0.35, 0.35, 0.034, 18]} />
+                    </mesh>
+                    <mesh position={[0, 0.22, 0]} material={mats.windowFrame}>
+                      <cylinderGeometry args={[0.035, 0.045, 0.42, 10]} />
+                    </mesh>
+                    <mesh position={[0, 0.018, 0]} material={mats.windowFrame}>
+                      <cylinderGeometry args={[0.18, 0.18, 0.022, 14]} />
+                    </mesh>
+                    <mesh position={[0.06, 0.55, -0.05]} material={mats.warmLed}>
+                      <cylinderGeometry args={[0.07, 0.095, 0.17, 12]} />
+                    </mesh>
+                  </group>
+                  {/* Low oak bookcase tucked cleanly under North-West knee wall with colorful books */}
+                  <group position={[-0.98, 0, -1.78]}>
+                    <mesh position={[0, 0.48, 0]} material={mats.oakStair} castShadow receiveShadow>
+                      <boxGeometry args={[0.96, 0.96, 0.3]} />
+                    </mesh>
+                    {[-0.3, -0.1, 0.12, 0.3].map((bx, bi) => (
+                      <mesh
+                        key={`bk-${bi}`}
+                        position={[bx, 0.72, 0.04]}
+                        material={bi % 3 === 0 ? mats.pexBlue : bi % 3 === 1 ? mats.plantLeaf : mats.pexRed}
+                      >
+                        <boxGeometry args={[0.12, 0.22, 0.2]} />
+                      </mesh>
+                    ))}
+                  </group>
+                </group>
+                {/* 2nd-Floor Nordic Master Bedroom Vignette (shifted cleanly 23 cm East of chimney — zero rug/nightstand overlap & clean wardrobe clearance!) */}
+                <group position={[2.58, 2.824, -1.62]}>
+                  {/* Soft wool bedroom area rug under bed (left edge X=1.46 > chimney right face X=1.42!) */}
+                  <mesh position={[0, 0.005, 0.12]} material={mats.rugFabric} receiveShadow>
+                    <boxGeometry args={[2.22, 0.012, 2.28]} />
+                  </mesh>
                   {/* Oak bed frame */}
                   <mesh position={[0, 0.16, 0]} material={mats.oakStair} castShadow receiveShadow>
-                    <boxGeometry args={[1.72, 0.24, 2.1]} />
+                    <boxGeometry args={[1.68, 0.24, 2.06]} />
                   </mesh>
                   {/* Headboard */}
-                  <mesh position={[0, 0.56, -1.0]} material={mats.oakStair} castShadow>
-                    <boxGeometry args={[1.76, 0.72, 0.08]} />
+                  <mesh position={[0, 0.56, -0.98]} material={mats.oakStair} castShadow>
+                    <boxGeometry args={[1.72, 0.72, 0.08]} />
                   </mesh>
-                  {/* White Nordic duvet & slate pillows */}
+                  {/* White Nordic duvet, folded slate throw blanket (pledd) & slate pillows */}
                   <mesh position={[0, 0.34, 0.12]} material={mats.trimWhite} castShadow>
-                    <boxGeometry args={[1.64, 0.18, 1.72]} />
+                    <boxGeometry args={[1.6, 0.18, 1.68]} />
                   </mesh>
-                  <mesh position={[-0.4, 0.42, -0.78]} material={mats.windowFrame}>
-                    <boxGeometry args={[0.62, 0.14, 0.34]} />
+                  <mesh position={[0, 0.355, 0.72]} material={mats.sofaFabric}>
+                    <boxGeometry args={[1.64, 0.17, 0.44]} />
                   </mesh>
-                  <mesh position={[0.4, 0.42, -0.78]} material={mats.windowFrame}>
-                    <boxGeometry args={[0.62, 0.14, 0.34]} />
+                  <mesh position={[-0.38, 0.42, -0.76]} material={mats.windowFrame}>
+                    <boxGeometry args={[0.6, 0.14, 0.34]} />
                   </mesh>
-                  {/* Oak nightstand & glowing warm bedside lamp */}
-                  <mesh position={[-1.16, 0.26, -0.75]} material={mats.oakStair} castShadow>
-                    <boxGeometry args={[0.44, 0.5, 0.4]} />
+                  <mesh position={[0.38, 0.42, -0.76]} material={mats.windowFrame}>
+                    <boxGeometry args={[0.6, 0.14, 0.34]} />
                   </mesh>
-                  <mesh position={[-1.16, 0.65, -0.75]} material={mats.warmLed}>
-                    <cylinderGeometry args={[0.09, 0.12, 0.2, 12]} />
+                  {/* Twin matching oak nightstands & glowing warm bedside lamps cleanly flanking bed */}
+                  {[-1.1, 1.1].map((nx, ni) => (
+                    <group key={`ns-${ni}`} position={[nx, 0, -0.74]}>
+                      <mesh position={[0, 0.26, 0]} material={mats.oakStair} castShadow>
+                        <boxGeometry args={[0.4, 0.5, 0.38]} />
+                      </mesh>
+                      <mesh position={[0, 0.65, 0]} material={mats.warmLed}>
+                        <cylinderGeometry args={[0.09, 0.12, 0.2, 12]} />
+                      </mesh>
+                    </group>
+                  ))}
+                  {/* 2-Door White Scandinavian Wardrobe (Garderobeskap) flush on East wall, 39 cm BELOW 34° sloped ceiling & 35 cm clear of East window! */}
+                  <group position={[1.64, 0.92, 0.0]}>
+                    <mesh material={mats.trimWhite} castShadow>
+                      <boxGeometry args={[0.52, 1.84, 1.3]} />
+                    </mesh>
+                    {/* Recessed center door seam & twin brushed-steel vertical handles */}
+                    <mesh position={[-0.263, 0, 0]} material={mats.windowFrame}>
+                      <boxGeometry args={[0.008, 1.78, 0.012]} />
+                    </mesh>
+                    <mesh position={[-0.275, 0.04, -0.07]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.016, 0.26, 0.016]} />
+                    </mesh>
+                    <mesh position={[-0.275, 0.04, 0.07]} material={mats.boltSteel}>
+                      <boxGeometry args={[0.016, 0.26, 0.016]} />
+                    </mesh>
+                  </group>
+                  {/* Minimalist Framed Nordic Artwork centered above Oak Headboard on rear knee wall */}
+                  <group position={[0, 1.08, -1.99]}>
+                    <mesh material={mats.windowFrame}>
+                      <boxGeometry args={[0.78, 0.52, 0.024]} />
+                    </mesh>
+                    <mesh position={[0, 0, 0.014]} material={mats.trimWhite}>
+                      <boxGeometry args={[0.7, 0.44, 0.008]} />
+                    </mesh>
+                    <mesh position={[-0.1, -0.04, 0.02]} material={mats.plantLeaf}>
+                      <boxGeometry args={[0.36, 0.22, 0.004]} />
+                    </mesh>
+                    <mesh position={[0.14, 0.06, 0.022]} material={mats.sofaFabric}>
+                      <circleGeometry args={[0.09, 18]} />
+                    </mesh>
+                  </group>
+                </group>
+                {/* 2nd-Floor Compact Nordic Home-Office Desk & Chair by East Gable Window */}
+                <group position={[3.85, 2.82, 0.95]}>
+                  <mesh position={[0, 0.72, 0]} material={mats.oakStair} castShadow receiveShadow>
+                    <boxGeometry args={[0.64, 0.036, 1.18]} />
                   </mesh>
-                  {/* White Scandinavian wardrobe (Garderobeskap) */}
-                  <mesh position={[1.45, 1.0, -0.45]} material={mats.trimWhite} castShadow>
-                    <boxGeometry args={[0.56, 2.0, 1.55]} />
+                  {[
+                    [-0.26, -0.52],
+                    [0.26, -0.52],
+                    [-0.26, 0.52],
+                    [0.26, 0.52],
+                  ].map(([dx, dz], di) => (
+                    <mesh key={`dl-${di}`} position={[dx, 0.36, dz]} material={mats.windowFrame}>
+                      <boxGeometry args={[0.032, 0.72, 0.032]} />
+                    </mesh>
+                  ))}
+                  {/* Slim silver laptop, white ceramic mug & mini potted succulent on desk */}
+                  <mesh position={[0.02, 0.75, 0]} material={mats.galvanizedSteel}>
+                    <boxGeometry args={[0.24, 0.015, 0.34]} />
+                  </mesh>
+                  <mesh position={[0.13, 0.85, 0]} rotation={[0, 0, -0.18]} material={mats.windowFrame}>
+                    <boxGeometry args={[0.012, 0.21, 0.34]} />
+                  </mesh>
+                  <mesh position={[-0.08, 0.78, 0.34]} material={mats.trimWhite}>
+                    <cylinderGeometry args={[0.035, 0.032, 0.085, 10]} />
+                  </mesh>
+                  <group position={[0.12, 0.74, -0.4]}>
+                    <mesh position={[0, 0.055, 0]} material={mats.trimWhite}>
+                      <cylinderGeometry args={[0.055, 0.044, 0.11, 10]} />
+                    </mesh>
+                    <mesh position={[0, 0.145, 0]} material={mats.plantLeaf}>
+                      <dodecahedronGeometry args={[0.075, 1]} />
+                    </mesh>
+                  </group>
+                  {/* Oak office chair */}
+                  <group position={[-0.45, 0, 0]}>
+                    <mesh position={[0, 0.44, 0]} material={mats.sofaFabric} castShadow>
+                      <boxGeometry args={[0.42, 0.05, 0.42]} />
+                    </mesh>
+                    <mesh position={[-0.19, 0.66, 0]} material={mats.sofaFabric} castShadow>
+                      <boxGeometry args={[0.05, 0.4, 0.42]} />
+                    </mesh>
+                    <mesh position={[0, 0.22, 0]} material={mats.windowFrame}>
+                      <cylinderGeometry args={[0.028, 0.028, 0.42, 10]} />
+                    </mesh>
+                    <mesh position={[0, 0.02, 0]} material={mats.windowFrame}>
+                      <cylinderGeometry args={[0.2, 0.2, 0.025, 12]} />
+                    </mesh>
+                  </group>
+                </group>
+              </group>
+              {/* Compact Scandinavian Hallway Shoe Bench & Wall Coat Rail along finished West entry wall (clear of stairs & HC circle!) */}
+              <group name="scandi-hallway-bench" position={[-4.24, 0.03, 2.85]}>
+                <mesh position={[0, 0.44, 0]} material={mats.oakStair} castShadow receiveShadow>
+                  <boxGeometry args={[0.38, 0.038, 1.05]} />
+                </mesh>
+                <mesh position={[0, 0.16, 0]} material={mats.galvanizedSteel}>
+                  <boxGeometry args={[0.32, 0.02, 0.96]} />
+                </mesh>
+                {[
+                  [-0.15, -0.46],
+                  [0.15, -0.46],
+                  [-0.15, 0.46],
+                  [0.15, 0.46],
+                ].map(([bx, bz], bi) => (
+                  <mesh key={`hbl-${bi}`} position={[bx, 0.22, bz]} geometry={SHARED_INTERIOR_GEOMS.chairLeg} material={mats.windowFrame} />
+                ))}
+                {/* Oak wall coat rail + 4 matte-black pegs */}
+                <mesh position={[-0.22, 1.58, 0]} material={mats.oakStair}>
+                  <boxGeometry args={[0.024, 0.08, 0.92]} />
+                </mesh>
+                {[-0.32, -0.11, 0.11, 0.32].map((pz, pi) => (
+                  <mesh key={`peg-${pi}`} position={[-0.18, 1.58, pz]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
+                    <cylinderGeometry args={[0.012, 0.012, 0.055, 8]} />
+                  </mesh>
+                ))}
+              </group>
+              {/* Scandinavian Oak Dining Area (Spisebord m/4 stoler & pendellampe) cleanly situated between kitchen & living zone */}
+              <group name="scandi-dining-vignette" position={[3.18, 0.03, -1.68]}>
+                {/* Solid oak dining tabletop */}
+                <mesh position={[0, 0.74, 0]} material={mats.oakStair} castShadow receiveShadow>
+                  <boxGeometry args={[1.24, 0.04, 0.76]} />
+                </mesh>
+                {[
+                  [-0.54, -0.31],
+                  [0.54, -0.31],
+                  [-0.54, 0.31],
+                  [0.54, 0.31],
+                ].map(([dx, dz], di) => (
+                  <mesh key={`dtl-${di}`} position={[dx, 0.36, dz]} geometry={SHARED_INTERIOR_GEOMS.diningLeg} material={mats.oakStair} castShadow />
+                ))}
+                {/* 4 Scandinavian dining chairs tucked cleanly on North & South sides */}
+                {[
+                  { x: -0.32, z: -0.44, rotY: 0 },
+                  { x: 0.32, z: -0.44, rotY: 0 },
+                  { x: -0.32, z: 0.44, rotY: Math.PI },
+                  { x: 0.32, z: 0.44, rotY: Math.PI },
+                ].map((ch, ci) => (
+                  <group key={`dch-${ci}`} position={[ch.x, 0, ch.z]} rotation={[0, ch.rotY, 0]}>
+                    <mesh position={[0, 0.45, 0]} geometry={SHARED_INTERIOR_GEOMS.chairSeat} material={mats.oakStair} castShadow />
+                    <mesh position={[0, 0.65, -0.18]} geometry={SHARED_INTERIOR_GEOMS.chairBack} material={mats.sofaFabric} castShadow />
+                    {[
+                      [-0.16, -0.16],
+                      [0.16, -0.16],
+                      [-0.16, 0.16],
+                      [0.16, 0.16],
+                    ].map(([lx, lz], li) => (
+                      <mesh key={li} position={[lx, 0.22, lz]} geometry={SHARED_INTERIOR_GEOMS.chairLeg} material={mats.oakStair} />
+                    ))}
+                  </group>
+                ))}
+                {/* Matte-black dining pendant lamp hanging from 1st-floor gypsum ceiling (cutaway-clipped!) */}
+                <group position={[0, 2.02, 0]}>
+                  <mesh position={[0, 0.24, 0]} material={mats.stoveIron}>
+                    <cylinderGeometry args={[0.006, 0.006, 0.48, 6]} />
+                  </mesh>
+                  <mesh material={mats.stoveIron} castShadow>
+                    <coneGeometry args={[0.2, 0.14, 16, 1, true]} />
+                  </mesh>
+                  <mesh position={[0, -0.035, 0]} material={mats.warmLed}>
+                    <sphereGeometry args={[0.045, 10, 10]} />
                   </mesh>
                 </group>
               </group>
@@ -823,10 +1416,19 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0, 0.005, 0]} material={mats.rugFabric} receiveShadow>
                   <boxGeometry args={[2.3, 0.012, 1.7]} />
                 </mesh>
-                {/* Oak Scandinavian coffee table */}
+                {/* Oak Scandinavian coffee table with decorative book stack & ceramic candle */}
                 <group position={[-0.3, 0.22, -0.25]}>
                   <mesh position={[0, 0.2, 0]} material={mats.oakStair} castShadow receiveShadow>
                     <boxGeometry args={[1.05, 0.038, 0.62]} />
+                  </mesh>
+                  <mesh position={[-0.18, 0.235, 0.04]} rotation={[0, 0.18, 0]} material={mats.trimWhite}>
+                    <boxGeometry args={[0.26, 0.03, 0.19]} />
+                  </mesh>
+                  <mesh position={[0.22, 0.255, -0.06]} material={mats.trimWhite}>
+                    <cylinderGeometry args={[0.042, 0.042, 0.075, 10]} />
+                  </mesh>
+                  <mesh position={[0.22, 0.3, -0.06]} material={mats.warmLed}>
+                    <sphereGeometry args={[0.018, 8, 8]} />
                   </mesh>
                   {[
                     [-0.44, -0.24],
@@ -839,7 +1441,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     </mesh>
                   ))}
                 </group>
-                {/* Modern 3-seater Nordic fabric sofa */}
+                {/* Modern 3-seater Nordic fabric sofa with soft accent cushions */}
                 <group position={[0.45, 0.02, 0.32]} rotation={[0, -0.45, 0]}>
                   <mesh position={[0, 0.24, 0]} material={mats.sofaFabric} castShadow receiveShadow>
                     <boxGeometry args={[1.85, 0.34, 0.78]} />
@@ -852,6 +1454,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   </mesh>
                   <mesh position={[0.86, 0.42, 0]} material={mats.sofaFabric} castShadow>
                     <boxGeometry args={[0.14, 0.32, 0.78]} />
+                  </mesh>
+                  {/* Soft Scandinavian accent throw pillows */}
+                  <mesh position={[-0.58, 0.5, 0.1]} rotation={[-0.22, 0.15, 0.08]} material={mats.rugFabric} castShadow>
+                    <boxGeometry args={[0.34, 0.28, 0.11]} />
+                  </mesh>
+                  <mesh position={[0.56, 0.5, 0.1]} rotation={[-0.22, -0.18, -0.08]} material={mats.plantLeaf} castShadow>
+                    <boxGeometry args={[0.34, 0.28, 0.11]} />
                   </mesh>
                 </group>
                 {/* Nordic Matte-Black Dome Pendant Lamp hanging over Living Room Coffee Table */}
@@ -914,6 +1523,34 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.42, 0.55, 0]} material={mats.stoveIron} castShadow>
                   <boxGeometry args={[0.48, 1.05, 0.44]} />
                 </mesh>
+                {/* Matte-Black Ø150 Steel Flue Pipe (Røykrør), 90° Elbow & Chimney Rosette connecting Stove -> Elementpipe! */}
+                <mesh position={[0.42, 1.28, 0]} material={mats.stoveIron} castShadow>
+                  <cylinderGeometry args={[0.074, 0.074, 0.44, 14]} />
+                </mesh>
+                <mesh position={[0.42, 1.49, 0]} material={mats.stoveIron}>
+                  <sphereGeometry args={[0.076, 12, 12]} />
+                </mesh>
+                <mesh position={[0.31, 1.49, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.stoveIron} castShadow>
+                  <cylinderGeometry args={[0.074, 0.074, 0.24, 14]} />
+                </mesh>
+                <mesh position={[0.226, 1.49, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.roofMetal}>
+                  <cylinderGeometry args={[0.105, 0.105, 0.018, 16]} />
+                </mesh>
+                {/* Galvanized Ø100 External Fresh Combustion Air Duct (Friskluftskanal, TEK17 § 14-4) routed visibly from stove side to floor collar */}
+                <group name="stove-fresh-air-duct">
+                  <mesh position={[0.3, 0.16, 0.24]} rotation={[Math.PI / 2, 0, 0]} material={mats.galvanizedSteel}>
+                    <cylinderGeometry args={[0.042, 0.042, 0.16, 12]} />
+                  </mesh>
+                  <mesh position={[0.3, 0.16, 0.32]} material={mats.galvanizedSteel}>
+                    <sphereGeometry args={[0.044, 10, 10]} />
+                  </mesh>
+                  <mesh position={[0.3, 0.08, 0.32]} material={mats.galvanizedSteel}>
+                    <cylinderGeometry args={[0.042, 0.042, 0.16, 12]} />
+                  </mesh>
+                  <mesh position={[0.3, 0.022, 0.32]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.068, 0.068, 0.014, 14]} />
+                  </mesh>
+                </group>
                 {/* Brushed Steel Stove Door Frame & Handle */}
                 <mesh position={[0.662, 0.58, 0]} material={mats.galvanizedSteel}>
                   <boxGeometry args={[0.014, 0.4, 0.32]} />
@@ -932,13 +1569,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 ))}
                 <mesh position={[0.58, 0.015, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.95, 0.012, 0.85]} />
-                </mesh>
-                {/* Insulated Flue Pipe + Chimney Collar Ring */}
-                <mesh position={[0.22, 0.92, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.stoveIron}>
-                  <cylinderGeometry args={[0.075, 0.075, 0.3, 12]} />
-                </mesh>
-                <mesh position={[0.22, 0.92, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel}>
-                  <cylinderGeometry args={[0.095, 0.095, 0.024, 14]} />
                 </mesh>
               </group>
             </BuildPhaseWindow>
@@ -990,6 +1620,12 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[-2.42, 2.32, 1.9]} rotation={[0, 0, -0.84]} material={mats.oakStair} castShadow>
                   <boxGeometry args={[3.45, 0.055, 0.06]} />
                 </mesh>
+                {/* Solid Oak Bottom Stair Newel Posts (Meglerstolper) anchoring handrails cleanly to 1st-floor parquet */}
+                {[0.9, 1.9].map((nz, ni) => (
+                  <mesh key={`bnewel-${ni}`} position={[-1.27, 0.56, nz]} material={mats.oakStair} castShadow>
+                    <boxGeometry args={[0.082, 1.06, 0.082]} />
+                  </mesh>
+                ))}
                 {/* 2nd-floor Gallery Guardrail: Oak top handrail, bottom shoe rails, corner newel posts & ≤100mm balusters */}
                 <mesh position={[-2.4, 3.78, 0.42]} material={mats.oakStair} castShadow>
                   <boxGeometry args={[2.46, 0.055, 0.068]} />
@@ -1032,23 +1668,19 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
           <group name="step-16-tek17-overlays">
             {/* 16.1 Finished Landscaped Backfill (300 mm plinth reveal) + Grounded 1:15 Ramp & Handrail + East Terrace */}
             <BuildPhaseWindow start={0.0} end={0.4} active={anim16} style="drop" distance={0.28}>
-              {/* Backfilled compacted gravel apron & finished perimeter grading (Y = -0.38 m -> crisp 35 cm sokkel!) */}
+              {/* Backfilled compacted gravel apron & finished perimeter grading (Y = -0.38 m -> crisp 35 cm sokkel, 100% pooled & cutaway-clipped!) */}
               <group name="finished-backfill-grade">
-                <mesh position={[0, -0.62, 5.15]} receiveShadow>
+                <mesh position={[0, -0.62, 5.15]} material={mats.backfillGravel} receiveShadow>
                   <boxGeometry args={[12.6, 0.48, 2.5]} />
-                  <meshStandardMaterial color="#878d96" roughness={0.94} />
                 </mesh>
-                <mesh position={[0, -0.62, -5.05]} receiveShadow>
+                <mesh position={[0, -0.62, -5.05]} material={mats.backfillGrass} receiveShadow>
                   <boxGeometry args={[12.6, 0.48, 2.3]} />
-                  <meshStandardMaterial color="#58744e" roughness={0.95} />
                 </mesh>
-                <mesh position={[6.15, -0.62, 0]} receiveShadow>
+                <mesh position={[6.15, -0.62, 0]} material={mats.backfillGrass} receiveShadow>
                   <boxGeometry args={[2.5, 0.48, 8.2]} />
-                  <meshStandardMaterial color="#58744e" roughness={0.95} />
                 </mesh>
-                <mesh position={[-6.15, -0.62, 0]} receiveShadow>
+                <mesh position={[-6.15, -0.62, 0]} material={mats.backfillGrass} receiveShadow>
                   <boxGeometry args={[2.5, 0.48, 8.2]} />
-                  <meshStandardMaterial color="#58744e" roughness={0.95} />
                 </mesh>
               </group>
               <group position={[-1.2, 0, 4.75]}>
@@ -1099,7 +1731,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.07, 2.24, 0.07]} />
                 </mesh>
                 {/* Crisp Brushed Anthracite House Number Plaque («17») beside entrance */}
-                <HouseNumberPlaque position={[0.88, 1.65, -0.76]} />
+                <HouseNumberPlaque position={[0.88, 1.65, -0.76]} mats={mats} />
               </group>
               {/* Sunny East Impregnated Timber Terrace Deck (28×120 mm) + Wooden Railing + Nordic Patio Set */}
               <group name="east-timber-terrace" position={[6.18, -0.08, 0.0]}>
@@ -1227,7 +1859,24 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   )}
                 </React.Fragment>
               ))}
-              {/* Norwegian Anthracite Mailbox (Postkasse) by the driveway */}
+              {/* Concrete Downspout Splash Diverter Blocks (Utkasterstein / betongrenne, TEK17 § 13-11) under BOTH downspouts */}
+              {[
+                { x: 4.92, z: 4.38, rotX: 0.08 },
+                { x: -4.92, z: -4.38, rotX: -0.08 },
+              ].map((sb, sbi) => (
+                <group key={`splash-${sbi}`} position={[sb.x, -0.35, sb.z]} rotation={[sb.rotX, 0, 0]}>
+                  <mesh material={mats.concrete} castShadow receiveShadow>
+                    <boxGeometry args={[0.24, 0.06, 0.54]} />
+                  </mesh>
+                  <mesh position={[-0.095, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.045, 0.04, 0.54]} />
+                  </mesh>
+                  <mesh position={[0.095, 0.032, 0]} material={mats.concrete}>
+                    <boxGeometry args={[0.045, 0.04, 0.54]} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Norwegian Anthracite Mailbox (Postkasse) & Covered Timber Waste-Bin Shelter (Søppelskur) by Driveway */}
               <group position={[-2.95, -0.86, 8.1]}>
                 <mesh position={[0, 0.62, 0]} material={mats.impregnatedWood} castShadow>
                   <boxGeometry args={[0.09, 1.24, 0.09]} />
@@ -1235,6 +1884,37 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0, 1.28, 0.06]} material={mats.roofMetal} castShadow>
                   <boxGeometry args={[0.28, 0.36, 0.2]} />
                 </mesh>
+              </group>
+              <group name="waste-bin-shelter" position={[-4.95, -0.86, 7.6]} rotation={[0, 0.12, 0]}>
+                {/* Impregnated slatted side walls, back & sloped metal roof */}
+                {[-0.78, 0.78].map((wx, wi) => (
+                  <mesh key={`wsw-${wi}`} position={[wx, 0.62, 0]} material={mats.impregnatedWood} castShadow>
+                    <boxGeometry args={[0.06, 1.24, 0.88]} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 0.62, -0.42]} material={mats.impregnatedWood} castShadow>
+                  <boxGeometry args={[1.6, 1.24, 0.06]} />
+                </mesh>
+                <mesh position={[0, 1.28, 0.04]} rotation={[0.14, 0, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[1.76, 0.05, 1.06]} />
+                </mesh>
+                {/* 2 Norwegian Recycling Bins (Anthracite Restavfall + Blue Papir) */}
+                <group position={[-0.36, 0.48, 0.04]}>
+                  <mesh material={mats.windowFrame} castShadow>
+                    <boxGeometry args={[0.52, 0.92, 0.56]} />
+                  </mesh>
+                  <mesh position={[0, 0.48, 0]} material={mats.roofMetal}>
+                    <boxGeometry args={[0.56, 0.06, 0.6]} />
+                  </mesh>
+                </group>
+                <group position={[0.36, 0.48, 0.04]}>
+                  <mesh material={mats.windowFrame} castShadow>
+                    <boxGeometry args={[0.52, 0.92, 0.56]} />
+                  </mesh>
+                  <mesh position={[0, 0.48, 0]} material={mats.pexBlue}>
+                    <boxGeometry args={[0.56, 0.06, 0.6]} />
+                  </mesh>
+                </group>
               </group>
               {/* Covered Norwegian Birch Firewood Rack (Vedstabel m/tak) neatly stacked along sheltered West wall */}
               <group name="birch-firewood-rack" position={[-5.35, -0.38, 0.55]}>
@@ -1283,10 +1963,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.26, 0.22, 0.05]} material={mats.windowFrame}>
                   <boxGeometry args={[0.16, 0.22, 0.04]} />
                 </mesh>
-                {/* Glowing digital manometer screen (50.0 Pa / 0.48 h⁻¹) */}
-                <mesh position={[0.26, 0.25, 0.074]}>
+                {/* Glowing digital manometer screen (50.0 Pa / 0.48 h⁻¹, cutaway-clipped!) */}
+                <mesh position={[0.26, 0.25, 0.074]} material={mats.greenLed}>
                   <boxGeometry args={[0.11, 0.075, 0.004]} />
-                  <meshStandardMaterial color="#34d399" emissive="#10b981" emissiveIntensity={1.6} />
                 </mesh>
               </group>
             </BuildPhaseWindow>
@@ -1299,7 +1978,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
                   <ringGeometry args={[0.71, 0.76, 40]} />
-                  <meshBasicMaterial color="#34d399" side={2} />
+                  <meshBasicMaterial color="#34d399" side={2} clippingPlanes={mats.tek17Circle.clippingPlanes} />
                 </mesh>
               </group>
               <group position={[-3.15, 0.07, -2.2]}>
@@ -1308,7 +1987,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
                   <ringGeometry args={[0.71, 0.76, 40]} />
-                  <meshBasicMaterial color="#34d399" side={2} />
+                  <meshBasicMaterial color="#34d399" side={2} clippingPlanes={mats.tek17Circle.clippingPlanes} />
                 </mesh>
               </group>
             </BuildPhaseWindow>

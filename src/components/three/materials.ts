@@ -413,6 +413,8 @@ export interface HouseMaterialBank {
   greenLed: THREE.MeshStandardMaterial;
   tek17Circle: THREE.MeshStandardMaterial;
   blowerDoorRed: THREE.MeshStandardMaterial;
+  backfillGravel: THREE.MeshStandardMaterial;
+  backfillGrass: THREE.MeshStandardMaterial;
   all: THREE.Material[];
 }
 
@@ -505,10 +507,12 @@ export function createHouseMaterials(): HouseMaterialBank {
       envMapIntensity: 1.8,
     }),
     mirrorGlass: new THREE.MeshStandardMaterial({
-      color: '#dde6ef',
-      metalness: 0.92,
-      roughness: 0.06,
-      envMapIntensity: 2.0,
+      color: '#e8eff7',
+      metalness: 0.55,
+      roughness: 0.08,
+      emissive: '#dbeafe',
+      emissiveIntensity: 0.14,
+      envMapIntensity: 1.8,
     }),
     doorWood: new THREE.MeshStandardMaterial({ color: '#283546', roughness: 0.46 }),
     insulation: new THREE.MeshStandardMaterial({ map: insulTex, bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.95 }),
@@ -586,6 +590,8 @@ export function createHouseMaterials(): HouseMaterialBank {
       side: THREE.DoubleSide,
     }),
     blowerDoorRed: new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.55 }),
+    backfillGravel: new THREE.MeshStandardMaterial({ color: '#878d96', roughness: 0.94 }),
+    backfillGrass: new THREE.MeshStandardMaterial({ color: '#58744e', roughness: 0.95 }),
   };
 
   return {
