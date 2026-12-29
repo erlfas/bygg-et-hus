@@ -56,10 +56,10 @@ export const HOUSE_STEP_MICRO_PHASES: Record<number, StepMicroPhase[]> = {
     { label: '3. Vindavstivning (diagonalbånd)', trade: 'Tømrer', start: 0.88, end: 1.0 },
   ],
   9: [
-    { label: '1. Diffusjonsåpent undertak', trade: 'Tømrer', start: 0.0, end: 0.24 },
-    { label: '2. 36×48 sløyfer & taklekter', trade: 'Tømrer', start: 0.24, end: 0.54 },
-    { label: '3. Betongtakstein, møne & renner', trade: 'Tømrer', start: 0.54, end: 0.82 },
-    { label: '4. Snøfangere (§ 10-3) & takstige', trade: 'Snekker', start: 0.82, end: 1.0 },
+    { label: '1. Diffusjonsåpent undertak & tape', trade: 'Tømrer', start: 0.0, end: 0.22 },
+    { label: '2. Sløyfer, takfotbeslag, fuglebånd & lekter', trade: 'Tømrer', start: 0.22, end: 0.52 },
+    { label: '3. Takstein (rad for rad), mønebånd & renner', trade: 'Tømrer', start: 0.52, end: 0.84 },
+    { label: '4. Snøfangere (§ 10-3), takstige & feiebro', trade: 'Snekker', start: 0.84, end: 1.0 },
   ],
   10: [
     { label: '1. 9 mm GU-X vindsperre & tape', trade: 'Tømrer', start: 0.0, end: 0.34 },
@@ -68,9 +68,10 @@ export const HOUSE_STEP_MICRO_PHASES: Record<number, StepMicroPhase[]> = {
     { label: '4. Stående kledning & hjørnekasser', trade: 'Snekker', start: 0.72, end: 1.0 },
   ],
   11: [
-    { label: '1. 3-lags energivinduer (U ≤ 0,80)', trade: 'Snekker', start: 0.0, end: 0.56 },
-    { label: '2. Trinnfri hovedinngangsdør', trade: 'Tømrer', start: 0.56, end: 0.78 },
-    { label: '3. 15° alu vannbrett & overbeslag', trade: 'Snekker', start: 0.78, end: 1.0 },
+    { label: '1. Klossing, 3-lags vinduer & karmskruer', trade: 'Snekker', start: 0.0, end: 0.44 },
+    { label: '2. 3-trinns fuge (dytteull & tape)', trade: 'Snekker', start: 0.44, end: 0.64 },
+    { label: '3. Trinnfri hovedinngangsdør (HC)', trade: 'Tømrer', start: 0.64, end: 0.8 },
+    { label: '4. 15° vannbrettbeslag, omramming & overbeslag', trade: 'Snekker', start: 0.8, end: 1.0 },
   ],
   12: [
     { label: '1. 200 mm vegg + 350 mm loftull', trade: 'Tømrer', start: 0.0, end: 0.42 },
@@ -83,9 +84,10 @@ export const HOUSE_STEP_MICRO_PHASES: Record<number, StepMicroPhase[]> = {
     { label: '3. Rør-i-rør PEX, K-rør & varslere', trade: 'Rørlegger/El', start: 0.65, end: 1.0 },
   ],
   14: [
-    { label: '1. Membran gulv/vegg & 25 mm oppkant', trade: 'Flislegger', start: 0.0, end: 0.38 },
-    { label: '2. Klemringssluk & slukmansjett', trade: 'Flislegger', start: 0.38, end: 0.62 },
-    { label: '3. Porcellanato flis, dusj & WC', trade: 'Flislegger', start: 0.62, end: 1.0 },
+    { label: '1. Våtromsplater, slukhus & 1:50 fallstøp', trade: 'Flislegger', start: 0.0, end: 0.22 },
+    { label: '2. Slukmansjett, hjørnebånd & 2× membran', trade: 'Flislegger', start: 0.22, end: 0.48 },
+    { label: '3. Gulv-/veggflis, slukrist & silikon', trade: 'Flislegger', start: 0.48, end: 0.76 },
+    { label: '4. Dusjvegg, armatur, servant & WC', trade: 'Rørlegger', start: 0.76, end: 1.0 },
   ],
   15: [
     { label: '1. Eikeparkett & 12,5 mm gips', trade: 'Snekker', start: 0.0, end: 0.28 },

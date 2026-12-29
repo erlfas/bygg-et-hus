@@ -5,15 +5,23 @@ import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPhaseWindow, BuildPieceSequence } from '../BuildSequencePrimitives';
 
-// Shared module-level GPU geometries for repeated roof/facade battens, gutter hooks & ladder rungs (~105 fewer allocations!)
+// Shared module-level GPU geometries for repeated roof/facade battens, gutter hooks, ladder rungs & window hardware
 const SHARED_ENVELOPE_GEOMS = {
   gutterHook: new THREE.BoxGeometry(0.022, 0.09, 0.13),
   ladderRung: new THREE.BoxGeometry(0.42, 0.022, 0.025),
   battenFront: new THREE.BoxGeometry(0.048, 4.15, 0.023),
   battenSide: new THREE.BoxGeometry(0.023, 4.15, 0.048),
   roofBatten: new THREE.BoxGeometry(10.52, 0.036, 0.048),
+  counterBatten: new THREE.BoxGeometry(0.048, 0.036, 5.18),
+  tileCourse: new THREE.BoxGeometry(10.6, 0.034, 0.415),
+  ridgeCapTile: new THREE.CylinderGeometry(0.168, 0.174, 0.42, 12, 1, false, -Math.PI / 2, Math.PI),
   snowBracket: new THREE.BoxGeometry(0.025, 0.22, 0.06),
   downspoutClamp: new THREE.BoxGeometry(0.105, 0.032, 0.095),
+  winShim: new THREE.BoxGeometry(0.075, 0.016, 0.12),
+  winFrameScrew: new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8),
+  winHinge: new THREE.CylinderGeometry(0.007, 0.007, 0.068, 8),
+  winHandle: new THREE.BoxGeometry(0.018, 0.095, 0.024),
+  sillEndUpstand: new THREE.BoxGeometry(0.012, 0.036, 0.172),
 };
 
 interface Props {
@@ -76,12 +84,21 @@ const Tek17Window: React.FC<{
   width: number;
   height: number;
   mats: HouseMaterialBank;
-  animFlashing: boolean;
-}> = ({ position, rotationY = 0, width, height, mats, animFlashing }) => {
-  const frameT = 0.065;
+  animWindow: boolean;
+}> = ({ position, rotationY = 0, width, height, mats, animWindow }) => {
+  const frameT = 0.064;
+  const sashT = 0.034;
   const depth = 0.14;
+  const shimOffsetX = Math.max(0.16, width / 2 - 0.14);
+  const screwY = Math.max(0.2, height / 2 - 0.22);
+
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
+      {/* 11.1A Load-Bearing Support Shims (Bæreklosser) seated on lower rough sill BEFORE frame drops! */}
+      <mesh position={[-shimOffsetX, -height / 2 - 0.008, 0]} geometry={SHARED_ENVELOPE_GEOMS.winShim} material={mats.windowFrame} />
+      <mesh position={[shimOffsetX, -height / 2 - 0.008, 0]} geometry={SHARED_ENVELOPE_GEOMS.winShim} material={mats.windowFrame} />
+
+      {/* 11.1B Outer Frame (Karm) + Recessed Opening Sash (Ramme) + 7,5×112 Frame Screws + Hinges + 3-Pane Glass */}
       <mesh position={[0, height / 2 - frameT / 2, 0]} material={mats.windowFrame} castShadow>
         <boxGeometry args={[width, frameT, depth]} />
       </mesh>
@@ -98,40 +115,135 @@ const Tek17Window: React.FC<{
       <mesh position={[width / 2 - frameT / 2, 0, 0]} material={mats.windowFrame} castShadow>
         <boxGeometry args={[frameT, height, depth]} />
       </mesh>
+      {/* Inner beveled sash profile (Vindusramme) giving realistic 2-step Norwegian NorDan/Natre frame depth */}
+      <mesh position={[0, height / 2 - frameT - sashT / 2, -0.01]} material={mats.windowFrame}>
+        <boxGeometry args={[width - frameT * 2, sashT, 0.088]} />
+      </mesh>
+      <mesh position={[0, -height / 2 + frameT + sashT / 2, -0.01]} material={mats.windowFrame}>
+        <boxGeometry args={[width - frameT * 2, sashT, 0.088]} />
+      </mesh>
+      <mesh position={[-width / 2 + frameT + sashT / 2, 0, -0.01]} material={mats.windowFrame}>
+        <boxGeometry args={[sashT, height - frameT * 2, 0.088]} />
+      </mesh>
+      <mesh position={[width / 2 - frameT - sashT / 2, 0, -0.01]} material={mats.windowFrame}>
+        <boxGeometry args={[sashT, height - frameT * 2, 0.088]} />
+      </mesh>
+      {/* 4 Adjustable 7,5×112 mm Frame Screws (Karmskruer m/hylse) anchoring side jambs into rough timber framing */}
+      {[-1, 1].map((sx) =>
+        [-screwY, screwY].map((sy, si) => (
+          <mesh
+            key={`ks-${sx}-${si}`}
+            position={[sx * (width / 2 - 0.01), sy, -0.01]}
+            rotation={[0, 0, Math.PI / 2]}
+            geometry={SHARED_ENVELOPE_GEOMS.winFrameScrew}
+            material={mats.boltSteel}
+          />
+        ))
+      )}
+      {/* Brushed steel exterior/interior sash hinges on left jamb */}
+      {[-screwY * 0.85, screwY * 0.85].map((hy, hi) => (
+        <mesh
+          key={`wh-${hi}`}
+          position={[-width / 2 + frameT + 0.008, hy, -0.056]}
+          geometry={SHARED_ENVELOPE_GEOMS.winHinge}
+          material={mats.boltSteel}
+        />
+      ))}
       {width >= 1.2 && (
         <mesh position={[0, 0, 0]} material={mats.windowFrame}>
           <boxGeometry args={[0.045, height - frameT * 2, depth * 0.85]} />
         </mesh>
       )}
+      {/* 3-pane low-E argon glass unit (U ≤ 0,80 W/m²K) */}
       <mesh position={[0, 0, 0]} material={mats.windowGlass}>
-        <boxGeometry args={[width - frameT * 2, height - frameT * 2, 0.036]} />
+        <boxGeometry args={[width - (frameT + sashT) * 2, height - (frameT + sashT) * 2, 0.044]} />
       </mesh>
       {/* Metallic Interior Window Latch/Handle (Vrider) */}
-      <mesh position={[width >= 1.2 ? -0.05 : width / 2 - frameT - 0.02, -0.06, -0.065]} material={mats.boltSteel}>
-        <boxGeometry args={[0.018, 0.095, 0.024]} />
-      </mesh>
-      {/* Crisp White Exterior Window Trim Casings (Omramming / Gerikter) proud of cladding face */}
-      <mesh position={[0, height / 2 + 0.048, 0.098]} material={mats.trimWhite} castShadow>
-        <boxGeometry args={[width + 0.2, 0.095, 0.028]} />
-      </mesh>
-      <mesh position={[-width / 2 - 0.048, 0, 0.098]} material={mats.trimWhite} castShadow>
-        <boxGeometry args={[0.095, height + 0.02, 0.028]} />
-      </mesh>
-      <mesh position={[width / 2 + 0.048, 0, 0.098]} material={mats.trimWhite} castShadow>
-        <boxGeometry args={[0.095, height + 0.02, 0.028]} />
-      </mesh>
-      {/* Interior White Window Sill Ledge (Innvendig vindusbrett / utforing) */}
-      <mesh position={[0, -height / 2 + 0.01, -0.09]} material={mats.trimWhite}>
-        <boxGeometry args={[width + 0.06, 0.024, 0.14]} />
-      </mesh>
+      <mesh
+        position={[width >= 1.2 ? -0.05 : width / 2 - frameT - sashT * 0.5, -0.06, -0.065]}
+        geometry={SHARED_ENVELOPE_GEOMS.winHandle}
+        material={mats.boltSteel}
+      />
 
-      {/* Phase 11.3: Aluminum Water Drip Flashing (Vannbrettbeslag + Overbeslag) installed AFTER window! */}
-      <BuildPhaseWindow start={0.78} end={1.0} active={animFlashing} style="drop" distance={0.14}>
-        <mesh position={[0, -height / 2 - 0.015, 0.115]} rotation={[0.26, 0, 0]} material={mats.roofMetal} castShadow>
-          <boxGeometry args={[width + 0.16, 0.014, 0.17]} />
+      {/* 11.2 3-Stage Perimeter Seal (Byggforsk 523.701): Mineral Wool Insulation Core + Green Exterior Wind Tape + Blue Interior Vapor Tape! */}
+      <BuildPhaseWindow start={0.44} end={0.64} active={animWindow} style="pop">
+        {/* Yellow mineral wool insulation packed into 15 mm perimeter joint (Dytteull) */}
+        <mesh position={[0, height / 2 + 0.008, 0]} material={mats.insulation}>
+          <boxGeometry args={[width + 0.028, 0.016, 0.11]} />
         </mesh>
-        <mesh position={[0, height / 2 + 0.102, 0.11]} rotation={[0.2, 0, 0]} material={mats.roofMetal}>
-          <boxGeometry args={[width + 0.22, 0.012, 0.095]} />
+        <mesh position={[0, -height / 2 - 0.008, 0]} material={mats.insulation}>
+          <boxGeometry args={[width + 0.028, 0.016, 0.11]} />
+        </mesh>
+        <mesh position={[-width / 2 - 0.008, 0, 0]} material={mats.insulation}>
+          <boxGeometry args={[0.016, height + 0.02, 0.11]} />
+        </mesh>
+        <mesh position={[width / 2 + 0.008, 0, 0]} material={mats.insulation}>
+          <boxGeometry args={[0.016, height + 0.02, 0.11]} />
+        </mesh>
+        {/* Exterior green wind-barrier tape sealing frame to GU-X wind barrier */}
+        <mesh position={[0, height / 2 + 0.018, 0.072]} material={mats.tapeGreen}>
+          <boxGeometry args={[width + 0.07, 0.042, 0.004]} />
+        </mesh>
+        <mesh position={[-width / 2 - 0.018, 0, 0.072]} material={mats.tapeGreen}>
+          <boxGeometry args={[0.042, height + 0.05, 0.004]} />
+        </mesh>
+        <mesh position={[width / 2 + 0.018, 0, 0.072]} material={mats.tapeGreen}>
+          <boxGeometry args={[0.042, height + 0.05, 0.004]} />
+        </mesh>
+        {/* Interior blue vapor-barrier tape sealing warm side of frame */}
+        <mesh position={[0, -height / 2 - 0.016, -0.072]} material={mats.radonMembrane}>
+          <boxGeometry args={[width + 0.06, 0.036, 0.004]} />
+        </mesh>
+        <mesh position={[-width / 2 - 0.016, 0, -0.072]} material={mats.radonMembrane}>
+          <boxGeometry args={[0.036, height + 0.04, 0.004]} />
+        </mesh>
+        <mesh position={[width / 2 + 0.016, 0, -0.072]} material={mats.radonMembrane}>
+          <boxGeometry args={[0.036, height + 0.04, 0.004]} />
+        </mesh>
+      </BuildPhaseWindow>
+
+      {/* 11.4 Installed STRICTLY AFTER 3-stage seal: 15° Aluminum Drip Sill (m/endeoppbrett + dryppnese), Exterior White Casings, Top Z-Flashing & Interior Sill! */}
+      <BuildPhaseWindow start={0.8} end={1.0} active={animWindow} style="drop" distance={0.14}>
+        {/* 15° Sloped Aluminum Sill Flashing (Vannbrettbeslag) with front drip lip & left/right end upstands (endeoppbrett) */}
+        <group position={[0, -height / 2 - 0.018, 0.115]}>
+          <mesh rotation={[0.26, 0, 0]} material={mats.roofMetal} castShadow>
+            <boxGeometry args={[width + 0.18, 0.014, 0.172]} />
+          </mesh>
+          {/* Front vertical drip lip (dryppnese) shedding rainwater clear of cladding */}
+          <mesh position={[0, -0.034, 0.082]} material={mats.roofMetal}>
+            <boxGeometry args={[width + 0.18, 0.028, 0.012]} />
+          </mesh>
+          {/* Left & Right End Upstands (Endeoppbrett) blocking wind-driven rain behind trim casings */}
+          <mesh
+            position={[-(width + 0.168) / 2, 0.018, 0]}
+            rotation={[0.26, 0, 0]}
+            geometry={SHARED_ENVELOPE_GEOMS.sillEndUpstand}
+            material={mats.roofMetal}
+          />
+          <mesh
+            position={[(width + 0.168) / 2, 0.018, 0]}
+            rotation={[0.26, 0, 0]}
+            geometry={SHARED_ENVELOPE_GEOMS.sillEndUpstand}
+            material={mats.roofMetal}
+          />
+        </group>
+        {/* Crisp White Exterior Window Trim Casings (Omramming / Gerikter — stopping cleanly above 15° sill!) */}
+        <mesh position={[0, height / 2 + 0.048, 0.098]} material={mats.trimWhite} castShadow>
+          <boxGeometry args={[width + 0.2, 0.095, 0.028]} />
+        </mesh>
+        <mesh position={[-width / 2 - 0.048, 0.008, 0.098]} material={mats.trimWhite} castShadow>
+          <boxGeometry args={[0.095, height, 0.028]} />
+        </mesh>
+        <mesh position={[width / 2 + 0.048, 0.008, 0.098]} material={mats.trimWhite} castShadow>
+          <boxGeometry args={[0.095, height, 0.028]} />
+        </mesh>
+        {/* Dark Aluminum Head Drip Flashing (Overbeslag / Z-beslag) over top exterior casing */}
+        <mesh position={[0, height / 2 + 0.102, 0.112]} rotation={[0.2, 0, 0]} material={mats.roofMetal} castShadow>
+          <boxGeometry args={[width + 0.22, 0.012, 0.098]} />
+        </mesh>
+        {/* Interior White Window Sill Ledge (Innvendig vindusbrett / utforing) */}
+        <mesh position={[0, -height / 2 + 0.01, -0.09]} material={mats.trimWhite}>
+          <boxGeometry args={[width + 0.06, 0.024, 0.14]} />
         </mesh>
       </BuildPhaseWindow>
     </group>
@@ -204,12 +316,34 @@ export const EnvelopeSteps: React.FC<Props> = ({
     };
   }, [wallGeoms]);
 
-  // Horizontal roof battens ordered from eaves UP to ridge (real Norwegian installation order!)
+  // 15 Horizontal roof battens & overlapping concrete tile courses ordered from eaves UP to ridge (exact cc 355 mm Norwegian gauge!)
   const battenOffsets = useMemo(() => {
     const arr: number[] = [];
-    for (let d = rafterLen - 0.25; d >= 0.25; d -= 0.36) arr.push(d);
+    const count = 15;
+    const startD = rafterLen - 0.21;
+    const endD = 0.21;
+    for (let i = 0; i < count; i++) {
+      arr.push(startD - (i / (count - 1)) * (startD - endD));
+    }
     return arr;
   }, [rafterLen]);
+
+  // 17 counter-batten X positions aligned 1:1 over every W-truss rafter (cc 600 mm!)
+  const counterBattenXs = useMemo(() => {
+    const arr: number[] = [];
+    for (let x = -4.8; x <= 4.81; x += 0.6) arr.push(Number(x.toFixed(2)));
+    return arr;
+  }, []);
+
+  // 26 segmented concrete ridge cap tiles (mønepanner cc 410 mm) overlapping along the 10.6 m ridge
+  const ridgeCapXs = useMemo(() => {
+    const arr: number[] = [];
+    const count = 26;
+    for (let i = 0; i < count; i++) {
+      arr.push(-5.12 + (i / (count - 1)) * 10.24);
+    }
+    return arr;
+  }, []);
 
   const eavesTipY = ridgeY - totalRun * Math.tan(pitchRad);
 
@@ -240,44 +374,91 @@ export const EnvelopeSteps: React.FC<Props> = ({
       {step >= 9 && layers.roof && (
         <StepGroup stepId={9} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-9-roofing">
-            {/* 9.1 Diffusjonsåpent forenklet undertak */}
-            <BuildPhaseWindow start={0.0} end={0.24} active={anim9} style="scaleX">
+            {/* 9.1 Diffusjonsåpent forenklet undertak + windproof taped overlap seams */}
+            <BuildPhaseWindow start={0.0} end={0.22} active={anim9} style="scaleX">
               {([1, -1] as const).map((side) => (
-                <mesh
-                  key={`ut-${side}`}
-                  position={getSlopePos(side, 0.11)}
-                  rotation={[side * pitchRad, 0, 0]}
-                  material={mats.underlayment}
-                >
-                  <boxGeometry args={[roofLengthX, 0.008, rafterLen]} />
-                </mesh>
+                <group key={`ut-${side}`}>
+                  <mesh
+                    position={getSlopePos(side, 0.11)}
+                    rotation={[side * pitchRad, 0, 0]}
+                    material={mats.underlayment}
+                  >
+                    <boxGeometry args={[roofLengthX, 0.008, rafterLen]} />
+                  </mesh>
+                  {/* Green windproof overlap tape seams between underlayment courses */}
+                  {[1.6, 3.4].map((td, ti) => {
+                    const tz = side * (td * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.116);
+                    const ty = ridgeY - td * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.116;
+                    return (
+                      <mesh key={`utape-${side}-${ti}`} position={[0, ty, tz]} rotation={[side * pitchRad, 0, 0]} material={mats.tapeGreen}>
+                        <boxGeometry args={[roofLengthX, 0.004, 0.055]} />
+                      </mesh>
+                    );
+                  })}
+                </group>
               ))}
             </BuildPhaseWindow>
 
-            {/* 9.2 Sløyfer 36×48 along rafters & Taklekter cc 340 bottom-to-top! */}
-            <BuildPhaseWindow start={0.24} end={0.38} active={anim9} style="drop" distance={0.25}>
-              {([1, -1] as const).map((side) =>
-                [-4.8, -3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.8].map((rx) => {
-                  const p = getSlopePos(side, 0.135);
-                  return (
-                    <mesh
-                      key={`sl-${side}-${rx}`}
-                      position={[rx, p[1], p[2]]}
-                      rotation={[side * pitchRad, 0, 0]}
-                      material={mats.spruceWood}
-                    >
-                      <boxGeometry args={[0.048, 0.036, rafterLen - 0.3]} />
-                    </mesh>
-                  );
-                })
-              )}
+            {/* 9.2 Sløyfer 36×48 (all 17 rafters!), Mønelekt, Forkantbord, Takfotbeslag, Fuglebånd & Taklekter cc 355 bottom-to-top! */}
+            <BuildPhaseWindow start={0.22} end={0.36} active={anim9} style="drop" distance={0.25}>
+              {([1, -1] as const).map((side) => (
+                <group key={`slgrp-${side}`}>
+                  {counterBattenXs.map((rx) => {
+                    const p = getSlopePos(side, 0.135);
+                    return (
+                      <mesh
+                        key={`sl-${side}-${rx}`}
+                        position={[rx, p[1], p[2]]}
+                        rotation={[side * pitchRad, 0, 0]}
+                        geometry={SHARED_ENVELOPE_GEOMS.counterBatten}
+                        material={mats.spruceWood}
+                      />
+                    );
+                  })}
+                  {/* White Eaves Fascia Board (Forkantbord) & Ventilated Soffit (Raftekasse) */}
+                  <mesh
+                    position={[0, eavesTipY - 0.01, side * (totalRun + 0.03)]}
+                    material={mats.trimWhite}
+                    castShadow
+                  >
+                    <boxGeometry args={[roofLengthX + 0.04, 0.3, 0.03]} />
+                  </mesh>
+                  {/* Continuous Black Aluminum Eaves Drip Edge Flashing (Takfotbeslag, Byggforsk 544.103) installed BEFORE tiles! */}
+                  <mesh
+                    position={[0, eavesTipY + 0.115, side * (totalRun + 0.055)]}
+                    rotation={[side * 0.58, 0, 0]}
+                    material={mats.roofMetal}
+                  >
+                    <boxGeometry args={[roofLengthX + 0.04, 0.022, 0.16]} />
+                  </mesh>
+                  {/* Ventilated Eaves Bird-Comb Strip (Fuglebånd / Takfotkam) blocking birds while keeping 36 mm air-intake open! */}
+                  <mesh
+                    position={[0, eavesTipY + 0.165, side * (totalRun - 0.02)]}
+                    rotation={[side * pitchRad, 0, 0]}
+                    material={mats.windowFrame}
+                  >
+                    <boxGeometry args={[roofLengthX, 0.042, 0.018]} />
+                  </mesh>
+                  <mesh
+                    position={[0, eavesTipY - 0.15, side * (halfSpan + overhangZ / 2 + 0.015)]}
+                    material={mats.trimWhite}
+                    receiveShadow
+                  >
+                    <boxGeometry args={[roofLengthX + 0.02, 0.028, overhangZ + 0.12]} />
+                  </mesh>
+                </group>
+              ))}
+              {/* Structural Ridge Batten (Mønelekt 36×48) supporting ventilated ridge cap tiles */}
+              <mesh position={[0, ridgeY + 0.18, 0]} material={mats.spruceWood}>
+                <boxGeometry args={[roofLengthX, 0.048, 0.055]} />
+              </mesh>
             </BuildPhaseWindow>
 
             {battenOffsets.map((dist, idx) => (
               <BuildPieceSequence
                 key={`tl-row-${idx}`}
-                start={0.34}
-                end={0.54}
+                start={0.32}
+                end={0.52}
                 index={idx}
                 total={battenOffsets.length}
                 active={anim9}
@@ -299,43 +480,39 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
 
-            {/* 9.3 Betongtakstein, Mønepanner, Vindskier, Forkantbord, Raftekasse, Takrenner & Nedløpsrør */}
-            <BuildPhaseWindow start={0.54} end={0.82} active={anim9} style="drop" distance={0.35}>
+            {/* 9.3A Overlapping 3D Concrete Roof Tile Courses laid COURSE-BY-COURSE from eaves UP to ridge! */}
+            {battenOffsets.map((dist, idx) => (
+              <BuildPieceSequence
+                key={`tile-course-${idx}`}
+                start={0.52}
+                end={0.76}
+                index={idx}
+                total={battenOffsets.length}
+                active={anim9}
+                dropY={0.24}
+              >
+                {([1, -1] as const).map((side) => {
+                  const z = side * (dist * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.218);
+                  const y = ridgeY - dist * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.218;
+                  return (
+                    <mesh
+                      key={`rt-${side}-${idx}`}
+                      position={[0, y, z]}
+                      rotation={[side * (pitchRad - 0.055), 0, 0]}
+                      geometry={SHARED_ENVELOPE_GEOMS.tileCourse}
+                      material={mats.roofTile}
+                      castShadow
+                      receiveShadow
+                    />
+                  );
+                })}
+              </BuildPieceSequence>
+            ))}
+
+            {/* 9.3B Ventilated Ridge Roll (Mønebånd), 26 Segmented Ridge Cap Tiles (Mønepanner), Double Vindskier, Gutters & Roof Caps */}
+            <BuildPhaseWindow start={0.72} end={0.84} active={anim9} style="drop" distance={0.28}>
               {([1, -1] as const).map((side) => (
-                <group key={`rt-${side}`}>
-                  <mesh
-                    position={getSlopePos(side, 0.215)}
-                    rotation={[side * pitchRad, 0, 0]}
-                    material={mats.roofTile}
-                    castShadow
-                    receiveShadow
-                  >
-                    <boxGeometry args={[roofLengthX, 0.045, rafterLen]} />
-                  </mesh>
-                  {/* White Eaves Fascia Board (Forkantbord) enclosing rafter ends down to soffit */}
-                  <mesh
-                    position={[0, eavesTipY - 0.01, side * (totalRun + 0.03)]}
-                    material={mats.trimWhite}
-                    castShadow
-                  >
-                    <boxGeometry args={[roofLengthX + 0.04, 0.3, 0.03]} />
-                  </mesh>
-                  {/* Continuous Black Aluminum Eaves Drip Edge Flashing (Takfotbeslag, Byggforsk 544.103) sealing eaves cleanly into gutter */}
-                  <mesh
-                    position={[0, eavesTipY + 0.115, side * (totalRun + 0.055)]}
-                    rotation={[side * 0.58, 0, 0]}
-                    material={mats.roofMetal}
-                  >
-                    <boxGeometry args={[roofLengthX + 0.04, 0.022, 0.16]} />
-                  </mesh>
-                  {/* Ventilated Eaves Soffit Box (Raftekasse) cleanly enclosing rafter tails end-to-end with zero gap */}
-                  <mesh
-                    position={[0, eavesTipY - 0.15, side * (halfSpan + overhangZ / 2 + 0.015)]}
-                    material={mats.trimWhite}
-                    receiveShadow
-                  >
-                    <boxGeometry args={[roofLengthX + 0.02, 0.028, overhangZ + 0.12]} />
-                  </mesh>
+                <group key={`gut-${side}`}>
                   {/* Half-round Aluminum Rain Gutter (Takrenne) + Sealed End-Caps (Endebunn) */}
                   <mesh
                     position={[0, eavesTipY + 0.02, side * (totalRun + 0.1)]}
@@ -361,14 +538,25 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   ))}
                 </group>
               ))}
-              {/* Continuous Full-Coverage Concrete Ridge Cap Tiles (Mønepanner) sealing the roof peak 100% */}
-              <mesh position={[0, ridgeY + 0.21, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.roofTile} castShadow>
-                <cylinderGeometry args={[0.165, 0.165, roofLengthX + 0.1, 14]} />
+              {/* Ventilated Breathable Ridge Roll Band (Mønebånd / Figaroll) sealing ridge under ridge tiles */}
+              <mesh position={[0, ridgeY + 0.215, 0]} material={mats.roofMetal}>
+                <boxGeometry args={[roofLengthX + 0.02, 0.03, 0.28]} />
               </mesh>
+              {/* 26 Segmented Overlapping Concrete Ridge Cap Tiles (Mønepanner cc 410 mm) */}
+              {ridgeCapXs.map((rx, ri) => (
+                <mesh
+                  key={`rcap-${ri}`}
+                  position={[rx, ridgeY + 0.175 + (ri % 2) * 0.005, 0]}
+                  rotation={[0, 0, Math.PI / 2]}
+                  geometry={SHARED_ENVELOPE_GEOMS.ridgeCapTile}
+                  material={mats.roofTile}
+                  castShadow
+                />
+              ))}
               {/* Dark Metal Gable Apex Peak Caps (Mønebeslag) sealing where bargeboards meet at ±X ends */}
               {[-roofLengthX / 2, roofLengthX / 2].map((ax, ai) => (
-                <mesh key={`apex-${ai}`} position={[ax, ridgeY + 0.23, 0]} material={mats.roofMetal} castShadow>
-                  <boxGeometry args={[0.11, 0.22, 0.34]} />
+                <mesh key={`apex-${ai}`} position={[ax, ridgeY + 0.24, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.11, 0.24, 0.36]} />
                 </mesh>
               ))}
               {/* Roof Ventilation Exhaust Cap (Luftehatt / Takhatt) on rear slope + Plumbing Vent Stack on front slope */}
@@ -398,21 +586,34 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   <coneGeometry args={[0.18, 0.13, 14]} />
                 </mesh>
               </group>
+              {/* Double Norwegian Bargeboards (Under-vindski + Over-vindski) + Sloped Soffit + Metal Verge Flashing */}
               {[-roofLengthX / 2, roofLengthX / 2].map((vx) =>
                 ([1, -1] as const).map((side) => {
                   const p = getSlopePos(side, 0.14);
-                  const capP = getSlopePos(side, 0.265);
+                  const outerP = getSlopePos(side, 0.185);
+                  const capP = getSlopePos(side, 0.275);
                   const soffitP = getSlopePos(side, 0.02);
                   const soffitX = vx - Math.sign(vx) * 0.23;
+                  const outX = vx + Math.sign(vx) * 0.032;
                   return (
                     <React.Fragment key={`vindski-${vx}-${side}`}>
+                      {/* Under-vindski */}
                       <mesh
                         position={[vx, p[1], p[2]]}
                         rotation={[side * pitchRad, 0, 0]}
                         material={mats.trimWhite}
                         castShadow
                       >
-                        <boxGeometry args={[0.055, 0.28, rafterLen + 0.12]} />
+                        <boxGeometry args={[0.042, 0.28, rafterLen + 0.12]} />
+                      </mesh>
+                      {/* Stepped Over-vindski (authentic double Norwegian gable trim) */}
+                      <mesh
+                        position={[outX, outerP[1], outerP[2]]}
+                        rotation={[side * pitchRad, 0, 0]}
+                        material={mats.trimWhite}
+                        castShadow
+                      >
+                        <boxGeometry args={[0.032, 0.2, rafterLen + 0.13]} />
                       </mesh>
                       {/* Sloped White Gable Overhang Soffit Panel (Utstikk-underkledning) sealing gable overhang 100%! */}
                       <mesh
@@ -425,12 +626,12 @@ export const EnvelopeSteps: React.FC<Props> = ({
                       </mesh>
                       {/* Dark Metal Gable Verge Flashing Cap (Vindskibeslag / Isbordbeslag) */}
                       <mesh
-                        position={[vx, capP[1], capP[2]]}
+                        position={[vx + Math.sign(vx) * 0.015, capP[1], capP[2]]}
                         rotation={[side * pitchRad, 0, 0]}
                         material={mats.roofMetal}
                         castShadow
                       >
-                        <boxGeometry args={[0.085, 0.026, rafterLen + 0.14]} />
+                        <boxGeometry args={[0.105, 0.026, rafterLen + 0.15]} />
                       </mesh>
                     </React.Fragment>
                   );
@@ -452,7 +653,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
             </BuildPhaseWindow>
 
             {/* 9.4 Snow Guards (§ 10-3) & Roof Ladder (§ 12-18) installed LAST! */}
-            <BuildPhaseWindow start={0.82} end={1.0} active={anim9} style="drop" distance={0.28}>
+            <BuildPhaseWindow start={0.84} end={1.0} active={anim9} style="drop" distance={0.28}>
               <group name="snow-guards">
                 {[0.25, 0.34].map((hOff, idx) => (
                   <mesh
@@ -699,12 +900,12 @@ export const EnvelopeSteps: React.FC<Props> = ({
       {step >= 11 && layers.envelope && (
         <StepGroup stepId={11} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-11-windows-doors">
-            {/* 11.1 Each 3-lag Energy Window installed sequentially! */}
+            {/* 11.1 Each 3-lag Energy Window installed sequentially (shims + frame + 7,5×112 frame screws)! */}
             {windowSpecs.map((w, idx) => (
               <BuildPieceSequence
                 key={`win-${idx}`}
                 start={0.0}
-                end={0.56}
+                end={0.44}
                 index={idx}
                 total={windowSpecs.length}
                 active={anim11}
@@ -716,13 +917,13 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   width={w.w}
                   height={w.h}
                   mats={mats}
-                  animFlashing={anim11}
+                  animWindow={anim11}
                 />
               </BuildPieceSequence>
             ))}
 
-            {/* 11.2 Main Entrance Door (HC threshold ≤ 25 mm) + Trim Casings + Porch Wall Sconce */}
-            <BuildPhaseWindow start={0.56} end={0.78} active={anim11} style="drop" distance={0.25}>
+            {/* 11.3 Main Entrance Door (HC threshold ≤ 25 mm) + Trim Casings + Porch Wall Sconce */}
+            <BuildPhaseWindow start={0.64} end={0.8} active={anim11} style="drop" distance={0.25}>
               <group position={[-1.2, 1.06, 3.89]}>
                 <mesh position={[-0.48, 0, 0]} material={mats.windowFrame}>
                   <boxGeometry args={[0.055, 2.09, 0.14]} />

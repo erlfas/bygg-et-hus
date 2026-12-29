@@ -533,113 +533,208 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
       )}
 
       {/* ================================================================= */}
-      {/* STEG 14: Våtrom — Membran/oppkant -> Slukmansjett -> Flis & WC    */}
+      {/* STEG 14: Våtrom i 100 % BVN-kronologi:                            */}
+      {/* 14.1 Våtromsplater, WC-kasse & fallstøp ->                        */}
+      {/* 14.2 Slukmansjett, hjørnebånd & 2× smøremembran ->                */}
+      {/* 14.3 Vegg-/gulvflis, dusjmosaikk, slukrist & silikon ->           */}
+      {/* 14.4 Dusjglass, termostatdusj, servant/speil, WC & håndkletørker  */}
       {/* ================================================================= */}
       {step >= 14 && layers.interior && (
         <StepGroup stepId={14} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-14-wetroom-bathroom">
-            {/* 14.1 Waterproof Blue Membrane + 25 mm Threshold Curb */}
-            <BuildPhaseWindow start={0.0} end={0.38} active={anim14} style="drop" distance={0.18}>
-              <mesh position={[-3.3, 0.025, -2.4]} material={mats.wetroomMembrane}>
-                <boxGeometry args={[2.45, 0.02, 2.35]} />
+            {/* 14.1 Green Moisture-Resistant Våtromsgips + WC Cistern Box + Sloped Screed Base & Drain Housing */}
+            <BuildPhaseWindow start={0.0} end={0.22} active={anim14} style="drop" distance={0.18}>
+              {/* 12,5 mm green moisture-resistant wetroom wall boards (West & North walls) */}
+              <mesh position={[-4.49, 1.24, -2.42]} material={mats.wetroomBoard} receiveShadow>
+                <boxGeometry args={[0.016, 2.44, 2.34]} />
               </mesh>
-              <mesh position={[-4.48, 1.15, -2.4]} material={mats.wetroomMembrane}>
-                <boxGeometry args={[0.02, 2.25, 2.35]} />
+              <mesh position={[-3.28, 1.24, -3.57]} material={mats.wetroomBoard} receiveShadow>
+                <boxGeometry args={[2.44, 2.44, 0.016]} />
               </mesh>
-              <mesh position={[-3.3, 1.15, -3.56]} material={mats.wetroomMembrane}>
-                <boxGeometry args={[2.45, 2.25, 0.02]} />
+              {/* Boxed-in WC cistern enclosure on West wall (SW bathroom corner) */}
+              <mesh position={[-4.36, 0.6, -1.62]} material={mats.wetroomBoard} castShadow receiveShadow>
+                <boxGeometry args={[0.24, 1.14, 0.62]} />
               </mesh>
-              <mesh position={[-2.06, 0.035, -2.4]} material={mats.wetroomMembrane}>
-                <boxGeometry args={[0.06, 0.045, 2.35]} />
+              {/* Fiber-reinforced sloped floor screed (1:50 fall mot sluk) + 25 mm door threshold curb */}
+              <mesh position={[-3.28, 0.016, -2.42]} material={mats.concrete} receiveShadow>
+                <boxGeometry args={[2.42, 0.024, 2.32]} />
               </mesh>
-              {/* Reinforced Waterproofing Fiber Corner Sealing Bands (Hjørnebånd / Fiberremse, BVN 41.201) */}
-              <mesh position={[-4.46, 0.08, -2.4]} material={mats.tapeGreen}>
-                <boxGeometry args={[0.012, 0.12, 2.34]} />
+              <mesh position={[-2.07, 0.032, -2.42]} material={mats.concrete} receiveShadow>
+                <boxGeometry args={[0.06, 0.044, 2.32]} />
               </mesh>
-              <mesh position={[-3.3, 0.08, -3.54]} material={mats.tapeGreen}>
-                <boxGeometry args={[2.44, 0.12, 0.012]} />
-              </mesh>
-              <mesh position={[-4.46, 1.15, -3.54]} material={mats.tapeGreen}>
-                <boxGeometry args={[0.05, 2.24, 0.05]} />
+              {/* Clamping floor drain housing embedded flush in NW shower corner */}
+              <mesh position={[-3.75, 0.026, -2.95]} material={mats.drainPipe}>
+                <cylinderGeometry args={[0.095, 0.085, 0.028, 16]} />
               </mesh>
             </BuildPhaseWindow>
 
-            {/* 14.2 Clamping Floor Drain & Slukmansjett */}
-            <BuildPhaseWindow start={0.38} end={0.62} active={anim14} style="drop" distance={0.22}>
-              <group position={[-3.2, 0.062, -2.4]}>
-                <mesh material={mats.wetroomMembrane}>
+            {/* 14.2 FIRST: Slukmansjett, Pipe Collars & Fiber Corner Bands -> THEN 2-Coat Blue Waterproof Membrane! */}
+            <BuildPhaseWindow start={0.22} end={0.34} active={anim14} style="drop" distance={0.16}>
+              {/* Self-adhesive slukmansjett + stainless clamping ring seated wet-in-wet in shower drain */}
+              <group position={[-3.75, 0.036, -2.95]}>
+                <mesh material={mats.radonMembrane}>
                   <boxGeometry args={[0.42, 0.005, 0.42]} />
                 </mesh>
-                <mesh position={[0, 0.005, 0]} material={mats.boltSteel}>
-                  <boxGeometry args={[0.16, 0.012, 0.16]} />
+                <mesh position={[0, 0.006, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                  <torusGeometry args={[0.082, 0.01, 8, 20]} />
                 </mesh>
               </group>
+              {/* Reinforced waterproofing fiber corner bands (Hjørnebånd / Fiberremse, BVN 41.201) */}
+              <mesh position={[-4.468, 0.075, -2.42]} material={mats.tapeGreen}>
+                <boxGeometry args={[0.014, 0.11, 2.32]} />
+              </mesh>
+              <mesh position={[-3.28, 0.075, -3.548]} material={mats.tapeGreen}>
+                <boxGeometry args={[2.42, 0.11, 0.014]} />
+              </mesh>
+              <mesh position={[-4.468, 1.22, -3.548]} material={mats.tapeGreen}>
+                <boxGeometry args={[0.046, 2.36, 0.046]} />
+              </mesh>
+              {/* Pipe collars (Rørmansjetter) around cc 150 shower boxes & vanity outlets */}
+              {[-3.825, -3.675].map((px, pi) => (
+                <mesh key={`sh-mc-${pi}`} position={[px, 1.12, -3.552]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.11, 0.11, 0.01]} />
+                </mesh>
+              ))}
+              {[-2.55, -2.45].map((px, pi) => (
+                <mesh key={`vn-mc-${pi}`} position={[px, 0.56, -3.552]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.095, 0.095, 0.01]} />
+                </mesh>
+              ))}
             </BuildPhaseWindow>
 
-            {/* 14.3 Ceramic Floor Tiles, Glass Shower + Rain Head, Vanity + LED Mirror & Wall-Hung WC */}
-            <BuildPhaseWindow start={0.62} end={1.0} active={anim14} style="drop" distance={0.2}>
-              {step === 14 ? (
-                <mesh position={[-3.3, 0.048, -2.4]} receiveShadow>
-                  <boxGeometry args={[2.4, 0.022, 2.3]} />
-                  <meshStandardMaterial
-                    map={mats.wetroomTile.map}
-                    bumpMap={mats.wetroomTile.bumpMap}
-                    bumpScale={0.015}
-                    roughness={0.3}
-                    transparent
-                    opacity={0.58}
-                    clippingPlanes={mats.wetroomTile.clippingPlanes}
-                  />
-                </mesh>
-              ) : (
-                <mesh position={[-3.3, 0.048, -2.4]} material={mats.wetroomTile} receiveShadow>
-                  <boxGeometry args={[2.4, 0.022, 2.3]} />
-                </mesh>
-              )}
-              {/* Tempered Glass Shower Wall + Chrome U-channel + Rain Shower Assembly */}
-              <mesh position={[-3.2, 1.05, -1.7]} material={mats.windowGlass}>
-                <boxGeometry args={[0.95, 2.0, 0.015]} />
+            <BuildPhaseWindow start={0.34} end={0.48} active={anim14} style="drop" distance={0.14}>
+              {/* Continuous 2-coat blue liquid waterproofing membrane (≥ 1,5 kg/m²) across floor, 25 mm curb, wet walls & WC box */}
+              <mesh position={[-3.28, 0.034, -2.42]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[2.42, 0.01, 2.32]} />
               </mesh>
-              <mesh position={[-3.68, 1.05, -1.7]} material={mats.boltSteel}>
-                <boxGeometry args={[0.028, 2.02, 0.028]} />
+              <mesh position={[-4.476, 1.24, -2.42]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[0.012, 2.42, 2.32]} />
               </mesh>
-              {/* Thermostatic Shower Mixer (cc 150) & Overhead Rain Shower */}
-              <group position={[-3.2, 1.12, -3.5]}>
-                <mesh rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
-                  <cylinderGeometry args={[0.022, 0.022, 0.22, 12]} />
+              <mesh position={[-3.28, 1.24, -3.556]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[2.42, 2.42, 0.012]} />
+              </mesh>
+              <mesh position={[-4.354, 0.6, -1.62]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[0.252, 1.15, 0.632]} />
+              </mesh>
+              <mesh position={[-2.07, 0.046, -2.42]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[0.064, 0.032, 2.32]} />
+              </mesh>
+            </BuildPhaseWindow>
+
+            {/* 14.3 Porcelain 60×60 Floor & Wall Tiles + Shower Mosaic Tray + Stainless Drain Grate + White Silicone Beads */}
+            <BuildPhaseWindow start={0.48} end={0.76} active={anim14} style="drop" distance={0.18}>
+              {/* Solid 60×60 porcelain floor tiles (opaque so workers stand solidly grounded!) */}
+              <mesh position={[-3.28, 0.049, -2.42]} material={mats.wetroomTile} receiveShadow>
+                <boxGeometry args={[2.4, 0.02, 2.3]} />
+              </mesh>
+              {/* Recessed 90×90 cm NW shower zone tile frame + stainless slotted drain grate */}
+              <mesh position={[-3.75, 0.06, -2.95]} material={mats.boltSteel} castShadow>
+                <boxGeometry args={[0.18, 0.008, 0.18]} />
+              </mesh>
+              {[-0.05, -0.025, 0, 0.025, 0.05].map((dz, di) => (
+                <mesh key={`h-dslot-${di}`} position={[-3.75, 0.065, -2.95 + dz]} material={mats.windowFrame}>
+                  <boxGeometry args={[0.135, 0.003, 0.01]} />
                 </mesh>
-                <mesh position={[0, 0.48, 0.02]} material={mats.boltSteel}>
-                  <cylinderGeometry args={[0.012, 0.012, 0.96, 10]} />
+              ))}
+              {/* Full-height 60×60 porcelain wall tiles on West & North wetroom walls + tiled WC cistern box */}
+              <mesh position={[-4.462, 1.25, -2.42]} material={mats.wetroomTile} receiveShadow>
+                <boxGeometry args={[0.016, 2.42, 2.3]} />
+              </mesh>
+              <mesh position={[-3.28, 1.25, -3.542]} material={mats.wetroomTile} receiveShadow>
+                <boxGeometry args={[2.4, 2.42, 0.016]} />
+              </mesh>
+              <mesh position={[-4.345, 0.61, -1.62]} material={mats.wetroomTile} castShadow receiveShadow>
+                <boxGeometry args={[0.268, 1.16, 0.648]} />
+              </mesh>
+              {/* Mandatory 15 mm bottom cistern leak-indicator slot (BVN 42.105) */}
+              <mesh position={[-4.208, 0.078, -1.62]} material={mats.windowFrame}>
+                <boxGeometry args={[0.01, 0.02, 0.34]} />
+              </mesh>
+              {/* Clean mold-resistant white silicone beads in wall/wall & wall/floor corners */}
+              <mesh position={[-4.448, 1.24, -3.528]} material={mats.trimWhite}>
+                <cylinderGeometry args={[0.009, 0.009, 2.38, 8]} />
+              </mesh>
+              <mesh position={[-3.28, 0.064, -3.528]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
+                <cylinderGeometry args={[0.009, 0.009, 2.36, 8]} />
+              </mesh>
+              <mesh position={[-4.448, 0.064, -2.42]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
+                <cylinderGeometry args={[0.009, 0.009, 2.26, 8]} />
+              </mesh>
+            </BuildPhaseWindow>
+
+            {/* 14.4 Sanitary Fixtures & IP44 Fittings installed strictly AFTER tiling & silicone! */}
+            <BuildPhaseWindow start={0.76} end={1.0} active={anim14} style="drop" distance={0.2}>
+              {/* 8 mm Tempered Glass Shower Screen separating NW shower cleanly (leaves Ø1500 wheelchair circle 100 % clear!) */}
+              <group position={[-3.05, 1.06, -3.05]}>
+                <mesh material={mats.windowGlass}>
+                  <boxGeometry args={[0.015, 2.0, 0.96]} />
                 </mesh>
-                <mesh position={[0, 0.94, 0.24]} material={mats.boltSteel}>
-                  <cylinderGeometry args={[0.13, 0.13, 0.016, 18]} />
+                {/* Wall chrome U-channel + top horizontal stabilizer bar to West wall */}
+                <mesh position={[0, 0, -0.47]} material={mats.windowFrame}>
+                  <boxGeometry args={[0.028, 2.02, 0.028]} />
+                </mesh>
+                <mesh position={[-0.7, 0.94, 0.42]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
+                  <cylinderGeometry args={[0.009, 0.009, 1.4, 8]} />
                 </mesh>
               </group>
-              {/* Bathroom Vanity Cabinet + Porcelain Sink + LED-Backlit Mirror */}
-              <group position={[-2.55, 0.72, -3.3]}>
-                <mesh material={mats.oakStair} castShadow>
-                  <boxGeometry args={[0.82, 0.48, 0.44]} />
+              {/* Thermostatic Shower Mixer (cc 150) + Riser + Overhead Rain Shower + Handheld Wand */}
+              <group position={[-3.75, 1.12, -3.49]}>
+                <mesh rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel} castShadow>
+                  <cylinderGeometry args={[0.024, 0.024, 0.24, 12]} />
+                </mesh>
+                <mesh position={[0, 0.48, 0.03]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.98, 10]} />
+                </mesh>
+                <mesh position={[0, 0.96, 0.24]} material={mats.boltSteel} castShadow>
+                  <cylinderGeometry args={[0.13, 0.13, 0.016, 18]} />
+                </mesh>
+                <mesh position={[0.08, 0.26, 0.05]} rotation={[0.25, 0, -0.15]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.014, 0.009, 0.18, 8]} />
+                </mesh>
+              </group>
+              {/* Modern Oak Bathroom Vanity + Ceramic Basin + Faucet + Backlit LED Mirror (NE wall) */}
+              <group position={[-2.5, 0.72, -3.29]}>
+                <mesh material={mats.oakStair} castShadow receiveShadow>
+                  <boxGeometry args={[0.78, 0.48, 0.44]} />
                 </mesh>
                 <mesh position={[0, 0.26, 0]} material={mats.trimWhite} castShadow>
-                  <boxGeometry args={[0.84, 0.06, 0.46]} />
+                  <boxGeometry args={[0.8, 0.055, 0.46]} />
                 </mesh>
                 <mesh position={[0, 0.34, -0.14]} material={mats.boltSteel}>
                   <cylinderGeometry args={[0.016, 0.02, 0.14, 10]} />
                 </mesh>
                 <mesh position={[0, 0.85, -0.22]} material={mats.mirrorGlass}>
-                  <boxGeometry args={[0.78, 0.68, 0.02]} />
+                  <boxGeometry args={[0.74, 0.68, 0.02]} />
                 </mesh>
                 <mesh position={[0, 0.85, -0.232]} material={mats.warmLed}>
-                  <boxGeometry args={[0.82, 0.72, 0.01]} />
+                  <boxGeometry args={[0.78, 0.72, 0.01]} />
                 </mesh>
               </group>
-              {/* Wall-Hung WC + Chrome Dual Flush Plate (Trykkplate) */}
-              <mesh position={[-4.2, 0.44, -1.6]} material={mats.trimWhite} castShadow>
-                <boxGeometry args={[0.52, 0.36, 0.38]} />
+              {/* Sculpted Wall-Hung Rimless WC + Dual-Flush Chrome Plate (SW West wall) */}
+              <group position={[-4.02, 0.44, -1.62]}>
+                <mesh position={[-0.08, 0, 0]} material={mats.trimWhite} castShadow>
+                  <boxGeometry args={[0.3, 0.3, 0.34]} />
+                </mesh>
+                <mesh position={[0.09, -0.01, 0]} material={mats.trimWhite} castShadow>
+                  <cylinderGeometry args={[0.165, 0.13, 0.29, 16]} />
+                </mesh>
+              </group>
+              <mesh position={[-4.205, 1.04, -1.62]} material={mats.boltSteel}>
+                <boxGeometry args={[0.014, 0.14, 0.22]} />
               </mesh>
-              <mesh position={[-4.45, 1.05, -1.6]} material={mats.boltSteel}>
-                <boxGeometry args={[0.015, 0.14, 0.22]} />
-              </mesh>
+              {/* Chrome Heated Towel Rail (Håndkletørker) on West wall between shower & WC */}
+              <group position={[-4.41, 1.38, -2.18]}>
+                {[-0.18, 0.18].map((tz, ti) => (
+                  <mesh key={`htrv-${ti}`} position={[0, 0, tz]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.01, 0.01, 0.76, 8]} />
+                  </mesh>
+                ))}
+                {[-0.26, -0.1, 0.06, 0.22].map((ty, ti) => (
+                  <mesh key={`htrh-${ti}`} position={[0, ty, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.008, 0.008, 0.38, 8]} />
+                  </mesh>
+                ))}
+              </group>
             </BuildPhaseWindow>
           </group>
         </StepGroup>

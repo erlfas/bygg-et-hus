@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -23,21 +23,124 @@ const ENV_GEOMS = {
   shrub: new THREE.DodecahedronGeometry(0.55, 1),
 };
 
+function makeSiteRand(seedInit: number): () => number {
+  let s = seedInit;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function makeSiteCanvasTex(
+  size: number,
+  repeatX: number,
+  repeatY: number,
+  isColor: boolean,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  draw(ctx, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+const SITE_TEX = {
+  grass: makeSiteCanvasTex(512, 16, 16, true, (ctx, w, h) => {
+    const rand = makeSiteRand(3907);
+    ctx.fillStyle = '#4e6b47';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 80; i++) {
+      const g = Math.floor(84 + rand() * 38);
+      ctx.fillStyle = `rgba(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.58)},0.22)`;
+      ctx.beginPath();
+      ctx.arc(rand() * w, rand() * h, 18 + rand() * 48, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 5200; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const g = Math.floor(82 + rand() * 56);
+      ctx.strokeStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.58)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 4, y - 3 - rand() * 5);
+      ctx.stroke();
+    }
+  }),
+  gravel: makeSiteCanvasTex(512, 10, 10, true, (ctx, w, h) => {
+    const rand = makeSiteRand(5113);
+    ctx.fillStyle = '#858b94';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5800; i++) {
+      const v = Math.floor(96 + rand() * 72);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.beginPath();
+      ctx.ellipse(rand() * w, rand() * h, 1.8 + rand() * 4.2, 1.4 + rand() * 3.2, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }),
+  gravelBump: makeSiteCanvasTex(256, 10, 10, false, (ctx, w, h) => {
+    const rand = makeSiteRand(5113);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3200; i++) {
+      const v = Math.floor(60 + rand() * 135);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(rand() * w, rand() * h, 2 + rand() * 2.5, 2 + rand() * 2.5);
+    }
+  }),
+  granite: makeSiteCanvasTex(256, 3, 3, true, (ctx, w, h) => {
+    const rand = makeSiteRand(8123);
+    ctx.fillStyle = '#6f7784';
+    ctx.fillRect(0, 0, w, h);
+    // Authentic speckled Norwegian granite (quartz, feldspar, mica flecks)
+    for (let i = 0; i < 3800; i++) {
+      const pick = i % 3;
+      const v = pick === 0 ? Math.floor(155 + rand() * 55) : pick === 1 ? Math.floor(62 + rand() * 40) : Math.floor(105 + rand() * 35);
+      ctx.fillStyle = `rgb(${v},${v + 1},${v + 4})`;
+      ctx.fillRect(rand() * w, rand() * h, 1.8 + rand() * 2.5, 1.8 + rand() * 2.5);
+    }
+  }),
+  bark: makeSiteCanvasTex(256, 2, 3, true, (ctx, w, h) => {
+    const rand = makeSiteRand(2399);
+    ctx.fillStyle = '#4a3525';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const r = Math.floor(46 + rand() * 46);
+      ctx.fillStyle = `rgb(${r},${Math.floor(r * 0.72)},${Math.floor(r * 0.5)})`;
+      ctx.fillRect(x, y, 2 + rand() * 4, 14 + rand() * 34);
+    }
+  }),
+};
+
 const ENV_MATS = {
-  bark: new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.95 }),
+  grass: new THREE.MeshStandardMaterial({ map: SITE_TEX.grass, bumpMap: SITE_TEX.gravelBump, bumpScale: 0.015, roughness: 0.94 }),
+  bark: new THREE.MeshStandardMaterial({ map: SITE_TEX.bark, bumpMap: SITE_TEX.gravelBump, bumpScale: 0.02, roughness: 0.95 }),
   pine1: new THREE.MeshStandardMaterial({ color: '#254233', roughness: 0.9 }),
   pine2: new THREE.MeshStandardMaterial({ color: '#2d4f3d', roughness: 0.88 }),
   pine3: new THREE.MeshStandardMaterial({ color: '#345c47', roughness: 0.86 }),
   pine4: new THREE.MeshStandardMaterial({ color: '#3d6b53', roughness: 0.85 }),
-  birchBark: new THREE.MeshStandardMaterial({ color: '#e7e5e4', roughness: 0.85 }),
+  birchBark: new THREE.MeshStandardMaterial({ color: '#e7e5e4', bumpMap: SITE_TEX.gravelBump, bumpScale: 0.01, roughness: 0.85 }),
   birchBand: new THREE.MeshStandardMaterial({ color: '#292524', roughness: 0.9 }),
   birchLeaf1: new THREE.MeshStandardMaterial({ color: '#5c8a47', roughness: 0.88 }),
   birchLeaf2: new THREE.MeshStandardMaterial({ color: '#689952', roughness: 0.88 }),
   birchLeaf3: new THREE.MeshStandardMaterial({ color: '#4f7a3c', roughness: 0.88 }),
-  granite: new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.92, metalness: 0.05 }),
-  curbGranite: new THREE.MeshStandardMaterial({ color: '#78808c', roughness: 0.88, metalness: 0.06 }),
-  gravelPad: new THREE.MeshStandardMaterial({ color: '#878d96', roughness: 0.95 }),
-  driveway: new THREE.MeshStandardMaterial({ color: '#8f959e', roughness: 0.95 }),
+  granite: new THREE.MeshStandardMaterial({ map: SITE_TEX.granite, bumpMap: SITE_TEX.gravelBump, bumpScale: 0.028, roughness: 0.9, metalness: 0.06 }),
+  curbGranite: new THREE.MeshStandardMaterial({ map: SITE_TEX.granite, color: '#cbd5e1', bumpMap: SITE_TEX.gravelBump, bumpScale: 0.018, roughness: 0.86, metalness: 0.08 }),
+  gravelPad: new THREE.MeshStandardMaterial({ map: SITE_TEX.gravel, bumpMap: SITE_TEX.gravelBump, bumpScale: 0.028, roughness: 0.95 }),
+  driveway: new THREE.MeshStandardMaterial({ map: SITE_TEX.gravel, color: '#d6dce4', bumpMap: SITE_TEX.gravelBump, bumpScale: 0.024, roughness: 0.94 }),
   stakeOrange: new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.5 }),
   stakeWhite: new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 }),
   hill: new THREE.MeshStandardMaterial({ color: '#6b8577', roughness: 0.98 }),
@@ -138,42 +241,13 @@ export const NordicSiteEnvironment: React.FC<{ daylight: boolean }> = React.memo
     []
   );
 
-  const grassTex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#4e6b47';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2400; i++) {
-      const x = (i * 71) % 256;
-      const y = (i * 139) % 256;
-      const g = 92 + ((i * 23) % 38);
-      ctx.fillStyle = `rgb(${Math.floor(g * 0.72)},${g},${Math.floor(g * 0.62)})`;
-      ctx.fillRect(x, y, 2, 3);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(16, 16);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      grassTex.dispose();
-    };
-  }, [grassTex]);
-
   if (!daylight) return null;
 
   return (
     <group name="nordic-building-lot">
-      {/* Lush Nordic Meadow Ground Plane surrounding the excavated plot */}
-      <mesh position={[0, -0.92, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      {/* Lush Nordic Meadow Ground Plane surrounding the excavated plot (pooled textured material!) */}
+      <mesh position={[0, -0.92, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ENV_MATS.grass} receiveShadow>
         <circleGeometry args={[52, 48]} />
-        <meshStandardMaterial map={grassTex} roughness={0.94} />
       </mesh>
 
       {/* Compacted Crushed-Gravel Construction Pad & Driveway + Granite Edge Curbs (Kantstein) */}

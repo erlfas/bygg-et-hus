@@ -572,30 +572,30 @@ export function getHouseWorkerBuildTrack(
     case 9:
       if (workerIdx === 0) {
         track = [
-          ...buildSeries(0.0, 0.24, [
+          ...buildSeries(0.0, 0.22, [
             { standPos: [-3.5, 4.03, 4.65], workPos: [-3.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Ruller diffusjonsåpent undertak' },
-            { standPos: [2.5, 4.03, 4.65], workPos: [2.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper undertak-skjøter vindtett' },
+            { standPos: [2.5, 4.03, 4.65], workPos: [2.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper undertak-skjøter vindtett', doneBadge: '+1 Undertak ✓' },
           ]),
-          ...buildSeries(0.24, 0.54, [
-            { standPos: [-3.6, 4.03, 4.65], workPos: [-3.6, 4.3, 4.0], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 36×48 sløyfer langs sperr', doneBadge: '+1 Sløyfe ✓' },
-            { standPos: [-1.2, 4.03, 4.65], workPos: [-1.2, 4.45, 3.8], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer taklekter cc 340 mm', doneBadge: '+1 Taklekt ✓' },
-            { standPos: [2.4, 4.03, 4.65], workPos: [2.4, 4.55, 3.7], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer øvre taklekter mot møne', doneBadge: '+1 Taklekt ✓' },
+          ...buildSeries(0.22, 0.52, [
+            { standPos: [-3.6, 4.03, 4.65], workPos: [-3.6, 4.3, 4.0], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 36×48 sløyfer & takfotbeslag', doneBadge: '+1 Sløyfe ✓' },
+            { standPos: [-1.2, 4.03, 4.65], workPos: [-1.2, 4.45, 3.8], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Fester fuglebånd & lekter cc 355 mm', doneBadge: '+1 Taklekt ✓' },
+            { standPos: [2.4, 4.03, 4.65], workPos: [2.4, 4.55, 3.7], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer øvre taklekter & mønelekt', doneBadge: '+1 Mønelekt ✓' },
           ]),
-          ...buildSeries(0.54, 0.82, [
-            { standPos: [-2.8, 4.03, 4.65], workPos: [-2.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Legger betongtakstein & stormklips', doneBadge: '+1 Takstein ✓' },
-            { standPos: [1.8, 4.03, 4.65], workPos: [1.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Monterer forkantbord & takrenne' },
+          ...buildSeries(0.52, 0.84, [
+            { standPos: [-2.8, 4.03, 4.65], workPos: [-2.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Legger takstein rad for rad + stormklips', doneBadge: '+1 Takstein ✓' },
+            { standPos: [1.8, 4.03, 4.65], workPos: [1.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Monterer mønebånd, mønepanner & vindski', doneBadge: '+1 Møne ✓' },
           ]),
-          ...buildSeries(0.82, 1.0, [
+          ...buildSeries(0.84, 1.0, [
             { standPos: [-2.2, 4.03, 4.65], workPos: [-2.2, 4.5, 3.9], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter snøfangere ned i takstol', doneBadge: '+1 Snøfanger ✓' },
-            { standPos: [1.85, 4.03, 4.65], workPos: [1.85, 4.6, 3.8], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Fester godkjent feier-takstige', doneBadge: '+1 Takstige ✓' },
+            { standPos: [1.85, 4.03, 4.65], workPos: [1.85, 4.6, 3.8], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Fester takstige & feieplattform (§ 12-18)', doneBadge: '+1 Takstige ✓' },
           ]),
         ];
       } else {
         track = [
-          ...buildSeries(0.0, 0.54, [
-            { standPos: [3.6, 2.13, 4.65], workPos: [3.6, 3.9, 4.25], action: 'measure', pose: 'reach', carry: 'batten', label: 'Kapper sløyfer & lekter på stillas' },
+          ...buildSeries(0.0, 0.52, [
+            { standPos: [3.6, 2.13, 4.65], workPos: [3.6, 3.9, 4.25], action: 'measure', pose: 'reach', carry: 'batten', label: 'Monterer forkantbord & kapper lekter' },
           ]),
-          ...buildSeries(0.54, 1.0, [
+          ...buildSeries(0.52, 1.0, [
             { standPos: [3.9, 2.13, 4.65], workPos: [4.2, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Fester takrennekroker & utløpstrakt', doneBadge: '+1 Renne ✓' },
             { standPos: [-2.4, 2.13, 4.65], workPos: [-2.4, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Kontrollerer fall på takrenne (3 mm/m)' },
           ]),
@@ -641,33 +641,48 @@ export function getHouseWorkerBuildTrack(
       break;
 
     // =========================================================================
-    // STEG 11: 7 Energivinduer (1 etter 1!) -> Ytterdør -> 15° Vannbrettbeslag
+    // STEG 11: Eksakt norsk vindusmontering (Byggforsk 523.701):
+    // 11.1 Klossing, 3-lags vindu & 7,5×112 karmskruer ->
+    // 11.2 3-trinns fuge (dytteull + vindsperre-/dampsperretape) ->
+    // 11.3 Trinnfri ytterdør (HC) ->
+    // 11.4 15° alu vannbrett m/endeoppbrett, hvit omramming & overbeslag
     // =========================================================================
     case 11:
       if (workerIdx === 0) {
         track = [
-          ...buildSeries(0.0, 0.56, [
-            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer stuevindu #1 (karmskruer)', doneBadge: '+1 Vindu ✓' },
-            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer stuevindu #2 (3-lags U≤0,8)', doneBadge: '+1 Vindu ✓' },
-            { standPos: [5.22, -0.45, 0.0], workPos: [4.78, 1.45, 0.0], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer østvindu 1. etg', doneBadge: '+1 Vindu ✓' },
+          ...buildSeries(0.0, 0.44, [
+            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Klosser & fester stuevindu #1 (karmskruer)', doneBadge: '+1 Vindu ✓' },
+            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.45, 3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Klosser & fester stuevindu #2 (U≤0,8)', doneBadge: '+1 Vindu ✓' },
+            { standPos: [5.22, -0.45, 0.0], workPos: [4.78, 1.45, 0.0], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer østvindu 1. etg m/karmskruer', doneBadge: '+1 Vindu ✓' },
             { standPos: [2.0, -0.45, -4.38], workPos: [2.0, 1.55, -3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer kjøkkenvindu bakvegg', doneBadge: '+1 Vindu ✓' },
           ]),
-          ...buildSeries(0.56, 0.78, [
-            { standPos: [-1.45, -0.45, 4.38], workPos: [-1.2, 1.1, 3.89], action: 'drill', pose: 'stand', carry: 'window', label: 'Setter inn hovedinngangsdør (HC)', doneBadge: '+1 Ytterdør ✓' },
+          ...buildSeries(0.44, 0.64, [
+            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 1.45, 3.9], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Dytter mineralull i 15 mm karmfuge #1', doneBadge: '+1 Dytteull ✓' },
+            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 1.45, 3.92], action: 'roller', pose: 'stand', carry: 'none', label: 'Teiper vindsperretape rundt stuevindu #1', doneBadge: '+1 Tett fuge ✓' },
           ]),
-          ...buildSeries(0.78, 1.0, [
-            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° alu vannbrettbeslag #1', doneBadge: '+1 Beslag ✓' },
-            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° alu vannbrettbeslag #2', doneBadge: '+1 Beslag ✓' },
+          ...buildSeries(0.64, 0.8, [
+            { standPos: [-1.45, -0.45, 4.38], workPos: [-1.2, 1.1, 3.89], action: 'drill', pose: 'stand', carry: 'window', label: 'Setter inn hovedinngangsdør (HC ≤ 25 mm)', doneBadge: '+1 Ytterdør ✓' },
+          ]),
+          ...buildSeries(0.8, 1.0, [
+            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° alu vannbrett m/endeoppbrett #1', doneBadge: '+1 Vannbrett ✓' },
+            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 0.85, 3.98], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur 15° vannbrett & overbeslag #2', doneBadge: '+1 Beslag ✓' },
           ]),
         ];
       } else {
         track = [
-          ...buildSeries(0.0, 0.56, [
+          ...buildSeries(0.0, 0.44, [
             { standPos: [-3.1, -0.45, -4.38], workPos: [-3.1, 1.7, -3.88], action: 'drill', pose: 'stand', carry: 'window', label: 'Monterer baderomsvindu bak' },
-            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.45, 3.88], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer diagonalmål på stuevindu #2' },
+            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.45, 3.88], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer lodd & diagonalmål på vindu #2' },
           ]),
-          ...buildSeries(0.56, 1.0, [
-            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.25, 3.9], action: 'roller', pose: 'stand', carry: 'none', label: 'Utfører 3-trinns fuge rundt stuevindu #2', doneBadge: '+1 Tett fuge ✓' },
+          ...buildSeries(0.44, 0.64, [
+            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.45, 3.9], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Dytter mineralull & teiper vindu #2', doneBadge: '+1 3-trinns ✓' },
+          ]),
+          ...buildSeries(0.64, 0.8, [
+            { standPos: [-0.7, -0.45, 4.38], workPos: [-1.2, 1.1, 3.9], action: 'roller', pose: 'stand', carry: 'none', label: 'Tetter karmfuge rundt ytterdør lufttett' },
+          ]),
+          ...buildSeries(0.8, 1.0, [
+            { standPos: [3.4, -0.45, 4.38], workPos: [3.4, 1.65, 3.98], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Spikrer hvit omramming #2 (8 mm over beslag)', doneBadge: '+1 Omramming ✓' },
+            { standPos: [1.6, -0.45, 4.38], workPos: [1.6, 1.65, 3.98], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Ferdigstiller omramming & overbeslag #1', doneBadge: '+1 Ferdig ✓' },
           ]),
         ];
       }
@@ -743,30 +758,50 @@ export function getHouseWorkerBuildTrack(
       break;
 
     // =========================================================================
-    // STEG 14: Våtrom — Membran -> Slukmansjett -> Flis, dusj, servant & WC
+    // STEG 14: Våtrom i eksakt BVN-kronologi:
+    // 14.1 Våtromsplater & 1:50 fallstøp ->
+    // 14.2 Slukmansjett, hjørnebånd & 2× smøremembran ->
+    // 14.3 Gulv-/veggflis, slukrist & våtromssilikon ->
+    // 14.4 Dusjglass, termostatdusj, servant & vegghengt WC
     // =========================================================================
     case 14:
       if (workerIdx === 0) {
         track = [
-          ...buildSeries(0.0, 0.38, [
-            { standPos: [-3.0, 0.04, -2.1], workPos: [-3.3, 0.05, -2.4], action: 'roller', pose: 'kneel', carry: 'none', label: 'Ruller 2 strøk smøremembran gulv' },
-            { standPos: [-3.8, 0.04, -2.4], workPos: [-4.45, 1.2, -2.4], action: 'roller', pose: 'stand', carry: 'none', label: 'Forsegler våtsone-vegger & oppkant', doneBadge: '+1 Membran ✓' },
+          ...buildSeries(0.0, 0.22, [
+            { standPos: [-3.9, 0.02, -2.2], workPos: [-4.48, 1.2, -2.2], action: 'drill', pose: 'stand', carry: 'board', label: 'Skrur 12,5 mm grønn våtromsgips', doneBadge: '+1 Våtromsplate ✓' },
+            { standPos: [-3.25, 0.02, -2.45], workPos: [-3.75, 0.03, -2.95], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Trekker 1:50 fallsparkel mot sluk', doneBadge: '+1 Fall 1:50 ✓' },
           ]),
-          ...buildSeries(0.38, 0.62, [
-            { standPos: [-2.75, 0.05, -2.2], workPos: [-3.2, 0.06, -2.4], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Klemmer slukmansjett m/klemring', doneBadge: '+1 Sluk ✓' },
+          ...buildSeries(0.22, 0.34, [
+            { standPos: [-3.25, 0.03, -2.45], workPos: [-3.75, 0.04, -2.95], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Klemmer slukmansjett m/klemring', doneBadge: '+1 Mansjett ✓' },
+            { standPos: [-3.9, 0.03, -2.95], workPos: [-4.46, 0.08, -3.54], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Bakter hjørnebånd & rørmansjetter', doneBadge: '+1 Hjørnebånd ✓' },
           ]),
-          ...buildSeries(0.62, 1.0, [
-            { standPos: [-3.0, 0.06, -2.0], workPos: [-3.3, 0.06, -2.5], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger porcellanato gulvflis (1:50)', doneBadge: '+1 Flis ✓' },
-            { standPos: [-2.6, 0.06, -2.65], workPos: [-2.55, 0.85, -3.3], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer servant & LED-speil', doneBadge: '+1 Bad ✓' },
+          ...buildSeries(0.34, 0.48, [
+            { standPos: [-3.0, 0.04, -2.1], workPos: [-3.3, 0.04, -2.5], action: 'roller', pose: 'kneel', carry: 'none', label: 'Ruller 2 strøk smøremembran gulv' },
+            { standPos: [-3.85, 0.04, -2.45], workPos: [-4.47, 1.2, -2.45], action: 'roller', pose: 'stand', carry: 'none', label: 'Forsegler våtsone-vegger (≥1,5 kg/m²)', doneBadge: '+1 Membran ✓' },
+          ]),
+          ...buildSeries(0.48, 0.76, [
+            { standPos: [-3.85, 0.06, -2.45], workPos: [-4.46, 1.2, -2.45], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Legger 60×60 veggflis (100 % lim)', doneBadge: '+1 Veggflis ✓' },
+            { standPos: [-3.15, 0.06, -2.25], workPos: [-3.65, 0.06, -2.85], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger gulvflis & slukrist i plan', doneBadge: '+1 Gulvflis ✓' },
+            { standPos: [-3.85, 0.06, -2.95], workPos: [-4.45, 0.07, -3.53], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger hjørner med våtromssilikon', doneBadge: '+1 Silikon ✓' },
+          ]),
+          ...buildSeries(0.76, 1.0, [
+            { standPos: [-2.6, 0.06, -2.55], workPos: [-2.5, 0.85, -3.28], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer eik baderomsmøbel & LED-speil', doneBadge: '+1 Innredning ✓' },
           ]),
         ];
       } else {
         track = [
-          ...buildSeries(0.0, 0.62, [
-            { standPos: [-3.65, 0.05, -1.6], workPos: [-4.2, 0.44, -1.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer 1:50 fall & 25 mm oppkant' },
+          ...buildSeries(0.0, 0.22, [
+            { standPos: [-3.4, 0.02, -2.4], workPos: [-3.75, 0.03, -2.95], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer sluk i vater & 25 mm oppkant' },
           ]),
-          ...buildSeries(0.62, 1.0, [
-            { standPos: [-3.65, 0.06, -1.6], workPos: [-4.2, 0.44, -1.6], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Monterer vegghengt WC & regndusj', doneBadge: '+1 Sanitær ✓' },
+          ...buildSeries(0.22, 0.48, [
+            { standPos: [-3.55, 0.04, -1.75], workPos: [-4.2, 0.55, -1.62], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer mansjetter & 1:50 fall' },
+          ]),
+          ...buildSeries(0.48, 0.76, [
+            { standPos: [-2.55, 0.06, -2.1], workPos: [-2.07, 0.06, -2.1], action: 'measure', pose: 'stand', carry: 'none', label: 'Klargjør dusjarmatur & WC-tilkobling' },
+          ]),
+          ...buildSeries(0.76, 1.0, [
+            { standPos: [-3.5, 0.06, -1.7], workPos: [-4.05, 0.46, -1.62], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Monterer vegghengt WC & trykkplate', doneBadge: '+1 WC ✓' },
+            { standPos: [-3.45, 0.06, -2.8], workPos: [-3.75, 1.12, -3.48], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Monterer termostatdusj & 8 mm dusjglass', doneBadge: '+1 Dusj ✓' },
           ]),
         ];
       }

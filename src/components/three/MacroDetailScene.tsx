@@ -514,25 +514,47 @@ export const MacroDetailScene: React.FC<Props> = ({
         </group>
 
         <group position={[0, 0.85 + e * 0.95, 0.05]} rotation={[pitch, 0, 0]}>
+          {/* Breathable roof underlayment + green overlap tape */}
           <mesh position={[0, 0.0, 0]} material={mats.underlayment}>
             <boxGeometry args={[1.65, 0.02, 2.8]} />
           </mesh>
+          <mesh position={[0, 0.014, -0.35]} material={mats.tapeGreen}>
+            <boxGeometry args={[1.65, 0.008, 0.12]} />
+          </mesh>
+          {/* 36×48 Counter-batten (sløyfe) creating 36 mm ventilated air gap */}
           <mesh position={[0, 0.08 + e * 0.15, 0]} material={mats.spruceWood}>
             <boxGeometry args={[0.16, 0.12, 2.8]} />
           </mesh>
+          {/* Aluminum eaves drip flashing (takfotbeslag) & ventilated bird-comb strip (fuglebånd) */}
+          <mesh position={[0, 0.09 + e * 0.22, 1.38]} rotation={[0.25, 0, 0]} material={mats.roofMetal}>
+            <boxGeometry args={[1.66, 0.028, 0.22]} />
+          </mesh>
+          <mesh position={[0, 0.17 + e * 0.26, 1.24]} material={mats.windowFrame}>
+            <boxGeometry args={[1.65, 0.09, 0.035]} />
+          </mesh>
+          {/* Horizontal 36×48 Roof Battens (taklekter cc 355 mm) */}
           {[-0.8, 0, 0.8].map((bz) => (
             <mesh key={bz} position={[0, 0.2 + e * 0.32, bz]} material={mats.spruceWood}>
               <boxGeometry args={[1.65, 0.12, 0.16]} />
             </mesh>
           ))}
-          <mesh position={[0, 0.34 + e * 0.52, 0]} material={mats.roofTile} castShadow>
-            <boxGeometry args={[1.65, 0.14, 2.8]} />
-          </mesh>
+          {/* 3 Stepped Overlapping Concrete Roof Tile Courses + Stainless Storm Clips (stormklips)! */}
+          {[-0.82, 0.0, 0.82].map((tz, ti) => (
+            <group key={`mtc-${ti}`} position={[0, 0.34 + e * 0.52, tz]} rotation={[-0.08, 0, 0]}>
+              <mesh material={mats.roofTile} castShadow>
+                <boxGeometry args={[1.65, 0.095, 0.94]} />
+              </mesh>
+              {/* Stainless steel storm clip locking concrete tile interlock to batten */}
+              <mesh position={[0.42, 0.045, -0.32]} material={mats.boltSteel}>
+                <boxGeometry args={[0.045, 0.045, 0.14]} />
+              </mesh>
+            </group>
+          ))}
           <LeaderCallout
             anchor={[0.78, 0.38 + e * 0.5, 0.2]}
             labelPos={[1.85, 0.85 + e * 0.55, 0.2]}
             code="6"
-            label="Undertak → sløyfe → lekt → takstein"
+            label="Undertak → sløyfe → lekt → takstein + stormklips"
             show={showLabels}
           />
         </group>
@@ -673,7 +695,7 @@ export const MacroDetailScene: React.FC<Props> = ({
   if (macroId === 'window_seal') {
     return (
       <group position={[0, -0.15, 0]}>
-        {/* Timber Window Sill & Jamb Framing (48×198) */}
+        {/* Timber Window Sill & Jamb Framing (48×198) + GU-X Wind Barrier + 23×48 Air-Gap Battens + Cladding + Interior Drywall */}
         <group position={[0, -0.7 - e * 0.3, 0]}>
           <mesh position={[0, 0, 0]} material={mats.spruceWood} castShadow>
             <boxGeometry args={[2.5, 0.32, 1.1]} />
@@ -681,17 +703,47 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[-1.12, 1.05, 0]} material={mats.spruceWood} castShadow>
             <boxGeometry args={[0.26, 2.0, 1.1]} />
           </mesh>
-          {/* Exterior cladding under window */}
-          <mesh position={[0, -0.32, 0.68]} material={mats.cladding}>
-            <boxGeometry args={[2.5, 0.95, 0.1]} />
+          {/* 9 mm GU-X Wind Barrier Plate & 23×48 Ventilated Air-Gap Battens (Luftespalte) behind exterior cladding! */}
+          <mesh position={[0, -0.32, 0.575]} material={mats.windBarrier}>
+            <boxGeometry args={[2.5, 0.96, 0.045]} />
           </mesh>
-          {/* Bottom load-bearing shims (Støtteklosser) */}
+          <mesh position={[-1.12, 1.05, 0.575]} material={mats.windBarrier}>
+            <boxGeometry args={[0.26, 2.0, 0.045]} />
+          </mesh>
+          {[-0.82, 0.0, 0.82].map((bx, bi) => (
+            <mesh key={`ws-bat-${bi}`} position={[bx, -0.34, 0.64]} material={mats.spruceWood}>
+              <boxGeometry args={[0.14, 0.92, 0.085]} />
+            </mesh>
+          ))}
+          {/* Exterior cladding under window (backed by real 23 mm air gap!) */}
+          <mesh position={[0, -0.34, 0.73]} material={mats.cladding} castShadow>
+            <boxGeometry args={[2.5, 0.92, 0.095]} />
+          </mesh>
+          {/* Interior 12,5 mm painted drywall & white sill reveal ledge (Utforing / vindusbrett) on warm side (-Z) */}
+          <mesh position={[0, -0.34, -0.585]} material={mats.drywall}>
+            <boxGeometry args={[2.5, 0.92, 0.06]} />
+          </mesh>
+          <mesh position={[0.08, 0.24, -0.52]} material={mats.trimWhite} castShadow>
+            <boxGeometry args={[2.1, 0.08, 0.42]} />
+          </mesh>
+          {/* Bottom load-bearing support shims + leveling wedges (Bæreklosser & kiler) */}
           <mesh position={[-0.78, 0.2, 0.05]} material={mats.windowFrame}>
             <boxGeometry args={[0.22, 0.08, 0.55]} />
           </mesh>
           <mesh position={[0.78, 0.2, 0.05]} material={mats.windowFrame}>
             <boxGeometry args={[0.22, 0.08, 0.55]} />
           </mesh>
+          {/* Exterior white vertical side casing (Omramming) stopping 8 mm CLEAR above sill flashing end-upstand! */}
+          <mesh position={[-1.12, 1.12, 0.73]} material={mats.trimWhite} castShadow>
+            <boxGeometry args={[0.28, 1.66, 0.1]} />
+          </mesh>
+          <LeaderCallout
+            anchor={[1.22, -0.44, 0.61]}
+            labelPos={[1.82, -0.62, 0.64]}
+            code="7"
+            label="GU-X vindsperre + 23 mm luftespalte"
+            show={showLabels}
+          />
         </group>
 
         {/* 3-Lag Energy Window Frame & Triple Glass Pane */}
