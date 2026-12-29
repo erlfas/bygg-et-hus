@@ -258,14 +258,40 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           id: 'h5-2',
           name: 'Eirik',
           trade: 'tomrer',
-          action: 'measure',
+          action: 'hammer',
           pose: 'stand',
           waypoints: [
             [4.0, 0.0, 2.2],
             [4.0, 0.0, -0.5],
           ],
           lookAt: [4.7, 1.3, 1.0],
-          tasks: ['Lodder kuldebrofritt L-hjørne', 'Kontrollerer 2,40 m romhøyde (§ 12-7)'],
+          tasks: ['Reiser østvegg-stendere cc 600', 'Monterer overdekning østvindu'],
+        },
+        {
+          id: 'h5-3',
+          name: 'Henrik',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [1.0, 0.0, -3.36],
+            [-2.0, 0.0, -3.36],
+          ],
+          lookAt: [0.0, 1.3, -3.8],
+          tasks: ['Reiser bakvegg-stendere cc 600', 'Monterer karmstendere & losholter bak'],
+        },
+        {
+          id: 'h5-4',
+          name: 'Oskar',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-4.26, 0.0, -1.0],
+            [-4.26, 0.0, 2.0],
+          ],
+          lookAt: [-4.7, 1.3, 0.5],
+          tasks: ['Reiser vestvegg-stendere cc 600', 'Spikrer dobbel toppsvill vest'],
         },
       ];
     case 6:
@@ -414,11 +440,37 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'hammer',
           pose: 'stand',
           waypoints: [
-            [5.35, 0.0, 2.2],
-            [5.35, 0.0, -1.2],
+            [5.22, -0.45, 2.2],
+            [5.22, -0.45, -1.2],
           ],
           lookAt: [4.85, 1.8, 0.5],
-          tasks: ['Teiper skjøter i 9 mm GU-X vindsperre', 'Monterer 19×148 stående dobbeltfals'],
+          tasks: ['Teiper skjøter i 9 mm GU-X vindsperre øst', 'Monterer 19×148 stående dobbeltfals øst'],
+        },
+        {
+          id: 'h10-3',
+          name: 'Henrik',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [1.5, -0.45, -4.38],
+            [-2.0, -0.45, -4.38],
+          ],
+          lookAt: [0.0, 1.6, -3.94],
+          tasks: ['Monterer vindsperre & musebånd bakvegg', 'Kler bakvegg med 19×148 dobbeltfals'],
+        },
+        {
+          id: 'h10-4',
+          name: 'Oskar',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-5.22, -0.45, 1.5],
+            [-5.22, -0.45, -1.5],
+          ],
+          lookAt: [-4.85, 1.6, 0.0],
+          tasks: ['Monterer vindsperre & luftelekter vestgavl', 'Monterer kledning, vannbord & gavlventil vest'],
         },
       ];
     case 11:
@@ -444,10 +496,23 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'measure',
           pose: 'kneel',
           waypoints: [
-            [-1.2, 0.0, 4.55],
+            [-1.2, -0.45, 4.38],
           ],
           lookAt: [-1.2, 0.2, 3.9],
           tasks: ['Sjekker HC-terskel ≤ 25 mm (§ 12-4)', 'Utfører 3-trinns fuge rundt ytterdør'],
+        },
+        {
+          id: 'h11-3',
+          name: 'Henrik',
+          trade: 'snekker',
+          action: 'drill',
+          pose: 'stand',
+          waypoints: [
+            [4.22, 2.8, 0.0],
+            [-4.22, 2.8, 0.0],
+          ],
+          lookAt: [4.78, 4.09, 0.0],
+          tasks: ['Monterer 2. etg rømningsvinduer (§ 11-13)', 'Utfører 3-trinns fuge & beslag 2. etg'],
         },
       ];
     case 12:
@@ -474,11 +539,24 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'drill',
           pose: 'stand',
           waypoints: [
-            [-3.8, 0.0, 1.6],
-            [-3.8, 0.0, -1.6],
+            [-3.95, 0.0, 2.0],
+            [-3.95, 0.0, 0.4],
           ],
-          lookAt: [-4.55, 1.4, 0.0],
-          tasks: ['Fyller 200 mm mineralull kuldebrofritt', 'Kontrollerer totalt 250 mm (U = 0,16)'],
+          lookAt: [-4.55, 1.4, 1.0],
+          tasks: ['Fyller 200 mm mineralull kuldebrofritt', 'Monterer 48×48 sjikt + 50 mm kryssull'],
+        },
+        {
+          id: 'h12-3',
+          name: 'Henrik',
+          trade: 'tomrer',
+          action: 'trowel',
+          pose: 'stand',
+          waypoints: [
+            [1.6, 2.8, -2.8],
+            [-1.6, 2.8, 2.8],
+          ],
+          lookAt: [0.0, 4.6, -3.5],
+          tasks: ['Isolerer knevegger, skråtak & 350 mm loft', 'Monterer vindavledere & 2. etg PE-dampsperre'],
         },
       ];
     case 13:
@@ -567,7 +645,20 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
             [2.05, 0.02, -0.6],
           ],
           lookAt: [1.5, 0.6, -0.6],
-          tasks: ['Kobler ekstern friskluft til vedovn', 'Kontrollerer ≥ 300 mm gnistplate foran dør'],
+          tasks: ['Murer brannmur & elementpipe (§ 11-8)', 'Kobler friskluft & gnistplate til vedovn'],
+        },
+        {
+          id: 'h15-3',
+          name: 'Henrik',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [1.8, 2.81, -1.2],
+            [-2.2, 2.81, -1.2],
+          ],
+          lookAt: [2.4, 3.4, -2.0],
+          tasks: ['Legger 2. etg eikeparkett & 34° skrågips', 'Bygger soveromsvegg, dør & loftstue'],
         },
       ];
     default:
@@ -599,6 +690,19 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           ],
           lookAt: [-1.2, 0.05, 2.15],
           tasks: ['Verifiserer Ø 1500 mm snusirkel (§ 12-2)', 'Signerer uavhengig kontroll & FDV'],
+        },
+        {
+          id: 'h16-3',
+          name: 'Lars',
+          trade: 'tomrer',
+          action: 'drill',
+          pose: 'stand',
+          waypoints: [
+            [5.6, -0.04, 1.4],
+            [5.6, -0.04, -1.2],
+          ],
+          lookAt: [6.18, 0.2, 0.0],
+          tasks: ['Bygger øst-terrasse (28×120) & rekkverk', 'Ferdigstiller terrassetrapp & vedskjul'],
         },
       ];
   }

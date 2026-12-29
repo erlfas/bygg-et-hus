@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPhaseWindow, BuildPieceSequence } from '../BuildSequencePrimitives';
+import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared GPU BufferGeometries for repeated interior stair treads & balusters (cuts ~91 duplicate allocations!)
 const SHARED_INTERIOR_GEOMS = {
@@ -194,11 +194,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
       {step >= 12 && layers.insulation && (
         <StepGroup stepId={12} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-12-insulation">
-            {/* 12.1 Main 200 mm Wall Insulation + 350 mm Loft Insulation */}
-            <BuildPhaseWindow start={0.0} end={0.42} active={anim12} style="drop" distance={0.25}>
-              <mesh position={[-3.25, 1.25, 3.74]} material={mats.insulation}>
-                <boxGeometry args={[3.0, 2.38, 0.16]} />
-              </mesh>
+            {/* 12.1 Main 200 mm Wall Insulation + 350 mm Loft Insulation — built 1:1 by Lars (East/Front/Back), Eirik (West) & Henrik (2nd fl)! */}
+            {/* East-South + Front wall insulation -> Lars (0.00..0.21) */}
+            <WorkerBuiltElement start={0.0} end={0.21} active={anim12} seatOffset={[-0.08, 0, 0]}>
               <mesh position={[0.1, 1.25, 3.74]} material={mats.insulation}>
                 <boxGeometry args={[1.5, 2.38, 0.16]} />
               </mesh>
@@ -208,6 +206,12 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[4.4, 1.25, 3.74]} material={mats.insulation}>
                 <boxGeometry args={[0.55, 2.38, 0.16]} />
               </mesh>
+              <mesh position={[4.64, 1.25, 2.3]} material={mats.insulation}>
+                <boxGeometry args={[0.16, 2.38, 2.9]} />
+              </mesh>
+            </WorkerBuiltElement>
+            {/* East-North + Back wall insulation -> Lars (0.21..0.42) */}
+            <WorkerBuiltElement start={0.21} end={0.42} active={anim12} seatOffset={[-0.08, 0, 0]}>
               <mesh position={[-1.0, 1.25, -3.74]} material={mats.insulation}>
                 <boxGeometry args={[3.4, 2.38, 0.16]} />
               </mesh>
@@ -217,21 +221,35 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[4.64, 1.25, -2.3]} material={mats.insulation}>
                 <boxGeometry args={[0.16, 2.38, 2.9]} />
               </mesh>
-              <mesh position={[4.64, 1.25, 2.3]} material={mats.insulation}>
-                <boxGeometry args={[0.16, 2.38, 2.9]} />
+            </WorkerBuiltElement>
+            {/* West wall + SW Front insulation -> Eirik (0.00..0.42) */}
+            <WorkerBuiltElement start={0.0} end={0.42} active={anim12} seatOffset={[0.08, 0, 0]}>
+              <mesh position={[-3.25, 1.25, 3.74]} material={mats.insulation}>
+                <boxGeometry args={[3.0, 2.38, 0.16]} />
               </mesh>
               <mesh position={[-4.64, 1.25, 0]} material={mats.insulation}>
                 <boxGeometry args={[0.16, 2.38, 7.3]} />
               </mesh>
-              <mesh position={[0, 5.62, 0]} material={mats.insulation}>
-                <boxGeometry args={[9.2, 0.35, 3.9]} />
-              </mesh>
-              {/* 2nd-Floor Knee-Wall (200 mm) & 34° Sloped Rafter Mineral Wool Insulation (Skråtakisolasjon, TEK17 § 14-3!) */}
+            </WorkerBuiltElement>
+            {/* 2nd-Floor Knee Walls & Rigid Eaves Wind Baffles (Byggforsk 525.106) -> Henrik (0.00..0.21) */}
+            <WorkerBuiltElement start={0.0} end={0.21} active={anim12} seatOffset={[0, 0.08, 0]}>
               <mesh position={[0, 3.5, 3.74]} material={mats.insulation}>
                 <boxGeometry args={[9.2, 1.32, 0.16]} />
               </mesh>
               <mesh position={[0, 3.5, -3.74]} material={mats.insulation}>
                 <boxGeometry args={[9.2, 1.32, 0.16]} />
+              </mesh>
+              <mesh position={[0, 4.96, -2.84]} rotation={[-0.593, 0, 0]} material={mats.windBarrier}>
+                <boxGeometry args={[9.16, 0.012, 2.25]} />
+              </mesh>
+              <mesh position={[0, 4.96, 2.84]} rotation={[0.593, 0, 0]} material={mats.windBarrier}>
+                <boxGeometry args={[9.16, 0.012, 2.25]} />
+              </mesh>
+            </WorkerBuiltElement>
+            {/* 2nd-Floor 34° Sloped Rafters & 350 mm Collar-Beam Loft Insulation -> Henrik (0.21..0.42) */}
+            <WorkerBuiltElement start={0.21} end={0.42} active={anim12} seatOffset={[0, 0.08, 0]}>
+              <mesh position={[0, 5.62, 0]} material={mats.insulation}>
+                <boxGeometry args={[9.2, 0.35, 3.9]} />
               </mesh>
               <mesh position={[0, 4.86, -2.76]} rotation={[-0.593, 0, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.1, 0.14, 2.02]} />
@@ -239,105 +257,92 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[0, 4.86, 2.76]} rotation={[0.593, 0, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.1, 0.14, 2.02]} />
               </mesh>
-              {/* Rigid Eaves Wind-Baffle Boards (Vindavleder, Byggforsk 525.106!) preserving 50 mm ventilation gap above sloped insulation! */}
-              <mesh position={[0, 4.96, -2.84]} rotation={[-0.593, 0, 0]} material={mats.windBarrier}>
-                <boxGeometry args={[9.16, 0.012, 2.25]} />
-              </mesh>
-              <mesh position={[0, 4.96, 2.84]} rotation={[0.593, 0, 0]} material={mats.windBarrier}>
-                <boxGeometry args={[9.16, 0.012, 2.25]} />
-              </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 12.3 48×48 Interior Service Cavity Battens + Cross-Layer 50 mm Mineral Wool (Byggforsk 523.255: 200+50 mm = U ≤ 0,18!) */}
+            {/* 12.3 48×48 Interior Service Cavity Battens + Cross-Layer 50 mm Mineral Wool (East/North=Lars, West=Eirik) */}
             {[0.6, 1.2, 1.8].map((y, idx) => (
-              <BuildPieceSequence
-                key={`inst-${y}`}
-                start={0.74}
-                end={1.0}
-                index={idx}
-                total={3}
-                active={anim12}
-                dropY={0.18}
-              >
-                {/* East wall 48×48 horizontal battens (both sides of East window) */}
-                <mesh position={[4.52, y, 2.25]} material={mats.spruceWood}>
-                  <boxGeometry args={[0.048, 0.048, 2.7]} />
-                </mesh>
-                <mesh position={[4.52, y, -2.25]} material={mats.spruceWood}>
-                  <boxGeometry args={[0.048, 0.048, 2.7]} />
-                </mesh>
-                {/* West wall 48×48 horizontal battens (living/hallway dry zone, clear of wetroom membrane) */}
-                <mesh position={[-4.52, y, 1.25]} material={mats.spruceWood}>
-                  <boxGeometry args={[0.048, 0.048, 4.65]} />
-                </mesh>
-                {/* Back North wall 48×48 horizontal battens (technical room & kitchen dry zone) */}
-                <mesh position={[1.25, y, -3.62]} material={mats.spruceWood}>
-                  <boxGeometry args={[6.4, 0.048, 0.048]} />
-                </mesh>
-              </BuildPieceSequence>
+              <React.Fragment key={`inst-${y}`}>
+                <BuildPieceSequence start={0.74} end={1.0} index={idx} total={3} active={anim12} dropY={0.08}>
+                  <mesh position={[4.52, y, 2.25]} material={mats.spruceWood}>
+                    <boxGeometry args={[0.048, 0.048, 2.7]} />
+                  </mesh>
+                  <mesh position={[4.52, y, -2.25]} material={mats.spruceWood}>
+                    <boxGeometry args={[0.048, 0.048, 2.7]} />
+                  </mesh>
+                  <mesh position={[1.25, y, -3.62]} material={mats.spruceWood}>
+                    <boxGeometry args={[6.4, 0.048, 0.048]} />
+                  </mesh>
+                </BuildPieceSequence>
+                <BuildPieceSequence start={0.74} end={1.0} index={idx} total={3} active={anim12} dropY={0.08}>
+                  <mesh position={[-4.52, y, 1.25]} material={mats.spruceWood}>
+                    <boxGeometry args={[0.048, 0.048, 4.65]} />
+                  </mesh>
+                </BuildPieceSequence>
+              </React.Fragment>
             ))}
-            {/* 50 mm Cross-Layer Service-Cavity Insulation Strips (Bryter kuldebro fra 48×198 stendere, maks 20 % på varm side av dampsperre!) */}
-            <BuildPhaseWindow start={0.86} end={1.0} active={anim12} style="drop" distance={0.14}>
+            <WorkerBuiltElement start={0.86} end={1.0} active={anim12} seatOffset={[-0.06, 0, 0]}>
               <mesh position={[4.525, 0.9, -2.25]} material={mats.insulation}>
                 <boxGeometry args={[0.042, 0.54, 2.66]} />
               </mesh>
               <mesh position={[4.525, 1.5, -2.25]} material={mats.insulation}>
                 <boxGeometry args={[0.042, 0.54, 2.66]} />
               </mesh>
-              <mesh position={[-4.525, 0.9, 1.25]} material={mats.insulation}>
-                <boxGeometry args={[0.042, 0.54, 4.6]} />
-              </mesh>
               <mesh position={[1.25, 0.9, -3.625]} material={mats.insulation}>
                 <boxGeometry args={[6.32, 0.54, 0.042]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.86} end={1.0} active={anim12} seatOffset={[0.06, 0, 0]}>
+              <mesh position={[-4.525, 0.9, 1.25]} material={mats.insulation}>
+                <boxGeometry args={[0.042, 0.54, 4.6]} />
+              </mesh>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
 
-      {/* 12.2 Continuous 0.15 mm PE Vapor Barrier Foil (OMITTED behind wetroom outer walls per TEK17 § 13-9 / BVN 32.100 — NO double vapor barrier!) */}
+      {/* 12.2 Continuous 0.15 mm PE Vapor Barrier Foil (East/North=Lars, West dry=Eirik, 2nd floor=Henrik!) */}
       {step >= 12 && layers.membranes && (
         <StepGroup stepId={12} currentStep={step} highlightNewOnly={highlightNewOnly}>
-          <BuildPhaseWindow start={0.42} end={0.64} active={anim12} style="scaleY" origin={[0, 0.05, 0]}>
-            <group name="step-12-vapor-barrier-walls">
+          <group name="step-12-vapor-barrier-walls">
+            <WorkerBuiltElement start={0.42} end={0.58} active={anim12} unrollAxis="y" origin={[4.56, 0.05, 2.25]}>
               <mesh position={[4.56, 1.25, 2.25]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
                 <planeGeometry args={[2.8, 2.4]} />
               </mesh>
-              <mesh position={[4.56, 1.25, -2.25]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
-                <planeGeometry args={[2.8, 2.4]} />
-              </mesh>
-              {/* West wall PE foil stops cleanly at z = -1.20 (dry zone only — prevents double vapor barrier behind bathroom membrane!) */}
-              <mesh position={[-4.56, 1.25, 1.22]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
-                <planeGeometry args={[4.86, 2.4]} />
-              </mesh>
-              {/* North back wall PE foil covers technical room & kitchen dry zone (x ∈ [-2.00 .. +4.55]), omitted behind wetroom! */}
-              <mesh position={[1.28, 1.25, -3.66]} material={mats.vaporBarrier}>
-                <planeGeometry args={[6.52, 2.4]} />
-              </mesh>
-              {/* Floor-Junction Airtight PE Vapor Barrier Strip (Etasjeskiller-dampsperrestrimmel, Byggforsk 522.351) */}
-              <mesh position={[4.57, 2.66, 0]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
-                <planeGeometry args={[7.3, 0.36]} />
-              </mesh>
-              <mesh position={[-4.57, 2.66, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
-                <planeGeometry args={[7.3, 0.36]} />
-              </mesh>
-              {/* Green airtight seam tape strips */}
               <mesh position={[4.555, 1.25, 2.25]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.006, 2.4, 0.06]} />
               </mesh>
-              <mesh position={[4.555, 1.25, -2.25]} material={mats.tapeGreen}>
-                <boxGeometry args={[0.006, 2.4, 0.06]} />
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.58} end={0.74} active={anim12} unrollAxis="y" origin={[4.56, 0.05, -2.25]}>
+              <mesh position={[4.56, 1.25, -2.25]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[2.8, 2.4]} />
               </mesh>
-              <mesh position={[-4.555, 1.25, 1.6]} material={mats.tapeGreen}>
+              <mesh position={[1.28, 1.25, -3.66]} material={mats.vaporBarrier}>
+                <planeGeometry args={[6.52, 2.4]} />
+              </mesh>
+              <mesh position={[4.57, 2.66, 0]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[7.3, 0.36]} />
+              </mesh>
+              <mesh position={[4.555, 1.25, -2.25]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.006, 2.4, 0.06]} />
               </mesh>
               <mesh position={[1.28, 1.25, -3.655]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.06, 2.4, 0.006]} />
               </mesh>
-            </group>
-          </BuildPhaseWindow>
-          {/* 2nd-Floor Unbroken PE Vapor Barrier: Collar Ceiling + 34° Sloped Rafters + Knee Walls (Byggforsk 525.101!) */}
-          <BuildPhaseWindow start={0.6} end={0.74} active={anim12} style="scaleX" origin={[0, 5.42, 0]}>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.42} end={0.74} active={anim12} unrollAxis="y" origin={[-4.56, 0.05, 1.22]}>
+              <mesh position={[-4.56, 1.25, 1.22]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[4.86, 2.4]} />
+              </mesh>
+              <mesh position={[-4.57, 2.66, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[7.3, 0.36]} />
+              </mesh>
+              <mesh position={[-4.555, 1.25, 1.6]} material={mats.tapeGreen}>
+                <boxGeometry args={[0.006, 2.4, 0.06]} />
+              </mesh>
+            </WorkerBuiltElement>
+          </group>
+          {/* 2nd-Floor Unbroken PE Vapor Barrier -> Henrik (0.42..0.74) */}
+          <WorkerBuiltElement start={0.42} end={0.74} active={anim12} unrollAxis="x" origin={[0, 5.42, 0]}>
             <group name="step-12-vapor-barrier-roof-2nd">
               <mesh position={[0, 5.42, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.vaporBarrier}>
                 <planeGeometry args={[9.2, 3.7]} />
@@ -354,7 +359,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[0, 3.5, 3.63]} rotation={[0, Math.PI, 0]} material={mats.vaporBarrier}>
                 <planeGeometry args={[9.1, 1.32]} />
               </mesh>
-              {/* Airtight green tape along sloped ceiling / collar-beam junction */}
               <mesh position={[0, 5.39, -1.84]} material={mats.tapeGreen}>
                 <boxGeometry args={[9.1, 0.008, 0.06]} />
               </mesh>
@@ -362,7 +366,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <boxGeometry args={[9.1, 0.008, 0.06]} />
               </mesh>
             </group>
-          </BuildPhaseWindow>
+          </WorkerBuiltElement>
         </StepGroup>
       )}
 
@@ -372,8 +376,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
       {step >= 13 && layers.mep && (
         <StepGroup stepId={13} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-13-mep-systems">
-            {/* 13.1 Core Equipment: Ventilation Unit, Detailed Rør-i-rør Manifold Cabinet & NEK 400 Fuse Box */}
-            <BuildPhaseWindow start={0.0} end={0.3} active={anim13} style="drop" distance={0.35}>
+            {/* 13.1 Core Equipment — each unit mounts 1:1 when Håkon or Maja stands right in front of it! */}
+            {/* HRV Ventilation Unit -> Håkon (0.00..0.10) */}
+            <WorkerBuiltElement start={0.0} end={0.1} active={anim13} seatOffset={[0, 0.08, 0.08]}>
               <group position={[-1.1, 1.85, -3.15]}>
                 <mesh material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.78, 0.85, 0.56]} />
@@ -385,7 +390,35 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.12, 0.04, 0.01]} />
                 </mesh>
               </group>
-              {/* Rør-i-rør Fordelerskap with true metallic PBR brass manifold bars & red/blue shutoff valves */}
+            </WorkerBuiltElement>
+            {/* 200 L Hot-Water Cylinder + Tech-Room Floor Drain -> Håkon (0.10..0.20) */}
+            <WorkerBuiltElement start={0.1} end={0.2} active={anim13} seatOffset={[0, 0.09, 0.08]}>
+              <group name="hot-water-tank-200l" position={[-1.66, 0.0, -3.22]}>
+                <mesh position={[0, 0.62, 0]} material={mats.trimWhite} castShadow receiveShadow>
+                  <cylinderGeometry args={[0.25, 0.25, 1.22, 20]} />
+                </mesh>
+                <mesh position={[0, 1.24, 0]} material={mats.galvanizedSteel}>
+                  <cylinderGeometry args={[0.252, 0.252, 0.036, 20]} />
+                </mesh>
+                <mesh position={[0, 1.31, 0]} material={mats.brass}>
+                  <cylinderGeometry args={[0.02, 0.02, 0.12, 10]} />
+                </mesh>
+                <mesh position={[-0.075, 1.3, 0]} material={mats.pexRed}>
+                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
+                </mesh>
+                <mesh position={[0.075, 1.3, 0]} material={mats.pexBlue}>
+                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
+                </mesh>
+                <mesh position={[0.27, 0.48, 0.1]} material={mats.galvanizedSteel}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.92, 8]} />
+                </mesh>
+              </group>
+              <mesh position={[-1.05, 0.012, -2.85]} material={mats.boltSteel}>
+                <boxGeometry args={[0.16, 0.01, 0.16]} />
+              </mesh>
+            </WorkerBuiltElement>
+            {/* Rør-i-rør Manifold Cabinet -> Håkon (0.20..0.30) */}
+            <WorkerBuiltElement start={0.2} end={0.3} active={anim13} seatOffset={[0.08, 0.06, 0]}>
               <group position={[-2.05, 1.3, -2.5]}>
                 <mesh material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.14, 0.68, 0.56]} />
@@ -407,7 +440,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   </React.Fragment>
                 ))}
               </group>
-              {/* NEK 400 Sikringsskap with DIN rails & circuit breaker bank */}
+            </WorkerBuiltElement>
+            {/* NEK 400 Fuse Box -> Maja (0.00..0.35) */}
+            <WorkerBuiltElement start={0.0} end={0.35} active={anim13} seatOffset={[0, 0.08, 0.08]}>
               <group position={[-0.35, 1.45, -3.55]}>
                 <mesh material={mats.galvanizedSteel} castShadow>
                   <boxGeometry args={[0.52, 0.72, 0.16]} />
@@ -417,7 +452,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <boxGeometry args={[0.42, 0.08, 0.025]} />
                   </mesh>
                 ))}
-                {/* Main RCD / Jordfeilbryter toggle accents */}
                 <mesh position={[-0.14, 0.22, 0.102]} material={mats.pexBlue}>
                   <boxGeometry args={[0.04, 0.03, 0.012]} />
                 </mesh>
@@ -425,48 +459,56 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.05, 0.03, 0.012]} />
                 </mesh>
               </group>
-              {/* 200 L Norwegian Hot-Water Cylinder (Varmtvannsbereder OSO Saga 200L: Ø560 × H1250 mm!) + Safety Relief Valve + Tech-Room Floor Drain */}
-              <group name="hot-water-tank-200l" position={[-1.66, 0.0, -3.22]}>
-                <mesh position={[0, 0.62, 0]} material={mats.trimWhite} castShadow receiveShadow>
-                  <cylinderGeometry args={[0.25, 0.25, 1.22, 20]} />
-                </mesh>
-                <mesh position={[0, 1.24, 0]} material={mats.galvanizedSteel}>
-                  <cylinderGeometry args={[0.252, 0.252, 0.036, 20]} />
-                </mesh>
-                {/* Top brass mixing valve & hot/cold connections (cleanly below HRV unit at Y=1.425!) */}
-                <mesh position={[0, 1.31, 0]} material={mats.brass}>
-                  <cylinderGeometry args={[0.02, 0.02, 0.12, 10]} />
-                </mesh>
-                <mesh position={[-0.075, 1.3, 0]} material={mats.pexRed}>
-                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
-                </mesh>
-                <mesh position={[0.075, 1.3, 0]} material={mats.pexBlue}>
-                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
-                </mesh>
-                {/* Safety relief drip line routed visibly down toward technical-room floor drain */}
-                <mesh position={[0.27, 0.48, 0.1]} material={mats.galvanizedSteel}>
-                  <cylinderGeometry args={[0.01, 0.01, 0.92, 8]} />
-                </mesh>
-              </group>
-              {/* Technical Room Floor Drain Grate (Sluk i teknisk rom, TEK17 § 13-15!) */}
-              <mesh position={[-1.05, 0.012, -2.85]} material={mats.boltSteel}>
-                <boxGeometry args={[0.16, 0.01, 0.16]} />
-              </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 13.2 Spiro Ventilation Ducts (Supply Blue & Exhaust Amber) */}
-            <BuildPhaseWindow start={0.3} end={0.65} active={anim13} style="drop" distance={0.25}>
-              <group name="ventilation-ducts">
+            {/* 13.2 Spiro Ventilation Ducts split into 3 exact Håkon segments */}
+            <group name="ventilation-ducts">
+              {/* Vertical Risers & Acoustic Silencers -> Håkon (0.30..0.417) */}
+              <WorkerBuiltElement start={0.3} end={0.417} active={anim13} seatOffset={[0, 0.09, 0]}>
                 <mesh position={[-1.25, 3.25, -3.15]} material={mats.ventSupply} castShadow>
                   <cylinderGeometry args={[0.08, 0.08, 1.95, 14]} />
                 </mesh>
                 <mesh position={[-0.95, 3.25, -3.15]} material={mats.ventExhaust} castShadow>
                   <cylinderGeometry args={[0.08, 0.08, 1.95, 14]} />
                 </mesh>
-                {/* Insulated roof exhaust riser tucked 100% inside cold attic directly beneath rear roof takhette (zero exterior roof poke-through!) */}
                 <mesh position={[-1.1, 5.64, -1.65]} material={mats.roofMetal} castShadow>
                   <cylinderGeometry args={[0.1, 0.1, 0.56, 12]} />
                 </mesh>
+                <mesh position={[-1.25, 2.7, -3.15]} material={mats.spiroDuct}>
+                  <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
+                </mesh>
+                <mesh position={[-0.95, 2.7, -3.15]} material={mats.spiroDuct}>
+                  <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
+                </mesh>
+              </WorkerBuiltElement>
+              {/* Condensation-Insulated Fresh-Air Intake Duct + Exterior Facade Grilles -> Håkon (0.417..0.533) */}
+              <WorkerBuiltElement start={0.417} end={0.533} active={anim13} seatOffset={[0, 0.08, 0]}>
+                <mesh position={[-3.08, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel} castShadow>
+                  <cylinderGeometry args={[0.095, 0.095, 3.45, 14]} />
+                </mesh>
+                <mesh position={[-1.38, 2.42, -3.12]} material={mats.galvanizedSteel} castShadow>
+                  <cylinderGeometry args={[0.095, 0.095, 0.44, 14]} />
+                </mesh>
+                {[-4.2, -3.1, -2.0].map((tx, ti) => (
+                  <mesh key={`itape-${ti}`} position={[tx, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.1, 0.1, 0.04, 14]} />
+                  </mesh>
+                ))}
+                {[-3.12, -0.85].map((gz, gi) => (
+                  <group key={`vent-grille-${gi}`} position={[-4.88, 2.64, gz]}>
+                    <mesh material={mats.galvanizedSteel} castShadow>
+                      <boxGeometry args={[0.04, 0.22, 0.22]} />
+                    </mesh>
+                    {[-0.06, -0.02, 0.02, 0.06].map((ly, li) => (
+                      <mesh key={li} position={[-0.022, ly, 0]} rotation={[0, 0, -0.35]} material={mats.windowFrame}>
+                        <boxGeometry args={[0.015, 0.016, 0.17]} />
+                      </mesh>
+                    ))}
+                  </group>
+                ))}
+              </WorkerBuiltElement>
+              {/* Horizontal Supply/Exhaust Spiro Ducts & Ceiling Diffusers -> Håkon (0.533..0.65) */}
+              <WorkerBuiltElement start={0.533} end={0.65} active={anim13} seatOffset={[0, 0.08, 0]}>
                 <mesh position={[1.2, 2.66, -1.8]} rotation={[0, 0, Math.PI / 2]} material={mats.ventSupply}>
                   <cylinderGeometry args={[0.068, 0.068, 5.2, 12]} />
                 </mesh>
@@ -482,26 +524,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.4, 5.25, -0.4]} rotation={[0, 0, Math.PI / 2]} material={mats.spiroDuct}>
                   <cylinderGeometry args={[0.07, 0.07, 6.4, 12]} />
                 </mesh>
-                {/* Condensation-Insulated Fresh-Air Intake Duct (50 mm foil-faced lamellmatte, Byggforsk 552.304!) routed cleanly inside joist cavity (Y = 2.64, above bathroom ceiling!) */}
-                <mesh position={[-3.08, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel} castShadow>
-                  <cylinderGeometry args={[0.095, 0.095, 3.45, 14]} />
-                </mesh>
-                <mesh position={[-1.38, 2.42, -3.12]} material={mats.galvanizedSteel} castShadow>
-                  <cylinderGeometry args={[0.095, 0.095, 0.44, 14]} />
-                </mesh>
-                {/* Foil seam tape bands along condensation-insulated intake duct */}
-                {[-4.2, -3.1, -2.0].map((tx, ti) => (
-                  <mesh key={`itape-${ti}`} position={[tx, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
-                    <cylinderGeometry args={[0.1, 0.1, 0.04, 14]} />
-                  </mesh>
-                ))}
-                {/* Acoustic Duct Silencers (Lydfeller Ø160) & Round Ceiling Diffuser Valves (Ventiler) */}
-                <mesh position={[-1.25, 2.7, -3.15]} material={mats.spiroDuct}>
-                  <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
-                </mesh>
-                <mesh position={[-0.95, 2.7, -3.15]} material={mats.spiroDuct}>
-                  <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
-                </mesh>
                 {[
                   [2.8, 2.506, 1.45],
                   [2.8, 2.506, -1.6],
@@ -511,22 +533,17 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <cylinderGeometry args={[0.095, 0.075, 0.035, 16]} />
                   </mesh>
                 ))}
-              </group>
-            </BuildPhaseWindow>
+              </WorkerBuiltElement>
+            </group>
 
-            {/* 13.3 Rør-i-rør PEX Pipes, K-rør Conduits & 230V Smoke Detectors */}
-            <BuildPhaseWindow start={0.65} end={1.0} active={anim13} style="drop" distance={0.2}>
+            {/* 13.3 Rør-i-rør PEX (Håkon 0.65..0.825), Heat Pump & Tap (Håkon 0.825..1.00), K-rør/ELKO (Maja 0.35..0.72), Smoke Detectors (Maja 0.72..0.86), EV Charger (Maja 0.86..1.00)! */}
+            <WorkerBuiltElement start={0.65} end={0.825} active={anim13} seatOffset={[0, 0.06, 0]}>
               <group position={[-2.05, 1.3, -2.5]}>
                 {[-0.14, -0.06, 0.02, 0.1].map((dz, idx) => (
-                  <mesh
-                    key={`pex-drop-${idx}`}
-                    position={[0, -0.62, dz]}
-                    material={idx % 2 === 0 ? mats.pexRed : mats.pexBlue}
-                  >
+                  <mesh key={`pex-drop-${idx}`} position={[0, -0.62, dz]} material={idx % 2 === 0 ? mats.pexRed : mats.pexBlue}>
                     <cylinderGeometry args={[0.014, 0.014, 0.85, 8]} />
                   </mesh>
                 ))}
-                {/* Horizontal PEX supply lines tucked neatly inside rear 48×48 service cavity (world Z = -3.67, cleanly behind Step 15 drywall!) */}
                 <mesh position={[1.8, -0.95, -1.17]} rotation={[0, 0, Math.PI / 2]} material={mats.pexRed}>
                   <cylinderGeometry args={[0.015, 0.015, 3.6, 8]} />
                 </mesh>
@@ -534,6 +551,36 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.015, 0.015, 3.6, 8]} />
                 </mesh>
               </group>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.825} end={1.0} active={anim13} seatOffset={[-0.08, 0.06, 0]}>
+              <group name="tek17-heat-pump-outdoor" position={[-5.14, 0.68, -2.45]}>
+                <mesh position={[0.14, -0.4, -0.32]} material={mats.galvanizedSteel}>
+                  <boxGeometry args={[0.42, 0.04, 0.05]} />
+                </mesh>
+                <mesh position={[0.14, -0.4, 0.32]} material={mats.galvanizedSteel}>
+                  <boxGeometry args={[0.42, 0.04, 0.05]} />
+                </mesh>
+                <mesh material={mats.trimWhite} castShadow receiveShadow>
+                  <boxGeometry args={[0.4, 0.78, 0.92]} />
+                </mesh>
+                <mesh position={[-0.205, 0.0, 0.1]} rotation={[0, 0, Math.PI / 2]} material={mats.stoveIron}>
+                  <cylinderGeometry args={[0.29, 0.29, 0.025, 22]} />
+                </mesh>
+                <SpinningHeatPumpFan mats={mats} />
+                <mesh position={[0.22, -0.18, -0.38]} rotation={[0, 0, Math.PI / 2]} material={mats.drainPipe}>
+                  <cylinderGeometry args={[0.038, 0.038, 0.38, 10]} />
+                </mesh>
+              </group>
+              <group name="frostfree-garden-tap" position={[4.93, 0.58, 2.25]}>
+                <mesh rotation={[0, 0, Math.PI / 2]} material={mats.brass}>
+                  <cylinderGeometry args={[0.016, 0.016, 0.14, 10]} />
+                </mesh>
+                <mesh position={[0.05, 0.04, 0]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.028, 0.028, 0.018, 10]} />
+                </mesh>
+              </group>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.35} end={0.72} active={anim13} seatOffset={[0, 0.06, 0]}>
               <group position={[-0.35, 1.45, -3.55]}>
                 {[-0.14, -0.04, 0.06, 0.16].map((dx, idx) => (
                   <mesh key={`kr-${idx}`} position={[dx, 0.7, 0]} material={mats.electricConduit}>
@@ -541,7 +588,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   </mesh>
                 ))}
               </group>
-              {/* 16 mm Flexible K-rør Conduits & Recessed ELKO Wall Outlet/Switch Boxes inside 48×48 Service Cavity (no vapor-barrier puncture!) */}
               <group name="service-cavity-electrical">
                 {[
                   { x: 4.52, z: 2.8, boxY: 0.25 },
@@ -553,12 +599,12 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <mesh position={[0, (2.48 + el.boxY) / 2, 0]} material={mats.electricConduit}>
                       <cylinderGeometry args={[0.01, 0.01, 2.48 - el.boxY, 8]} />
                     </mesh>
-                    {/* Blue ELKO recessed junction box (pooled geometry!) */}
                     <mesh position={[0, el.boxY, 0]} geometry={SHARED_INTERIOR_GEOMS.elkoBox} material={mats.pexBlue} />
                   </group>
                 ))}
               </group>
-              {/* 230V Interconnected Optical Smoke Detectors (Røykvarslere, TEK17 § 11-12) with Clipped Red Status LED */}
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.72} end={0.86} active={anim13} seatOffset={[0, -0.06, 0]}>
               <group position={[0.2, 2.495, 1.0]}>
                 <mesh material={mats.trimWhite}>
                   <cylinderGeometry args={[0.075, 0.075, 0.035, 16]} />
@@ -575,109 +621,57 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <sphereGeometry args={[0.008, 8, 8]} />
                 </mesh>
               </group>
-              {/* Air-to-Water Heat Pump Outdoor Inverter Unit (Luft-til-vann varmepumpe) on West Tech Wall */}
-              <group name="tek17-heat-pump-outdoor" position={[-5.14, 0.68, -2.45]}>
-                {/* Vibration-damping galvanized wall console brackets */}
-                <mesh position={[0.14, -0.4, -0.32]} material={mats.galvanizedSteel}>
-                  <boxGeometry args={[0.42, 0.04, 0.05]} />
-                </mesh>
-                <mesh position={[0.14, -0.4, 0.32]} material={mats.galvanizedSteel}>
-                  <boxGeometry args={[0.42, 0.04, 0.05]} />
-                </mesh>
-                {/* Outdoor unit powder-coated housing */}
-                <mesh material={mats.trimWhite} castShadow receiveShadow>
-                  <boxGeometry args={[0.4, 0.78, 0.92]} />
-                </mesh>
-                {/* Dark circular intake grille & spinning inverter fan */}
-                <mesh position={[-0.205, 0.0, 0.1]} rotation={[0, 0, Math.PI / 2]} material={mats.stoveIron}>
-                  <cylinderGeometry args={[0.29, 0.29, 0.025, 22]} />
-                </mesh>
-                <SpinningHeatPumpFan mats={mats} />
-                {/* Insulated refrigerant pipe bundle entering wall */}
-                <mesh position={[0.22, -0.18, -0.38]} rotation={[0, 0, Math.PI / 2]} material={mats.drainPipe}>
-                  <cylinderGeometry args={[0.038, 0.038, 0.38, 10]} />
-                </mesh>
-              </group>
-              {/* Modern Norwegian EV Wallbox Charger (Elbillader 22 kW) on West Wall near Driveway */}
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.86} end={1.0} active={anim13} seatOffset={[-0.08, 0, 0]}>
               <group name="ev-wallbox-charger" position={[-4.94, 1.32, 2.85]}>
                 <mesh material={mats.stoveIron} castShadow>
                   <boxGeometry args={[0.12, 0.34, 0.22]} />
                 </mesh>
-                {/* Glowing cyan LED readiness bar (100% cutaway-clipped!) */}
                 <mesh position={[-0.065, 0.06, 0]} material={mats.cyanLed}>
                   <boxGeometry args={[0.01, 0.02, 0.12]} />
                 </mesh>
-                {/* Coiled Type-2 charging cable loop */}
                 <mesh position={[-0.05, -0.26, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.drainPipe}>
                   <torusGeometry args={[0.14, 0.018, 8, 18]} />
                 </mesh>
               </group>
-              {/* Twin Brushed-Aluminum Exterior Ventilation Facade Grilles (Inntak & Avkast ≥ 2,0 m apart, TEK17 § 13-2, aligned with joist-cavity duct at Y=2.64!) */}
-              {[-3.12, -0.85].map((gz, gi) => (
-                <group key={`vent-grille-${gi}`} position={[-4.88, 2.64, gz]}>
-                  <mesh material={mats.galvanizedSteel} castShadow>
-                    <boxGeometry args={[0.04, 0.22, 0.22]} />
-                  </mesh>
-                  {[-0.06, -0.02, 0.02, 0.06].map((ly, li) => (
-                    <mesh key={li} position={[-0.022, ly, 0]} rotation={[0, 0, -0.35]} material={mats.windowFrame}>
-                      <boxGeometry args={[0.015, 0.016, 0.17]} />
-                    </mesh>
-                  ))}
-                </group>
-              ))}
-              {/* Frost-Free Exterior Brass/Chrome Garden Tap (Frostfri utekran) beside East Terrace */}
-              <group name="frostfree-garden-tap" position={[4.93, 0.58, 2.25]}>
-                <mesh rotation={[0, 0, Math.PI / 2]} material={mats.brass}>
-                  <cylinderGeometry args={[0.016, 0.016, 0.14, 10]} />
-                </mesh>
-                <mesh position={[0.05, 0.04, 0]} material={mats.boltSteel}>
-                  <cylinderGeometry args={[0.028, 0.028, 0.018, 10]} />
-                </mesh>
-              </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
 
       {/* ================================================================= */}
-      {/* STEG 14: Våtrom i 100 % BVN-kronologi:                            */}
-      {/* 14.1 Våtromsplater, WC-kasse & fallstøp ->                        */}
-      {/* 14.2 Slukmansjett, hjørnebånd & 2× smøremembran ->                */}
-      {/* 14.3 Vegg-/gulvflis, dusjmosaikk, slukrist & silikon ->           */}
-      {/* 14.4 Dusjglass, termostatdusj, servant/speil, WC & håndkletørker  */}
+      {/* STEG 14: Våtrom i 100 % BVN-kronologi — 1:1 med Ingrid & Håkon!   */}
       {/* ================================================================= */}
       {step >= 14 && layers.interior && (
         <StepGroup stepId={14} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-14-wetroom-bathroom">
-            {/* 14.1 Green Moisture-Resistant Våtromsgips + WC Cistern Box + Sloped Screed Base & Drain Housing */}
-            <BuildPhaseWindow start={0.0} end={0.22} active={anim14} style="drop" distance={0.18}>
-              {/* 12,5 mm green moisture-resistant wetroom wall boards (West & North walls) */}
+            {/* 14.1A Green Våtromsgips & WC Cistern Box -> Ingrid (0.00..0.11) */}
+            <WorkerBuiltElement start={0.0} end={0.11} active={anim14} seatOffset={[0.06, 0.06, 0]}>
               <mesh position={[-4.49, 1.24, -2.42]} material={mats.wetroomBoard} receiveShadow>
                 <boxGeometry args={[0.016, 2.44, 2.34]} />
               </mesh>
               <mesh position={[-3.28, 1.24, -3.57]} material={mats.wetroomBoard} receiveShadow>
                 <boxGeometry args={[2.44, 2.44, 0.016]} />
               </mesh>
-              {/* Boxed-in WC cistern enclosure on West wall (SW bathroom corner) */}
               <mesh position={[-4.36, 0.6, -1.62]} material={mats.wetroomBoard} castShadow receiveShadow>
                 <boxGeometry args={[0.24, 1.14, 0.62]} />
               </mesh>
-              {/* Fiber-reinforced sloped floor screed (1:50 fall mot sluk) + 25 mm door threshold curb */}
+            </WorkerBuiltElement>
+            {/* 14.1B 1:50 Sloped Screed, 25 mm Door Curb & Drain Housing -> Ingrid & Håkon (0.11..0.22) */}
+            <WorkerBuiltElement start={0.11} end={0.22} active={anim14} seatOffset={[0, -0.05, 0]}>
               <mesh position={[-3.28, 0.016, -2.42]} material={mats.concrete} receiveShadow>
                 <boxGeometry args={[2.42, 0.024, 2.32]} />
               </mesh>
               <mesh position={[-2.07, 0.032, -2.42]} material={mats.concrete} receiveShadow>
                 <boxGeometry args={[0.06, 0.044, 2.32]} />
               </mesh>
-              {/* Clamping floor drain housing embedded flush in NW shower corner */}
               <mesh position={[-3.75, 0.026, -2.95]} material={mats.drainPipe}>
                 <cylinderGeometry args={[0.095, 0.085, 0.028, 16]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 14.2 FIRST: Slukmansjett, Pipe Collars & Fiber Corner Bands -> THEN 2-Coat Blue Waterproof Membrane! */}
-            <BuildPhaseWindow start={0.22} end={0.34} active={anim14} style="drop" distance={0.16}>
-              {/* Self-adhesive slukmansjett + stainless clamping ring seated wet-in-wet in shower drain */}
+            {/* 14.2A Slukmansjett & Clamping Ring -> Ingrid (0.22..0.28) */}
+            <WorkerBuiltElement start={0.22} end={0.28} active={anim14} seatOffset={[0, 0.05, 0]}>
               <group position={[-3.75, 0.036, -2.95]}>
                 <mesh material={mats.radonMembrane}>
                   <boxGeometry args={[0.42, 0.005, 0.42]} />
@@ -686,7 +680,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <torusGeometry args={[0.082, 0.01, 8, 20]} />
                 </mesh>
               </group>
-              {/* Reinforced waterproofing fiber corner bands (Hjørnebånd / Fiberremse, BVN 41.201) */}
+            </WorkerBuiltElement>
+            {/* 14.2B Corner Bands & Pipe Collars -> Ingrid (0.28..0.34) */}
+            <WorkerBuiltElement start={0.28} end={0.34} active={anim14} seatOffset={[0.04, 0.04, 0.04]}>
               <mesh position={[-4.468, 0.075, -2.42]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.014, 0.11, 2.32]} />
               </mesh>
@@ -696,7 +692,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.468, 1.22, -3.548]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.046, 2.36, 0.046]} />
               </mesh>
-              {/* Pipe collars (Rørmansjetter) around cc 150 shower boxes & vanity outlets */}
               {[-3.825, -3.675].map((px, pi) => (
                 <mesh key={`sh-mc-${pi}`} position={[px, 1.12, -3.552]} material={mats.radonMembrane}>
                   <boxGeometry args={[0.11, 0.11, 0.01]} />
@@ -707,13 +702,17 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.095, 0.095, 0.01]} />
                 </mesh>
               ))}
-            </BuildPhaseWindow>
-
-            <BuildPhaseWindow start={0.34} end={0.48} active={anim14} style="drop" distance={0.14}>
-              {/* Continuous 2-coat blue liquid waterproofing membrane (≥ 1,5 kg/m²) across floor, 25 mm curb, wet walls & WC box */}
+            </WorkerBuiltElement>
+            {/* 14.2C 2-Coat Floor Membrane -> Ingrid (0.34..0.41) & Wall Membrane -> Ingrid (0.41..0.48) */}
+            <WorkerBuiltElement start={0.34} end={0.41} active={anim14} seatOffset={[0, 0.02, 0]}>
               <mesh position={[-3.28, 0.034, -2.42]} material={mats.wetroomMembrane}>
                 <boxGeometry args={[2.42, 0.01, 2.32]} />
               </mesh>
+              <mesh position={[-2.07, 0.046, -2.42]} material={mats.wetroomMembrane}>
+                <boxGeometry args={[0.064, 0.032, 2.32]} />
+              </mesh>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.41} end={0.48} active={anim14} seatOffset={[0.03, 0, 0.03]}>
               <mesh position={[-4.476, 1.24, -2.42]} material={mats.wetroomMembrane}>
                 <boxGeometry args={[0.012, 2.42, 2.32]} />
               </mesh>
@@ -723,27 +722,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.354, 0.6, -1.62]} material={mats.wetroomMembrane}>
                 <boxGeometry args={[0.252, 1.15, 0.632]} />
               </mesh>
-              <mesh position={[-2.07, 0.046, -2.42]} material={mats.wetroomMembrane}>
-                <boxGeometry args={[0.064, 0.032, 2.32]} />
-              </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 14.3 Porcelain 60×60 Floor & Wall Tiles + Shower Mosaic Tray + Stainless Drain Grate + White Silicone Beads */}
-            <BuildPhaseWindow start={0.48} end={0.76} active={anim14} style="drop" distance={0.18}>
-              {/* Solid 60×60 porcelain floor tiles (opaque so workers stand solidly grounded!) */}
-              <mesh position={[-3.28, 0.049, -2.42]} material={mats.wetroomTile} receiveShadow>
-                <boxGeometry args={[2.4, 0.02, 2.3]} />
-              </mesh>
-              {/* Recessed 90×90 cm NW shower zone tile frame + stainless slotted drain grate */}
-              <mesh position={[-3.75, 0.06, -2.95]} material={mats.boltSteel} castShadow>
-                <boxGeometry args={[0.18, 0.008, 0.18]} />
-              </mesh>
-              {[-0.05, -0.025, 0, 0.025, 0.05].map((dz, di) => (
-                <mesh key={`h-dslot-${di}`} position={[-3.75, 0.065, -2.95 + dz]} material={mats.windowFrame}>
-                  <boxGeometry args={[0.135, 0.003, 0.01]} />
-                </mesh>
-              ))}
-              {/* Full-height 60×60 porcelain wall tiles on West & North wetroom walls + tiled WC cistern box */}
+            {/* 14.3A Wall Tiles -> Ingrid (0.48..0.573) */}
+            <WorkerBuiltElement start={0.48} end={0.573} active={anim14} seatOffset={[0.05, 0, 0.05]}>
               <mesh position={[-4.462, 1.25, -2.42]} material={mats.wetroomTile} receiveShadow>
                 <boxGeometry args={[0.016, 2.42, 2.3]} />
               </mesh>
@@ -753,11 +735,26 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.345, 0.61, -1.62]} material={mats.wetroomTile} castShadow receiveShadow>
                 <boxGeometry args={[0.268, 1.16, 0.648]} />
               </mesh>
-              {/* Mandatory 15 mm bottom cistern leak-indicator slot (BVN 42.105) */}
               <mesh position={[-4.208, 0.078, -1.62]} material={mats.windowFrame}>
                 <boxGeometry args={[0.01, 0.02, 0.34]} />
               </mesh>
-              {/* Clean mold-resistant white silicone beads in wall/wall & wall/floor corners */}
+            </WorkerBuiltElement>
+            {/* 14.3B Floor Tiles & Stainless Drain Grate -> Ingrid (0.573..0.667) */}
+            <WorkerBuiltElement start={0.573} end={0.667} active={anim14} seatOffset={[0, 0.05, 0]}>
+              <mesh position={[-3.28, 0.049, -2.42]} material={mats.wetroomTile} receiveShadow>
+                <boxGeometry args={[2.4, 0.02, 2.3]} />
+              </mesh>
+              <mesh position={[-3.75, 0.06, -2.95]} material={mats.boltSteel} castShadow>
+                <boxGeometry args={[0.18, 0.008, 0.18]} />
+              </mesh>
+              {[-0.05, -0.025, 0, 0.025, 0.05].map((dz, di) => (
+                <mesh key={`h-dslot-${di}`} position={[-3.75, 0.065, -2.95 + dz]} material={mats.windowFrame}>
+                  <boxGeometry args={[0.135, 0.003, 0.01]} />
+                </mesh>
+              ))}
+            </WorkerBuiltElement>
+            {/* 14.3C Silicone Corner Beads -> Ingrid (0.667..0.76) */}
+            <WorkerBuiltElement start={0.667} end={0.76} active={anim14} seatOffset={[0.02, 0.02, 0.02]}>
               <mesh position={[-4.448, 1.24, -3.528]} material={mats.trimWhite}>
                 <cylinderGeometry args={[0.009, 0.009, 2.38, 8]} />
               </mesh>
@@ -767,16 +764,14 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.448, 0.064, -2.42]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite}>
                 <cylinderGeometry args={[0.009, 0.009, 2.26, 8]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 14.4 Sanitary Fixtures & IP44 Fittings installed strictly AFTER tiling & silicone! */}
-            <BuildPhaseWindow start={0.76} end={1.0} active={anim14} style="drop" distance={0.2}>
-              {/* 8 mm Tempered Glass Shower Screen separating NW shower cleanly (leaves Ø1500 wheelchair circle 100 % clear!) */}
+            {/* 14.4A Wall-Hung WC -> Håkon (0.76..0.88), Shower Glass/Mixer/Towel Rail -> Håkon (0.88..1.00), Oak Vanity & LED Mirror -> Ingrid (0.76..1.00)! */}
+            <WorkerBuiltElement start={0.88} end={1.0} active={anim14} seatOffset={[0, 0.07, 0.07]}>
               <group position={[-3.05, 1.06, -3.05]}>
                 <mesh material={mats.windowGlass}>
                   <boxGeometry args={[0.015, 2.0, 0.96]} />
                 </mesh>
-                {/* Wall chrome U-channel + top horizontal stabilizer bar to West wall */}
                 <mesh position={[0, 0, -0.47]} material={mats.windowFrame}>
                   <boxGeometry args={[0.028, 2.02, 0.028]} />
                 </mesh>
@@ -784,7 +779,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.009, 0.009, 1.4, 8]} />
                 </mesh>
               </group>
-              {/* Thermostatic Shower Mixer (cc 150) + Riser + Overhead Rain Shower + Handheld Wand */}
               <group position={[-3.75, 1.12, -3.49]}>
                 <mesh rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel} castShadow>
                   <cylinderGeometry args={[0.024, 0.024, 0.24, 12]} />
@@ -799,7 +793,20 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.014, 0.009, 0.18, 8]} />
                 </mesh>
               </group>
-              {/* Modern Oak Bathroom Vanity + Ceramic Basin + Faucet + Backlit LED Mirror (NE wall) */}
+              <group position={[-4.41, 1.38, -2.18]}>
+                {[-0.18, 0.18].map((tz, ti) => (
+                  <mesh key={`htrv-${ti}`} position={[0, 0, tz]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.01, 0.01, 0.76, 8]} />
+                  </mesh>
+                ))}
+                {[-0.26, -0.1, 0.06, 0.22].map((ty, ti) => (
+                  <mesh key={`htrh-${ti}`} position={[0, ty, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.008, 0.008, 0.38, 8]} />
+                  </mesh>
+                ))}
+              </group>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.76} end={1.0} active={anim14} seatOffset={[0, 0.07, 0.07]}>
               <group position={[-2.5, 0.72, -3.29]}>
                 <mesh material={mats.oakStair} castShadow receiveShadow>
                   <boxGeometry args={[0.78, 0.48, 0.44]} />
@@ -817,7 +824,8 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.78, 0.72, 0.01]} />
                 </mesh>
               </group>
-              {/* Sculpted Wall-Hung Rimless WC + Dual-Flush Chrome Plate (SW West wall) */}
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.76} end={0.88} active={anim14} seatOffset={[0.07, 0.04, 0]}>
               <group position={[-4.02, 0.44, -1.62]}>
                 <mesh position={[-0.08, 0, 0]} material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.3, 0.3, 0.34]} />
@@ -829,20 +837,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.205, 1.04, -1.62]} material={mats.boltSteel}>
                 <boxGeometry args={[0.014, 0.14, 0.22]} />
               </mesh>
-              {/* Chrome Heated Towel Rail (Håndkletørker) on West wall between shower & WC */}
-              <group position={[-4.41, 1.38, -2.18]}>
-                {[-0.18, 0.18].map((tz, ti) => (
-                  <mesh key={`htrv-${ti}`} position={[0, 0, tz]} material={mats.boltSteel}>
-                    <cylinderGeometry args={[0.01, 0.01, 0.76, 8]} />
-                  </mesh>
-                ))}
-                {[-0.26, -0.1, 0.06, 0.22].map((ty, ti) => (
-                  <mesh key={`htrh-${ti}`} position={[0, ty, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
-                    <cylinderGeometry args={[0.008, 0.008, 0.38, 8]} />
-                  </mesh>
-                ))}
-              </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
@@ -853,8 +848,8 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
       {step >= 15 && layers.interior && (
         <StepGroup stepId={15} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-15-interior-pipe-stairs">
-            {/* 15.1 Oak Parquet, 12.5 mm Drywall, White Baseboards & Modern Norwegian Kitchen Cabinetry */}
-            <BuildPhaseWindow start={0.0} end={0.28} active={anim15} style="drop" distance={0.18}>
+            {/* 15.1 1st-Floor Parquet/Drywall/Kitchen (Eirik 0.00..0.28) & 2nd-Floor Parquet/Drywall/Rooms (Henrik 0.00..1.00) */}
+            <WorkerBuiltElement start={0.14} end={0.28} active={anim15} seatOffset={[0, 0.06, 0]}>
               <mesh position={[1.35, 0.018, 0]} material={mats.parquet} receiveShadow>
                 <boxGeometry args={[6.5, 0.018, 7.2]} />
               </mesh>
@@ -867,7 +862,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-3.2, 1.27, -1.2]} material={mats.drywall} receiveShadow>
                 <boxGeometry args={[2.5, 2.5, 0.12]} />
               </mesh>
-              {/* Enclosed 1st-Floor Technical Room (Teknisk rom) walls & white compact door with crisp casing trims */}
               <mesh position={[-0.02, 1.27, -2.94]} material={mats.drywall} receiveShadow>
                 <boxGeometry args={[0.1, 2.5, 1.38]} />
               </mesh>
@@ -878,7 +872,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.82, 2.02, 0.045]} />
                 </mesh>
-                {/* Crisp white door casing trims (gerikter) */}
                 <mesh position={[-0.44, 0.02, 0.015]} material={mats.trimWhite}>
                   <boxGeometry args={[0.068, 2.1, 0.026]} />
                 </mesh>
@@ -892,7 +885,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.11, 0.02, 0.045]} />
                 </mesh>
               </group>
-              {/* Mandatory 6 kg ABC Powder Fire Extinguisher (Brannslokkeapparat, TEK17 § 11-16!) mounted cleanly beside Technical Room Door */}
               <group name="tek17-fire-extinguisher" position={[-0.24, 0.02, -2.08]}>
                 <mesh position={[0, 0.28, 0]} material={mats.blowerDoorRed} castShadow>
                   <cylinderGeometry args={[0.082, 0.082, 0.44, 14]} />
@@ -907,7 +899,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.012, 0.012, 0.38, 8]} />
                 </mesh>
               </group>
-              {/* Crisp White Interior Baseboards (Fotlister 12×58 mm) along living/kitchen/technical-room partitions & East/West/rear walls */}
               <mesh position={[-1.93, 0.055, -2.4]} material={mats.trimWhite}>
                 <boxGeometry args={[0.016, 0.065, 2.4]} />
               </mesh>
@@ -929,7 +920,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-0.32, 0.055, -3.6]} material={mats.trimWhite}>
                 <boxGeometry args={[2.95, 0.065, 0.016]} />
               </mesh>
-              {/* Modern Scandinavian Kitchen along Rear-Right Wall (Høyskap m/stekeovn & kjøl, benk, vask, induksjon & ventilator) */}
+            </WorkerBuiltElement>
+            {/* Modern Scandinavian Kitchen -> Eirik (0.00..0.14) */}
+            <WorkerBuiltElement start={0.0} end={0.14} active={anim15} seatOffset={[0, 0.07, 0.08]}>
               <group name="norwegian-kitchen" position={[2.65, 0, -3.28]}>
                 {/* Tall Integrated Fridge & Built-In Wall Oven Column (Høyskap) filling left nook cleanly beside Teknisk rom! */}
                 <group name="kitchen-tall-tower" position={[-2.12, 1.15, 0]}>
@@ -1039,12 +1032,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[1.38, 1.552, -0.1]} material={mats.warmLed}>
                   <boxGeometry args={[0.54, 0.012, 0.035]} />
                 </mesh>
-                {/* Ceramic Kitchen Backsplash Tile Strip (Sprutplate / kjøkkenflis) between oak counter & cabinets */}
                 <mesh position={[0.72, 1.28, -0.32]} material={mats.wetroomTile} receiveShadow>
                   <boxGeometry args={[1.9, 0.72, 0.016]} />
                 </mesh>
               </group>
-              {/* Finished 1st-Floor Painted White Gypsum Ceiling (12,5 mm gipshimling, Y=2.523 — 18 mm clear below joists for zero Z-fighting!) */}
+            </WorkerBuiltElement>
+            {/* 1st-Floor Finished Ceiling, Wall Drywall, Window Trims & ELKO Faceplates -> Eirik (0.14..0.28) */}
+            <WorkerBuiltElement start={0.14} end={0.28} active={anim15} seatOffset={[0, 0.06, 0]}>
               <group name="first-floor-finished-ceiling">
                 <mesh position={[1.66, 2.523, 0]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[5.68, 0.016, 7.22]} />
@@ -1186,21 +1180,24 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.012, 0.084, 0.084]} />
                 </mesh>
               ))}
-              {/* 2nd-Floor Complete Finished Oak Parquet (all 4 panels around stairwell!), White Knee-Wall Drywall, Partition & Loft Ceiling */}
+            </WorkerBuiltElement>
+              {/* 2nd-Floor Complete Finished Interior — built step-by-step by Henrik (worker 2): Parquet (0.00..0.14) -> Drywall & Partition (0.14..0.28) -> Bedroom/Desk (0.28..0.72) -> Loftstue/Hatch (0.72..1.00)! */}
               <group name="second-floor-finished-interior">
-                <mesh position={[1.76, 2.814, 0]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[5.82, 0.018, 7.26]} />
-                </mesh>
-                <mesh position={[-2.86, 2.814, -1.62]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[3.38, 0.018, 4.02]} />
-                </mesh>
-                <mesh position={[-2.86, 2.814, 3.04]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[3.38, 0.018, 1.2]} />
-                </mesh>
-                <mesh position={[-4.08, 2.814, 1.42]} material={mats.parquet} receiveShadow>
-                  <boxGeometry args={[0.92, 0.018, 2.02]} />
-                </mesh>
-                {/* Painted white knee walls, baseboards (fotlister), sloped 34° attic drywall ceilings (skråhimling) & flat loft ceiling */}
+                <WorkerBuiltElement start={0.0} end={0.14} active={anim15} seatOffset={[0, 0.05, 0]}>
+                  <mesh position={[1.76, 2.814, 0]} material={mats.parquet} receiveShadow>
+                    <boxGeometry args={[5.82, 0.018, 7.26]} />
+                  </mesh>
+                  <mesh position={[-2.86, 2.814, -1.62]} material={mats.parquet} receiveShadow>
+                    <boxGeometry args={[3.38, 0.018, 4.02]} />
+                  </mesh>
+                  <mesh position={[-2.86, 2.814, 3.04]} material={mats.parquet} receiveShadow>
+                    <boxGeometry args={[3.38, 0.018, 1.2]} />
+                  </mesh>
+                  <mesh position={[-4.08, 2.814, 1.42]} material={mats.parquet} receiveShadow>
+                    <boxGeometry args={[0.92, 0.018, 2.02]} />
+                  </mesh>
+                </WorkerBuiltElement>
+                <WorkerBuiltElement start={0.14} end={0.28} active={anim15} seatOffset={[0, 0.06, 0]}>
                 <mesh position={[0, 3.5, -3.64]} material={mats.drywall} receiveShadow>
                   <boxGeometry args={[9.2, 1.38, 0.025]} />
                 </mesh>
@@ -1286,7 +1283,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     </mesh>
                   </group>
                 </group>
-                {/* Insulated Attic Access Hatch (Loftsluke 60×120 cm, U ≤ 0,8 W/m²K) with white casing & latch */}
+                {/* Insulated Attic Access Hatch (Loftsluke 60×120 cm) -> Henrik (0.72..1.00) */}
+                </WorkerBuiltElement>
+                <WorkerBuiltElement start={0.72} end={1.0} active={anim15} seatOffset={[0, 0.05, 0]}>
                 <group name="attic-access-hatch" position={[-0.85, 5.343, -0.35]}>
                   <mesh material={mats.trimWhite}>
                     <boxGeometry args={[1.18, 0.016, 0.62]} />
@@ -1298,6 +1297,8 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <cylinderGeometry args={[0.016, 0.016, 0.008, 10]} />
                   </mesh>
                 </group>
+                </WorkerBuiltElement>
+                <WorkerBuiltElement start={0.14} end={0.28} active={anim15} seatOffset={[0, 0.06, 0]}>
                 {/* 5 Recessed Warm LED Spots along 2nd-floor Loft Ceiling (cleanly flanking partition wall, 100% cutaway-clipped!) */}
                 {[
                   [-2.5, -0.6],
@@ -1365,11 +1366,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     </group>
                   );
                 })}
-                {/* Enclosed White Gypsum Technical Chase (Teknisk sjakt) trimmed cleanly BELOW 34° rear roof slope (top Y=4.29 < skråhimling 4.31 m!) */}
+                {/* Enclosed White Gypsum Technical Chase */}
                 <mesh position={[-1.06, 3.55, -3.15]} material={mats.drywall} castShadow receiveShadow>
                   <boxGeometry args={[0.72, 1.48, 0.44]} />
                 </mesh>
-                {/* Built-in White Knee-Wall Storage Cupboards (Kneveggskap / Kottdører) along North-West Rear Knee Wall */}
+                </WorkerBuiltElement>
+                {/* Built-in White Knee-Wall Storage Cupboards & Cozy Loftstue -> Henrik (0.72..1.00) */}
+                <WorkerBuiltElement start={0.72} end={1.0} active={anim15} seatOffset={[0, 0.06, 0]}>
                 <group name="knevegg-storage-cupboards" position={[-2.35, 2.82, -3.59]}>
                   {[-0.56, 0, 0.56].map((cx, ci) => (
                     <group key={`kott-${ci}`} position={[cx, 0.58, 0]}>
@@ -1434,7 +1437,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     ))}
                   </group>
                 </group>
-                {/* 2nd-Floor Nordic Master Bedroom Vignette (shifted cleanly 23 cm East of chimney — zero rug/nightstand overlap & clean wardrobe clearance!) */}
+                </WorkerBuiltElement>
+                {/* 2nd-Floor Master Bedroom, Wardrobe & Home-Office Desk -> Henrik (0.28..0.72) */}
+                <WorkerBuiltElement start={0.28} end={0.72} active={anim15} seatOffset={[0, 0.07, 0]}>
                 <group position={[2.58, 2.824, -1.62]}>
                   {/* Soft wool bedroom area rug under bed (left edge X=1.46 > chimney right face X=1.42!) */}
                   <mesh position={[0, 0.005, 0.12]} material={mats.rugFabric} receiveShadow>
@@ -1553,8 +1558,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     </mesh>
                   </group>
                 </group>
+                </WorkerBuiltElement>
               </group>
-              {/* Compact Scandinavian Hallway Shoe Bench & Wall Coat Rail along finished West entry wall (clear of stairs & HC circle!) */}
+              {/* 1st-Floor Hallway Bench, Dining & Living Room Vignettes -> Eirik (0.14..0.28) */}
+              <WorkerBuiltElement start={0.14} end={0.28} active={anim15} seatOffset={[0, 0.06, 0]}>
               <group name="scandi-hallway-bench" position={[-4.24, 0.03, 2.85]}>
                 <mesh position={[0, 0.44, 0]} material={mats.oakStair} castShadow receiveShadow>
                   <boxGeometry args={[0.38, 0.038, 1.05]} />
@@ -1714,33 +1721,31 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   </group>
                 </group>
               </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 15.2 Elementpipe, Roof Chimney Flashing, Cleanout Hatch, Hearth Plate & Wood Stove */}
-            <BuildPhaseWindow start={0.28} end={0.55} active={anim15} style="rise" distance={0.45}>
-              <group position={[1.2, 0, -0.6]}>
+            {/* 15.2A 100 mm Fire Wall -> Ingrid (0.00..0.28) & 15.2B Elementpipe, Flashing, Wood Stove & Hearth Plate -> Ingrid (0.28..0.55) */}
+            <group position={[1.2, 0, -0.6]}>
+              <WorkerBuiltElement start={0.0} end={0.28} active={anim15} seatOffset={[0, 0.08, 0]}>
+                <mesh position={[-0.28, 1.25, 0]} material={mats.drywall} castShadow receiveShadow>
+                  <boxGeometry args={[0.1, 2.48, 1.28]} />
+                </mesh>
+              </WorkerBuiltElement>
+              <WorkerBuiltElement start={0.28} end={0.55} active={anim15} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[0, 3.85, 0]} material={mats.chimney} castShadow receiveShadow>
                   <boxGeometry args={[0.44, 7.7, 0.44]} />
                 </mesh>
-                {/* Metal Roof Chimney Flashing Collar (Pipebeslag) */}
                 <mesh position={[0, 6.42, 0]} rotation={[-0.59, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.62, 0.04, 0.72]} />
                 </mesh>
                 <mesh position={[0, 7.78, 0]} material={mats.roofMetal} castShadow>
                   <boxGeometry args={[0.56, 0.08, 0.56]} />
                 </mesh>
-                {/* 100 mm Non-Combustible Fire Wall Backing (Brannmur, TEK17 § 11-8) */}
-                <mesh position={[-0.28, 1.25, 0]} material={mats.drywall} castShadow receiveShadow>
-                  <boxGeometry args={[0.1, 2.48, 1.28]} />
-                </mesh>
-                {/* Soot Cleanout Hatch (Feieluke) */}
                 <mesh position={[0, 0.35, 0.226]} material={mats.stoveIron}>
                   <boxGeometry args={[0.18, 0.24, 0.02]} />
                 </mesh>
                 <mesh position={[0.42, 0.55, 0]} material={mats.stoveIron} castShadow>
                   <boxGeometry args={[0.48, 1.05, 0.44]} />
                 </mesh>
-                {/* Matte-Black Ø150 Steel Flue Pipe (Røykrør), 90° Elbow & Chimney Rosette connecting Stove -> Elementpipe! */}
                 <mesh position={[0.42, 1.28, 0]} material={mats.stoveIron} castShadow>
                   <cylinderGeometry args={[0.074, 0.074, 0.44, 14]} />
                 </mesh>
@@ -1753,7 +1758,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.226, 1.49, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.roofMetal}>
                   <cylinderGeometry args={[0.105, 0.105, 0.018, 16]} />
                 </mesh>
-                {/* Galvanized Ø100 External Fresh Combustion Air Duct (Friskluftskanal, TEK17 § 14-4) routed visibly from stove side to floor collar */}
                 <group name="stove-fresh-air-duct">
                   <mesh position={[0.3, 0.16, 0.24]} rotation={[Math.PI / 2, 0, 0]} material={mats.galvanizedSteel}>
                     <cylinderGeometry args={[0.042, 0.042, 0.16, 12]} />
@@ -1768,7 +1772,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <cylinderGeometry args={[0.068, 0.068, 0.014, 14]} />
                   </mesh>
                 </group>
-                {/* Brushed Steel Stove Door Frame & Handle */}
                 <mesh position={[0.662, 0.58, 0]} material={mats.galvanizedSteel}>
                   <boxGeometry args={[0.014, 0.4, 0.32]} />
                 </mesh>
@@ -1778,7 +1781,6 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.682, 0.58, 0.14]} material={mats.boltSteel}>
                   <boxGeometry args={[0.02, 0.14, 0.018]} />
                 </mesh>
-                {/* Stacked birch firewood logs inside stove base niche */}
                 {[-0.08, 0, 0.08].map((lz, li) => (
                   <mesh key={`log-${li}`} position={[0.52, 0.14, lz]} rotation={[0, 0, Math.PI / 2]} material={mats.spruceWood}>
                     <cylinderGeometry args={[0.034, 0.036, 0.28, 8]} />
@@ -1787,19 +1789,19 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.58, 0.015, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.95, 0.012, 0.85]} />
                 </mesh>
-              </group>
-            </BuildPhaseWindow>
+              </WorkerBuiltElement>
+            </group>
 
-            {/* 15.3 Staircase Stringers -> 14 Oak Treads one-by-one! */}
+            {/* 15.3 Staircase Stringers -> 14 Oak Treads one-by-one -> 22 Balusters -> Handrails (Eirik 0.55..1.00) */}
             <group name="tek17-staircase">
-              <BuildPhaseWindow start={0.55} end={0.63} active={anim15} style="drop" distance={0.3}>
+              <WorkerBuiltElement start={0.55} end={0.63} active={anim15} seatOffset={[0, 0.09, 0]}>
                 <mesh position={[-2.42, 1.38, 0.9]} rotation={[0, 0, -0.84]} material={mats.oakStair} castShadow>
                   <boxGeometry args={[3.5, 0.22, 0.045]} />
                 </mesh>
                 <mesh position={[-2.42, 1.38, 1.9]} rotation={[0, 0, -0.84]} material={mats.oakStair} castShadow>
                   <boxGeometry args={[3.5, 0.22, 0.045]} />
                 </mesh>
-              </BuildPhaseWindow>
+              </WorkerBuiltElement>
 
               {stairSteps.map((s) => (
                 <BuildPieceSequence
@@ -1809,13 +1811,12 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   index={s.i}
                   total={stairSteps.length}
                   active={anim15}
-                  dropY={0.22}
+                  dropY={0.08}
                 >
                   <mesh position={[s.x, s.y, 1.4]} geometry={SHARED_INTERIOR_GEOMS.stairTread} material={mats.oakStair} castShadow receiveShadow />
                 </BuildPieceSequence>
               ))}
 
-              {/* 15.4 Child-Safe Balusters (≤ 100 mm) one-by-one + Handrails on BOTH sides! */}
               {balusters.map((b) => (
                 <BuildPieceSequence
                   key={`bal-${b.i}`}
@@ -1824,13 +1825,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   index={b.i}
                   total={balusters.length}
                   active={anim15}
-                  dropY={0.22}
+                  dropY={0.08}
                 >
                   <mesh position={[b.x, b.yBase + 0.45, 0.9]} geometry={SHARED_INTERIOR_GEOMS.stairBaluster} material={mats.trimWhite} />
                   <mesh position={[b.x, b.yBase + 0.45, 1.9]} geometry={SHARED_INTERIOR_GEOMS.stairBaluster} material={mats.trimWhite} />
                 </BuildPieceSequence>
               ))}
-              <BuildPhaseWindow start={0.94} end={1.0} active={anim15} style="drop" distance={0.18}>
+              <WorkerBuiltElement start={0.9} end={1.0} active={anim15} seatOffset={[0, 0.08, 0]}>
                 <mesh position={[-2.42, 2.32, 0.9]} rotation={[0, 0, -0.84]} material={mats.oakStair} castShadow>
                   <boxGeometry args={[3.45, 0.055, 0.06]} />
                 </mesh>
@@ -1871,20 +1872,20 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 {Array.from({ length: 15 }, (_, i) => (
                   <mesh key={`ubz-${i}`} position={[-1.2, 3.3, 0.5 + i * 0.13]} geometry={SHARED_INTERIOR_GEOMS.galleryBaluster} material={mats.trimWhite} />
                 ))}
-              </BuildPhaseWindow>
+              </WorkerBuiltElement>
             </group>
           </group>
         </StepGroup>
       )}
 
       {/* ================================================================= */}
-      {/* STEG 16: Rampe 1:15 -> Blower Door -> Ø 1500 mm snusirkler        */}
+      {/* STEG 16: Rampe 1:15 & Terrasse -> Blower Door -> Ø 1500 snusirkler */}
       {/* ================================================================= */}
       {step >= 16 && layers.tek17Overlays && (
         <StepGroup stepId={16} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-16-tek17-overlays">
-            {/* 16.1 Finished Landscaped Backfill (300 mm plinth reveal) + Grounded 1:15 Ramp & Handrail + East Terrace */}
-            <BuildPhaseWindow start={0.0} end={0.4} active={anim16} style="drop" distance={0.28}>
+            {/* 16.1A Landscaped Backfill, 1:15 HC Ramp, Entrance Canopy, Stepping Stones & Utilities -> Kari (0.00..0.40) */}
+            <WorkerBuiltElement start={0.0} end={0.4} active={anim16} seatOffset={[0, 0.08, 0]}>
               {/* Backfilled compacted gravel apron & finished perimeter grading (Y = -0.38 m -> crisp 35 cm sokkel, 100% pooled & cutaway-clipped!) */}
               <group name="finished-backfill-grade">
                 <mesh position={[0, -0.62, 5.15]} material={mats.backfillGravel} receiveShadow>
@@ -1950,7 +1951,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 {/* Crisp Brushed Anthracite House Number Plaque («17») beside entrance */}
                 <HouseNumberPlaque position={[0.88, 1.65, -0.76]} mats={mats} />
               </group>
-              {/* Sunny East Impregnated Timber Terrace Deck (28×120 mm) + Wooden Railing + Nordic Patio Set */}
+            </WorkerBuiltElement>
+            {/* 16.1B Sunny East Timber Terrace, Railing, Patio Set & Veranda Steps -> Lars (0.00..0.20 deck, 0.20..0.40 trim/steps!) */}
+            <WorkerBuiltElement start={0.0} end={0.2} active={anim16} seatOffset={[0, 0.08, 0]}>
               <group name="east-timber-terrace" position={[6.18, -0.08, 0.0]}>
                 <mesh material={mats.impregnatedWood} castShadow receiveShadow>
                   <boxGeometry args={[2.5, 0.09, 5.2]} />
@@ -2050,7 +2053,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   ))}
                 </group>
               </group>
-              {/* Concrete Stepping Stone Path (Heller) + Warm LED Nordic Bollard Path Lights (Pullert utelys) */}
+            </WorkerBuiltElement>
+            {/* 16.1C Stepping Stone Path, Bollards, Splash Blocks, Mailbox, Waste-Bin Shelter & Firewood Rack -> Lars (0.20..0.40) */}
+            <WorkerBuiltElement start={0.2} end={0.4} active={anim16} seatOffset={[0, 0.08, 0]}>
               {[
                 { z: 7.9, y: -0.39 },
                 { z: 8.65, y: -0.52 },
@@ -2165,10 +2170,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   })
                 )}
               </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 16.2 Blower Door Pressure Test Unit (50 Pa) with LIVE Spinning Impeller! */}
-            <BuildPhaseWindow start={0.4} end={0.72} active={anim16} style="drop" distance={0.22}>
+            {/* 16.2 Blower Door Pressure Test Unit (50 Pa) -> Kari (0.40..0.72) */}
+            <WorkerBuiltElement start={0.4} end={0.72} active={anim16} seatOffset={[0, 0.05, 0.08]}>
               <group position={[-1.2, 1.06, 3.92]}>
                 <mesh material={mats.blowerDoorRed} castShadow>
                   <boxGeometry args={[0.91, 2.02, 0.04]} />
@@ -2180,15 +2185,14 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.26, 0.22, 0.05]} material={mats.windowFrame}>
                   <boxGeometry args={[0.16, 0.22, 0.04]} />
                 </mesh>
-                {/* Glowing digital manometer screen (50.0 Pa / 0.48 h⁻¹, cutaway-clipped!) */}
                 <mesh position={[0.26, 0.25, 0.074]} material={mats.greenLed}>
                   <boxGeometry args={[0.11, 0.075, 0.004]} />
                 </mesh>
               </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 16.3 Ø 1500 mm Wheelchair Turning Circles (§ 12-2 / § 12-9) */}
-            <BuildPhaseWindow start={0.72} end={1.0} active={anim16} style="pop">
+            {/* 16.3 Ø 1500 mm Wheelchair Turning Circles -> Sindre (0.72..1.00) */}
+            <WorkerBuiltElement start={0.72} end={1.0} active={anim16} seatOffset={[0, 0.02, 0]}>
               <group position={[-1.2, 0.04, 2.15]}>
                 <mesh rotation={[-Math.PI / 2, 0, 0]} material={mats.tek17Circle}>
                   <circleGeometry args={[0.75, 40]} />
@@ -2207,7 +2211,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <meshBasicMaterial color="#34d399" side={2} clippingPlanes={mats.tek17Circle.clippingPlanes} />
                 </mesh>
               </group>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}

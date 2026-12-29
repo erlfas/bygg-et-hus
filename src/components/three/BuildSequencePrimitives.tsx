@@ -186,6 +186,101 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
   return <group ref={ref}>{children}</group>;
 };
 
+export interface WorkerBuiltElementProps {
+  /** Exact [start..end] of the worker choreography segment that builds this element */
+  start: number;
+  end: number;
+  active: boolean;
+  /** Subtle physical hand-placement offset (meters) while worker seats piece during Beat 2 (32..52%) */
+  seatOffset?: [number, number, number];
+  /** Optional local scale unroll axis (e.g. for membranes, tapes, pipes) */
+  unrollAxis?: 'x' | 'y' | 'z';
+  origin?: [number, number, number];
+  children: React.ReactNode;
+}
+
+/**
+ * 1:1 Worker-Locked Element Placement:
+ * - 0..32% of [start..end]: HIDDEN (worker is walking toward this exact spot carrying the piece!)
+ * - 32..52% of [start..end]: Worker seats the piece cleanly into place right in front of their hands!
+ * - 52..100% of [start..end]: 100% solid & locked while worker nails, drills, tapes, or rolls directly on it!
+ * Eliminates elements magically sliding from the sky without a worker present!
+ */
+export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
+  start,
+  end,
+  active,
+  seatOffset = [0, 0.09, 0],
+  unrollAxis,
+  origin,
+  children,
+}) => {
+  const ref = useRef<THREE.Group | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
+  const ox = origin ? origin[0] : 0;
+  const oy = origin ? origin[1] : 0;
+  const oz = origin ? origin[2] : 0;
+
+  useFrame(() => {
+    const g = ref.current;
+    if (!g) return;
+    if (!active) {
+      if (wasActiveRef.current) {
+        g.visible = true;
+        g.position.set(ox, oy, oz);
+        g.scale.set(1, 1, 1);
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
+      return;
+    }
+
+    wasActiveRef.current = true;
+    const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
+    const span = Math.max(0.002, end - start);
+    const arriveAt = start + span * 0.3;
+    const seatDur = Math.max(span * 0.24, 0.008);
+
+    if (p <= arriveAt) {
+      g.visible = false;
+      return;
+    }
+
+    g.visible = true;
+    const rawT = Math.min(1, (p - arriveAt) / seatDur);
+    const ease = 1 - Math.pow(1 - rawT, 3);
+    g.scale.set(1, 1, 1);
+
+    if (unrollAxis) {
+      g.position.set(ox, oy, oz);
+      const s = Math.max(0.01, ease);
+      if (unrollAxis === 'x') g.scale.x = s;
+      else if (unrollAxis === 'y') g.scale.y = s;
+      else g.scale.z = s;
+    } else {
+      g.position.set(
+        ox + (1 - ease) * seatOffset[0],
+        oy + (1 - ease) * seatOffset[1],
+        oz + (1 - ease) * seatOffset[2]
+      );
+    }
+  });
+
+  if (origin) {
+    return (
+      <group ref={ref} position={[ox, oy, oz]}>
+        <group position={[-ox, -oy, -oz]}>{children}</group>
+      </group>
+    );
+  }
+
+  return <group ref={ref}>{children}</group>;
+};
+
 /**
  * Lightweight 60 FPS driver placed inside SceneCanvas that advances `liveBuildSync.stepProgress`
  * smoothly from 0 -> 1 whenever House Mode + Workers Mode + Playing are active.

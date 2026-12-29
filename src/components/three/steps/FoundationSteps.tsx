@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPhaseWindow, BuildPieceSequence } from '../BuildSequencePrimitives';
+import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared GPU geometries for repeated foundation rebar mesh, spacer chairs, Ø8 stirrups & batter boards
 const SHARED_FOUNDATION_GEOMS = {
@@ -112,16 +112,16 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </BuildPhaseWindow>
 
-            {/* 1.2 Geotextile / Fiberduk unrolling */}
-            <BuildPhaseWindow start={0.2} end={0.45} active={anim1} style="scaleX">
+            {/* 1.2 Geotextile / Fiberduk unrolled 1:1 from West -> East as Sindre rolls it out! */}
+            <WorkerBuiltElement start={0.2} end={0.45} active={anim1} unrollAxis="x" origin={[-5.6, -0.655, 0]}>
               <mesh position={[0, -0.655, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.geotextile} receiveShadow>
                 <planeGeometry args={[11.2, 9.4]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 1.3 Perimeter Drainage Pipes Ø110 & Utility Conduits */}
-            <BuildPhaseWindow start={0.45} end={0.72} active={anim1} style="drop" distance={0.35}>
-              <group name="drainage-pipes">
+            {/* 1.3 Perimeter Drainage & Copper Ring Earth (Sindre 0.45..0.72) + Utility/Under-Slab Waste Risers (Jonas 0.45..0.72) */}
+            <group name="drainage-pipes">
+              <WorkerBuiltElement start={0.45} end={0.72} active={anim1} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[0, -0.55, 4.28]} rotation={[0, 0, Math.PI / 2]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 10.4, 12]} />
                 </mesh>
@@ -134,7 +134,6 @@ export const FoundationSteps: React.FC<Props> = ({
                 <mesh position={[-5.18, -0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 8.6, 12]} />
                 </mesh>
-                {/* 90° Drainage Corner Elbows (Drensbend Ø110) sealing the two opposite corners without flush wells */}
                 {[
                   [-5.18, 4.28],
                   [5.18, -4.28],
@@ -147,7 +146,6 @@ export const FoundationSteps: React.FC<Props> = ({
                     castShadow
                   />
                 ))}
-                {/* Diagonal Ø200 Inspection & Flush Wells (Spylekummer) with Green Lids */}
                 {[
                   [5.18, 4.28],
                   [-5.18, -4.28],
@@ -161,38 +159,6 @@ export const FoundationSteps: React.FC<Props> = ({
                     </mesh>
                   </group>
                 ))}
-                <mesh position={[-2.2, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
-                  <cylinderGeometry args={[0.025, 0.025, 4.0, 8]} />
-                </mesh>
-                <mesh position={[-2.6, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.radonPipe}>
-                  <cylinderGeometry args={[0.055, 0.055, 4.0, 10]} />
-                </mesh>
-                {/* Under-slab branch waste pipes (Bunnledninger, TEK17 § 15-5) to Bathroom, WC, Tech Room & Kitchen */}
-                <mesh position={[-3.45, -0.48, -2.95]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
-                  <cylinderGeometry args={[0.038, 0.038, 1.75, 10]} />
-                </mesh>
-                <mesh position={[-3.45, -0.48, -1.62]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
-                  <cylinderGeometry args={[0.052, 0.052, 1.75, 10]} />
-                </mesh>
-                <mesh position={[0.0, -0.48, -3.28]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
-                  <cylinderGeometry args={[0.038, 0.038, 5.3, 10]} />
-                </mesh>
-                {/* Vertical stub-up risers (Avløpsoppstikk med tette byggelokk) visible until MEP/Bath finish (step <= 13)! */}
-                {step <= 13 &&
-                  [
-                    { x: -3.75, z: -2.95, r: 0.038 }, // Bathroom shower drain
-                    { x: -4.3, z: -1.62, r: 0.052 },  // Bathroom WC Ø110
-                    { x: -1.05, z: -2.85, r: 0.038 }, // Technical room floor drain
-                    { x: 2.65, z: -3.28, r: 0.038 },  // Kitchen sink Ø75
-                  ].map((up, ui) => (
-                    <group key={`oppstikk-${ui}`} position={[up.x, -0.18, up.z]}>
-                      <mesh material={mats.radonPipe} castShadow>
-                        <cylinderGeometry args={[up.r, up.r, 0.62, 10]} />
-                      </mesh>
-                      <mesh position={[0, 0.315, 0]} geometry={SHARED_FOUNDATION_GEOMS.riserCap} material={mats.pexRed} />
-                    </group>
-                  ))}
-                {/* Bare Copper Foundation Earthing Ring (Fundamentjording / Ringjord 25 mm² Cu, NEK 400 / Byggforsk 554.101!) */}
                 <group name="nek400-copper-ring-earth">
                   <mesh position={[0, -0.56, 4.02]} material={mats.brass}>
                     <boxGeometry args={[9.92, 0.012, 0.012]} />
@@ -206,20 +172,56 @@ export const FoundationSteps: React.FC<Props> = ({
                   <mesh position={[-4.96, -0.56, 0]} material={mats.brass}>
                     <boxGeometry args={[0.012, 0.012, 8.04]} />
                   </mesh>
-                  {/* Copper earth lead rising into NEK 400 fuse box location (-0.35, -3.55) */}
                   <mesh position={[-0.35, -0.12, -3.55]} material={mats.brass}>
                     <cylinderGeometry args={[0.008, 0.008, 0.92, 8]} />
                   </mesh>
                 </group>
-              </group>
-            </BuildPhaseWindow>
+              </WorkerBuiltElement>
 
-            {/* 1.4 Capillary-breaking 200 mm Pukk 16–22 mm filling up */}
-            <BuildPhaseWindow start={0.72} end={1.0} active={anim1} style="rise" distance={0.22}>
+              {/* Water Intake Ø32 PEL -> Jonas (0.45..0.585) */}
+              <WorkerBuiltElement start={0.45} end={0.585} active={anim1} seatOffset={[0, 0.1, 0]}>
+                <mesh position={[-2.2, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
+                  <cylinderGeometry args={[0.025, 0.025, 4.0, 8]} />
+                </mesh>
+              </WorkerBuiltElement>
+
+              {/* Waste Main Ø110, Under-slab Branch Pipes & Capped Risers -> Jonas (0.585..0.72) */}
+              <WorkerBuiltElement start={0.585} end={0.72} active={anim1} seatOffset={[0, 0.1, 0]}>
+                <mesh position={[-2.6, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.055, 0.055, 4.0, 10]} />
+                </mesh>
+                <mesh position={[-3.45, -0.48, -2.95]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.038, 0.038, 1.75, 10]} />
+                </mesh>
+                <mesh position={[-3.45, -0.48, -1.62]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.052, 0.052, 1.75, 10]} />
+                </mesh>
+                <mesh position={[0.0, -0.48, -3.28]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.038, 0.038, 5.3, 10]} />
+                </mesh>
+                {step <= 13 &&
+                  [
+                    { x: -3.75, z: -2.95, r: 0.038 },
+                    { x: -4.3, z: -1.62, r: 0.052 },
+                    { x: -1.05, z: -2.85, r: 0.038 },
+                    { x: 2.65, z: -3.28, r: 0.038 },
+                  ].map((up, ui) => (
+                    <group key={`oppstikk-${ui}`} position={[up.x, -0.18, up.z]}>
+                      <mesh material={mats.radonPipe} castShadow>
+                        <cylinderGeometry args={[up.r, up.r, 0.62, 10]} />
+                      </mesh>
+                      <mesh position={[0, 0.315, 0]} geometry={SHARED_FOUNDATION_GEOMS.riserCap} material={mats.pexRed} />
+                    </group>
+                  ))}
+              </WorkerBuiltElement>
+            </group>
+
+            {/* 1.4 Capillary-breaking 200 mm Pukk 16–22 mm spread by Sindre & Jonas */}
+            <WorkerBuiltElement start={0.72} end={1.0} active={anim1} seatOffset={[0, -0.1, 0]}>
               <mesh position={[0, -0.55, 0]} material={mats.gravel} receiveShadow castShadow>
                 <boxGeometry args={[10.8, 0.2, 9.0]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
@@ -230,33 +232,35 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 2 && layers.foundation && (
         <StepGroup stepId={2} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-2-ringmur-eps">
-            {/* 2.1 Outer L-element Ringmur placed side-by-side */}
-            <BuildPieceSequence start={0.0} end={0.3} index={0} total={4} active={anim2} dropY={0.4}>
+            {/* 2.1 Outer L-element Ringmur placed side-by-side 1:1 with Sindre */}
+            <BuildPieceSequence start={0.0} end={0.3} index={0} total={4} active={anim2} dropY={0.14}>
               <mesh position={[0, -0.225, 3.92]} material={mats.ringmurFront} castShadow receiveShadow>
                 <boxGeometry args={[9.88, 0.45, 0.14]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.0} end={0.3} index={1} total={4} active={anim2} dropY={0.4}>
+            <BuildPieceSequence start={0.0} end={0.3} index={1} total={4} active={anim2} dropY={0.14}>
               <mesh position={[4.87, -0.225, 0]} material={mats.ringmurFront} castShadow receiveShadow>
                 <boxGeometry args={[0.14, 0.45, 7.7]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.0} end={0.3} index={2} total={4} active={anim2} dropY={0.4}>
+            <BuildPieceSequence start={0.0} end={0.3} index={2} total={4} active={anim2} dropY={0.14}>
               <mesh position={[0, -0.225, -3.92]} material={mats.ringmurFront} castShadow receiveShadow>
                 <boxGeometry args={[9.88, 0.45, 0.14]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.0} end={0.3} index={3} total={4} active={anim2} dropY={0.4}>
+            <BuildPieceSequence start={0.0} end={0.3} index={3} total={4} active={anim2} dropY={0.14}>
               <mesh position={[-4.87, -0.225, 0]} material={mats.ringmurFront} castShadow receiveShadow>
                 <boxGeometry args={[0.14, 0.45, 7.7]} />
               </mesh>
             </BuildPieceSequence>
 
-            {/* 2.2 250 mm EPS Markisolasjon + Frost Protection Wings */}
-            <BuildPhaseWindow start={0.3} end={0.58} active={anim2} style="drop" distance={0.35}>
+            {/* 2.2 250 mm EPS Markisolasjon (Sindre 0.30..0.44) + Frost Protection Wings (Sindre 0.44..0.58) */}
+            <WorkerBuiltElement start={0.3} end={0.44} active={anim2} seatOffset={[0, 0.1, 0]}>
               <mesh position={[0, -0.26, 0]} material={mats.epsFoam} receiveShadow>
                 <boxGeometry args={[9.15, 0.24, 7.15]} />
               </mesh>
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.44} end={0.58} active={anim2} seatOffset={[0, 0.08, 0]}>
               <mesh position={[0, -0.43, 4.35]} material={mats.epsFoam} receiveShadow>
                 <boxGeometry args={[10.9, 0.06, 0.72]} />
               </mesh>
@@ -269,7 +273,7 @@ export const FoundationSteps: React.FC<Props> = ({
               <mesh position={[-5.3, -0.43, 0]} material={mats.epsFoam} receiveShadow>
                 <boxGeometry args={[0.72, 0.06, 8.0]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
@@ -277,28 +281,28 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 2 && layers.membranes && (
         <StepGroup stepId={2} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-2-radon">
-            {/* 2.3 Radonbrønn (sump) + vertical Ø110 exhaust riser aligned cleanly with rear technical shaft (z = -3.15!) */}
-            <BuildPhaseWindow start={0.58} end={0.78} active={anim2} style="drop" distance={0.4}>
+            {/* 2.3 Radonbrønn + Ø110 riser installed 1:1 by Håkon (0.58..0.78) */}
+            <WorkerBuiltElement start={0.58} end={0.78} active={anim2} seatOffset={[0, 0.12, 0]}>
               <mesh position={[-0.85, -0.35, -3.15]} material={mats.radonPipe} castShadow>
                 <cylinderGeometry args={[0.22, 0.28, 0.24, 16]} />
               </mesh>
               <mesh position={[-0.85, step >= 8 ? 1.95 : 0.45, -3.15]} material={mats.radonPipe} castShadow>
                 <cylinderGeometry args={[0.055, 0.055, step >= 8 ? 4.55 : 1.5, 12]} />
               </mesh>
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 2.4 Continuous Blue Radon Membrane (0.40 mm) sized cleanly inside concrete edge beam (zero cutaway Z-fighting!) */}
-            <BuildPhaseWindow start={0.78} end={1.0} active={anim2} style="scaleX">
+            {/* 2.4 Blue Radon Membrane unrolled by Sindre (0.58..0.79) + Seam Tape & Pipe Collars sealed by Sindre & Håkon (0.79..1.00) */}
+            <WorkerBuiltElement start={0.58} end={0.79} active={anim2} unrollAxis="x" origin={[4.59, -0.132, 0]}>
               <mesh position={[0, -0.132, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.radonMembrane}>
                 <planeGeometry args={[9.18, 7.26]} />
               </mesh>
-              {/* Sealed overlap seam tape strips (Skjøtetape for radonsperre) */}
+            </WorkerBuiltElement>
+            <WorkerBuiltElement start={0.79} end={1.0} active={anim2} seatOffset={[0, 0.04, 0]}>
               {[-2.4, 0, 2.4].map((tx) => (
                 <mesh key={`rtape-${tx}`} position={[tx, -0.128, 0]} material={mats.tapeGreen}>
                   <boxGeometry args={[0.07, 0.004, 7.22]} />
                 </mesh>
               ))}
-              {/* Airtight Radon Pipe Collars (Rørmansjetter, Byggforsk 520.706) sealing EVERY pipe penetration through radon membrane! */}
               <mesh position={[-0.85, -0.125, -3.15]} material={mats.tapeGreen}>
                 <cylinderGeometry args={[0.16, 0.19, 0.018, 16]} />
               </mesh>
@@ -317,7 +321,7 @@ export const FoundationSteps: React.FC<Props> = ({
                   material={mats.tapeGreen}
                 />
               ))}
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
           </group>
         </StepGroup>
       )}
@@ -328,26 +332,19 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 3 && layers.foundation && (
         <StepGroup stepId={3} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-3-rebar-pex-slab">
-            {/* 3.1 Perimeter Ringmur Rebar (2×Ø12 mm kamstål) */}
-            <BuildPhaseWindow start={0.0} end={0.28} active={anim3} style="drop" distance={0.3}>
-              <group name="perimeter-rebar">
+            {/* 3.1 Perimeter Ringmur Rebar tied side-by-side 1:1 with Sindre (0.00..0.28) */}
+            <group name="perimeter-rebar">
+              <WorkerBuiltElement start={0.0} end={0.095} active={anim3} seatOffset={[0, 0.09, 0]}>
                 {[-0.08, -0.22].map((ry, idx) => (
-                  <React.Fragment key={idx}>
+                  <React.Fragment key={`fr-${idx}`}>
                     <mesh position={[0, ry, 3.68]} rotation={[0, 0, Math.PI / 2]} material={mats.rebar}>
                       <cylinderGeometry args={[0.012, 0.012, 9.3, 8]} />
                     </mesh>
                     <mesh position={[0, ry, -3.68]} rotation={[0, 0, Math.PI / 2]} material={mats.rebar}>
                       <cylinderGeometry args={[0.012, 0.012, 9.3, 8]} />
                     </mesh>
-                    <mesh position={[4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
-                      <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
-                    </mesh>
-                    <mesh position={[-4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
-                      <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
-                    </mesh>
                   </React.Fragment>
                 ))}
-                {/* Ø8 mm Steel Rebar Stirrups (Bøyler) binding top & bottom Ø12 ringmur bars (Eurokode 2) */}
                 {[-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((sx) =>
                   [3.68, -3.68].map((sz, si) => (
                     <group key={`stir-${sx}-${si}`} position={[sx, -0.15, sz]}>
@@ -358,7 +355,20 @@ export const FoundationSteps: React.FC<Props> = ({
                     </group>
                   ))
                 )}
-                {/* Ø12 L-Shaped Corner Rebar Bars (Hjørnejern, 600 mm overlap — Eurokode 2!) locking all 4 ringmur corners */}
+              </WorkerBuiltElement>
+              <WorkerBuiltElement start={0.095} end={0.19} active={anim3} seatOffset={[0, 0.09, 0]}>
+                {[-0.08, -0.22].map((ry, idx) => (
+                  <React.Fragment key={`sr-${idx}`}>
+                    <mesh position={[4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
+                      <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
+                    </mesh>
+                    <mesh position={[-4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
+                      <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
+                    </mesh>
+                  </React.Fragment>
+                ))}
+              </WorkerBuiltElement>
+              <WorkerBuiltElement start={0.19} end={0.28} active={anim3} seatOffset={[0, 0.09, 0]}>
                 {[
                   [4.62, 3.68, -1, -1],
                   [-4.62, 3.68, 1, -1],
@@ -374,11 +384,11 @@ export const FoundationSteps: React.FC<Props> = ({
                     </mesh>
                   </group>
                 ))}
-              </group>
-            </BuildPhaseWindow>
+              </WorkerBuiltElement>
+            </group>
 
-            {/* 3.2 K131 Welded Rebar Mesh Grid + Plastic Spacer Chairs (Armeringsstoler 35 mm) */}
-            <BuildPhaseWindow start={0.28} end={0.55} active={anim3} style="drop" distance={0.28}>
+            {/* 3.2 K131 Welded Rebar Mesh Grid + Plastic Spacer Chairs laid by Sindre (0.28..0.55) */}
+            <WorkerBuiltElement start={0.28} end={0.55} active={anim3} seatOffset={[0, 0.1, 0]}>
               {k131X.map((x) => (
                 <mesh key={`rx-${x}`} position={[x, -0.06, 0]} geometry={SHARED_FOUNDATION_GEOMS.k131X} material={mats.rebar} />
               ))}
@@ -390,9 +400,9 @@ export const FoundationSteps: React.FC<Props> = ({
                   <mesh key={`chair-${cx}-${cz}`} position={[cx, -0.095, cz]} geometry={SHARED_FOUNDATION_GEOMS.rebarChair} material={mats.drainPipe} />
                 ))
               )}
-            </BuildPhaseWindow>
+            </WorkerBuiltElement>
 
-            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends */}
+            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends by Håkon */}
             <group name="pex-floor-heating">
               {pexLoops.map((seg, idx) => (
                 <BuildPieceSequence
@@ -402,7 +412,7 @@ export const FoundationSteps: React.FC<Props> = ({
                   index={idx}
                   total={pexLoops.length}
                   active={anim3}
-                  dropY={0.18}
+                  dropY={0.09}
                 >
                   <mesh position={seg.pos} material={mats.pexRed}>
                     <boxGeometry args={seg.size} />
