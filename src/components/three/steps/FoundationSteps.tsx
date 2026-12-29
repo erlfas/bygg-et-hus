@@ -5,7 +5,7 @@ import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
-// Shared GPU geometries for repeated foundation rebar mesh, spacer chairs, Ø8 stirrups & batter boards
+// Shared GPU geometries for repeated foundation rebar mesh, spacer chairs, Ø8 stirrups, point-footing bars & batter boards
 const SHARED_FOUNDATION_GEOMS = {
   k131X: new THREE.BoxGeometry(0.01, 0.01, 7.1),
   k131Z: new THREE.BoxGeometry(9.0, 0.01, 0.01),
@@ -16,6 +16,8 @@ const SHARED_FOUNDATION_GEOMS = {
   drainCornerElbow: new THREE.SphereGeometry(0.068, 10, 10),
   radonCollar: new THREE.CylinderGeometry(0.12, 0.145, 0.016, 14),
   riserCap: new THREE.CylinderGeometry(0.058, 0.058, 0.024, 12),
+  footingBarX: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
+  footingBarZ: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
 };
 
 interface Props {
@@ -398,6 +400,22 @@ export const FoundationSteps: React.FC<Props> = ({
                   </group>
                 ))}
               </WorkerBuiltElement>
+              {/* Reinforced Center Point Footing Rebar Cage (Punktfundament / Bærende vot under HEB 200 midtsøyle ved X = -0.2, Z = 0 — Byggforsk 521.111 / Eurokode 2!) */}
+              <WorkerBuiltElement start={0.19} end={0.28} active={anim3} seatOffset={[0, 0.09, 0]}>
+                <group name="center-column-point-footing-rebar" position={[-0.2, -0.19, 0]}>
+                  {/* High-density blue XPS 300 load-bearing pad beneath thickened concrete footing */}
+                  <mesh position={[0, -0.095, 0]} material={mats.radonMembrane} receiveShadow>
+                    <boxGeometry args={[1.08, 0.06, 1.08]} />
+                  </mesh>
+                  {/* 2×4 Ø12 B500NC bottom crossed reinforcement bars taking concentrated HEB 200 column punching shear */}
+                  {[-0.3, -0.1, 0.1, 0.3].map((off, fi) => (
+                    <React.Fragment key={`pfr-${fi}`}>
+                      <mesh position={[0, -0.035, off]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_FOUNDATION_GEOMS.footingBarX} material={mats.rebar} />
+                      <mesh position={[off, -0.015, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_FOUNDATION_GEOMS.footingBarZ} material={mats.rebar} />
+                    </React.Fragment>
+                  ))}
+                </group>
+              </WorkerBuiltElement>
             </group>
 
             {/* 3.2 K131 Welded Rebar Mesh Grid + Plastic Spacer Chairs laid by Sindre (0.28..0.55) */}
@@ -493,28 +511,26 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </group>
 
-            {/* 3.4 Poured 100 mm Concrete Slab B30 pouring smoothly over rebar & PEX! */}
+            {/* 3.4 Poured 100 mm Concrete Slab B30 + 250 mm Perimeter Edge Beams + Reinforced Center Column Footing Vot (Byggforsk 521.111) */}
             {showSlab && (
               <BuildPhaseWindow start={0.78} end={1.0} active={anim3} style="rise" distance={0.12}>
                 <group name="concrete-slab">
-                  {concreteOpacity < 1 ? (
-                    <mesh position={[0, -0.05, 0]} castShadow receiveShadow>
-                      <boxGeometry args={[9.64, 0.1, 7.74]} />
-                      <meshStandardMaterial
-                        map={mats.concrete.map}
-                        bumpMap={mats.concrete.bumpMap}
-                        bumpScale={0.016}
-                        roughness={0.84}
-                        transparent
-                        opacity={concreteOpacity}
-                        clippingPlanes={mats.concrete.clippingPlanes}
-                      />
-                    </mesh>
-                  ) : (
-                    <mesh position={[0, -0.05, 0]} material={mats.concrete} castShadow receiveShadow>
-                      <boxGeometry args={[9.64, 0.1, 7.74]} />
-                    </mesh>
-                  )}
+                  <mesh
+                    position={[0, -0.05, 0]}
+                    material={concreteOpacity < 1 ? mats.concreteTranslucent : mats.concrete}
+                    castShadow
+                    receiveShadow
+                  >
+                    <boxGeometry args={[9.64, 0.1, 7.74]} />
+                  </mesh>
+                  {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column at X = -0.2, Z = 0 */}
+                  <mesh
+                    position={[-0.2, -0.175, 0]}
+                    material={concreteOpacity < 1 ? mats.concreteTranslucent : mats.concrete}
+                    receiveShadow
+                  >
+                    <boxGeometry args={[0.96, 0.15, 0.96]} />
+                  </mesh>
                   <mesh position={[0, -0.22, 3.68]} material={mats.concrete} receiveShadow>
                     <boxGeometry args={[9.58, 0.25, 0.34]} />
                   </mesh>

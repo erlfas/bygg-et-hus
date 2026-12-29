@@ -839,7 +839,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
             {[-3.4, -2.2, -1.0, 1.0, 2.2, 3.4].map((z, idx, arr) => (
               <React.Fragment key={`lbz-${z}`}>
                 <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
-                  <mesh position={[4.824, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
+                  <mesh position={[4.814, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
                 </BuildPieceSequence>
                 <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
                   <mesh position={[-4.834, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
@@ -873,29 +873,29 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   </mesh>
                 </BuildPieceSequence>
                 <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
-                  {/* East & West gable horizontal spikerlekter (trimmed neatly clear of 2nd-fl escape windows!) */}
+                  {/* East & West gable horizontal spikerlekter (trimmed neatly clear of 2nd-fl escape windows & tucked cleanly behind cladding!) */}
                   {hy > 3.4 ? (
                     <>
-                      <mesh position={[4.836, hy, -2.2]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      <mesh position={[4.832, hy, -2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 3.1]} />
                       </mesh>
-                      <mesh position={[4.836, hy, 2.2]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      <mesh position={[4.832, hy, 2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 3.1]} />
                       </mesh>
-                      <mesh position={[-4.846, hy, -2.2]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      <mesh position={[-4.852, hy, -2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 3.1]} />
                       </mesh>
-                      <mesh position={[-4.846, hy, 2.2]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      <mesh position={[-4.852, hy, 2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 3.1]} />
                       </mesh>
                     </>
                   ) : (
                     <>
-                      <mesh position={[4.836, hy, 0]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 7.64]} />
+                      <mesh position={[4.832, hy, 0]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 7.64]} />
                       </mesh>
-                      <mesh position={[-4.846, hy, 0]} material={mats.spruceWood}>
-                        <boxGeometry args={[0.018, 0.048, 7.64]} />
+                      <mesh position={[-4.852, hy, 0]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.016, 0.048, 7.64]} />
                       </mesh>
                     </>
                   )}
@@ -937,7 +937,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
 
             {/* 10.4 East Gable Cladding + Drip Board & Gable Vent -> Lars (0.72..1.00) */}
             <WorkerBuiltElement start={0.72} end={1.0} active={anim10} seatOffset={[0.08, 0, 0]}>
-              <mesh position={[4.842, 0.02, 0]} rotation={[0, -Math.PI / 2, 0]} geometry={wallGeoms.eastClad} material={mats.cladding} castShadow receiveShadow />
+              <mesh position={[4.866, 0.02, 0]} rotation={[0, -Math.PI / 2, 0]} geometry={wallGeoms.eastClad} material={mats.cladding} castShadow receiveShadow />
               <mesh position={[4.875, 0.01, 0]} rotation={[0, 0, -0.25]} material={mats.roofMetal}>
                 <boxGeometry args={[0.065, 0.012, 7.98]} />
               </mesh>

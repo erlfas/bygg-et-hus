@@ -600,6 +600,7 @@ export const TEK17_STEPS: BuildStep[] = [
     ],
     materials: [
       { item: 'Ringmursarmering', dimension: '4×Ø12 mm B500NC + Ø8 bøyler', fastener: 'Bindetråd · 600 mm skjøtelengde (50×d)', spacing: 'Bøyler cc 300 mm, L-jern i hjørner' },
+      { item: 'Punktfundament (midtvot)', dimension: '0,96×0,96×0,25 m B30 + 2×4 Ø12 + XPS 300', fastener: 'Tar punktlast fra HEB 200 midtsøyle', spacing: 'Under bærende stålsøyle (Byggforsk 521.111)' },
       { item: 'Gulvarmeringsnett', dimension: 'K131 (Ø5 mm, rute 150×150 mm)', fastener: 'Armeringsstoler 35 mm + bindetråd', spacing: 'Min. 2 ruter overlapp i skjøt' },
       { item: 'Vannbåren gulvvarme', dimension: 'Ø16×2,0 mm PEX-a med oksygensperre', fastener: 'Plaststrips til K131-nett', spacing: 'cc 200 mm (cc 150 mm ved vindu/bad)' },
       { item: 'Ferdigbetong', dimension: 'B30 M60 (v/c ≤ 0,60) · Dmax 16 mm', fastener: 'Stavvibrator + helikopter/stålglatting', spacing: '100 mm plate / 250 mm kantbjelke' },
@@ -1636,7 +1637,7 @@ export const TEK17_STEPS: BuildStep[] = [
     materials: [
       { item: 'Elementpipe / stålpipe', dimension: 'Ø150 mm røykrør · ventilert/isolert kjerne', fastener: 'Pipehatt + beslag tettet mot takstein + brannmur', spacing: 'Min. 800 mm over møne (eller iht. godkjenning)' },
       { item: 'Rentbrennende vedovn', dimension: '5–7 kW · Ø100 mm friskluftskanal fra grunnmur', fastener: 'Stål-/glassplate ≥ 300 mm foran dør', spacing: 'Avstand til brennbart iht. monteringsanvisning' },
-      { item: 'Innvendig tretrapp', dimension: 'Eik/furu · 15 trinn (opptrinn 186 / inntrinn 255)', fastener: 'Vanger boltet til bjelkelag (M10 franske skruer)', spacing: 'Vertikale spiler ≤ 100 mm åpning · høyde ≥ 900 mm' },
+      { item: 'Innvendig tretrapp', dimension: 'Eik/furu · 14 trinn + barnesikringslist (åpning ≤ 95 mm)', fastener: 'Vanger boltet til bjelkelag (M10 franske skruer)', spacing: 'Vertikale spiler ≤ 90 mm åpning · høyde ≥ 900/1000 mm' },
       { item: 'Innvendige overflater', dimension: '12,5 mm gips · 14 mm 3-stavs eikeparkett', fastener: 'Gipsskruer cc 200 mm · flytende parkett på ullpapp', spacing: '10 mm ekspansjonsfuge mot vegg' },
     ],
     commonMistakes: [
@@ -1728,7 +1729,8 @@ export const TEK17_STEPS: BuildStep[] = [
     ],
     materials: [
       { item: 'Blower Door trykktest', dimension: '50 Pa under- og overtrykk · termokamera', fastener: 'Utført av uavhengig kontrollør (SAK10)', spacing: 'Målt lekkasjetall ≤ 0,60 h⁻¹' },
-      { item: 'Trinnfri adkomstrampe', dimension: 'Bredde ≥ 1,20 m · stigning ≤ 1:15', fastener: 'Sklisikker overflate + 1500×1500 repos foran dør', spacing: 'Overdekket inngangsparti' },
+      { item: 'Trinnfri adkomstrampe', dimension: 'Bredde ≥ 1,20 m · stigning ≤ 1:15 · hjulstoppkant ≥ 75 mm', fastener: 'Tosidig håndløper (0,90 + 0,70 m) + 1500×1500 repos (§ 12-16)', spacing: 'Overdekket inngangsparti · avløpsrist ved terskel' },
+      { item: 'Terrasse & søylesko', dimension: '28×120 CU-imp + 48×148 drager · stående spiler ≤ 90 mm', fastener: 'Varmforsinkede søylesko på betongsøyler (Byggforsk 521.411)', spacing: 'Rekkverk uten klatremuligheter (§ 12-15)' },
       { item: 'FDV-perm / Boligmappa', dimension: 'Tegninger «som bygget», el-samsvar, våtromsbevis', fastener: 'Digitalt arkiv (Boligmappa.no)', spacing: 'Obligatorisk ved overlevering (§ 4-1)' },
     ],
     commonMistakes: [

@@ -902,6 +902,7 @@ export interface HouseMaterialBank {
   pexRed: THREE.MeshStandardMaterial;
   pexBlue: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
+  concreteTranslucent: THREE.MeshStandardMaterial;
   svillMembran: THREE.MeshStandardMaterial;
   impregnatedWood: THREE.MeshStandardMaterial;
   spruceWood: THREE.MeshStandardMaterial;
@@ -946,6 +947,7 @@ export interface HouseMaterialBank {
   redLed: THREE.MeshStandardMaterial;
   greenLed: THREE.MeshStandardMaterial;
   tek17Circle: THREE.MeshStandardMaterial;
+  tek17CircleRing: THREE.MeshBasicMaterial;
   blowerDoorRed: THREE.MeshStandardMaterial;
   backfillGravel: THREE.MeshStandardMaterial;
   backfillGrass: THREE.MeshStandardMaterial;
@@ -1085,6 +1087,14 @@ export function createHouseMaterials(): HouseMaterialBank {
     pexRed: new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.28, metalness: 0.05 }),
     pexBlue: new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.28, metalness: 0.05 }),
     concrete: new THREE.MeshStandardMaterial({ map: concreteTex, bumpMap: concreteBump, bumpScale: 0.02, roughness: 0.84 }),
+    concreteTranslucent: new THREE.MeshStandardMaterial({
+      map: concreteTex,
+      bumpMap: concreteBump,
+      bumpScale: 0.016,
+      roughness: 0.84,
+      transparent: true,
+      opacity: 0.76,
+    }),
     svillMembran: new THREE.MeshStandardMaterial({ color: '#1e242d', bumpMap: rollerBump, bumpScale: 0.006, roughness: 0.72 }),
     impregnatedWood: new THREE.MeshStandardMaterial({ map: impTex, bumpMap: spruceBump, bumpScale: 0.014, roughness: 0.78 }),
     spruceWood: new THREE.MeshStandardMaterial({ map: spruceTex, bumpMap: spruceBump, bumpScale: 0.014, roughness: 0.74 }),
@@ -1235,6 +1245,10 @@ export function createHouseMaterials(): HouseMaterialBank {
       transparent: true,
       opacity: 0.45,
       roughness: 0.3,
+      side: THREE.DoubleSide,
+    }),
+    tek17CircleRing: new THREE.MeshBasicMaterial({
+      color: '#34d399',
       side: THREE.DoubleSide,
     }),
     blowerDoorRed: new THREE.MeshStandardMaterial({ color: '#dc2626', bumpMap: sofaMaps.bump, bumpScale: 0.008, roughness: 0.58 }),
