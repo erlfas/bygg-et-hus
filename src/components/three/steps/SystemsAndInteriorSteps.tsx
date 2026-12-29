@@ -567,10 +567,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0, 0.34, -0.14]} material={mats.boltSteel}>
                   <cylinderGeometry args={[0.016, 0.02, 0.14, 10]} />
                 </mesh>
-                <mesh position={[0, 0.85, -0.22]} material={mats.windowGlass}>
+                <mesh position={[0, 0.85, -0.22]} material={mats.mirrorGlass}>
                   <boxGeometry args={[0.78, 0.68, 0.02]} />
                 </mesh>
-                <mesh position={[0, 0.85, -0.232]} material={mats.cyanLed}>
+                <mesh position={[0, 0.85, -0.232]} material={mats.warmLed}>
                   <boxGeometry args={[0.82, 0.72, 0.01]} />
                 </mesh>
               </group>
@@ -1186,6 +1186,20 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[-1.29, 0.62, 1.35]} material={mats.windowFrame}>
                   <boxGeometry args={[0.045, 0.095, 0.075]} />
                 </mesh>
+                {/* Impregnated Timber Terrace Planter Box (Blomsterkasse) with Lush Nordic Shrubs tucked cleanly at North-East terrace corner */}
+                <group position={[0.45, 0.24, -2.05]}>
+                  <mesh material={mats.impregnatedWood} castShadow receiveShadow>
+                    <boxGeometry args={[0.92, 0.38, 0.38]} />
+                  </mesh>
+                  <mesh position={[0, 0.16, 0]} material={mats.soil}>
+                    <boxGeometry args={[0.84, 0.08, 0.3]} />
+                  </mesh>
+                  {[-0.26, 0.0, 0.26].map((px, pi) => (
+                    <mesh key={`tpb-${pi}`} position={[px, 0.34 + (pi % 2) * 0.04, 0]} material={mats.plantLeaf} castShadow>
+                      <dodecahedronGeometry args={[0.16, 1]} />
+                    </mesh>
+                  ))}
+                </group>
               </group>
               {/* Concrete Stepping Stone Path (Heller) + Warm LED Nordic Bollard Path Lights (Pullert utelys) */}
               {[

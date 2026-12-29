@@ -498,15 +498,15 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <boxGeometry args={[0.252, 1.13, 0.63]} />
             </mesh>
 
-            {/* Bright Cyan Reinforcing Corner Bands (Hjørnebånd i gulv/vegg & hjørne) */}
-            <mesh position={[-1.05, 1.18, -1.05]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.045, 2.28, 0.045]} />
+            {/* Bright Cyan Reinforcing Corner Bands (visible on Step 6, cleanly concealed behind Step 7 tiles & Step 8 white silicone!) */}
+            <mesh position={[-1.062, 1.18, -1.062]} material={mats.radonMembrane}>
+              <boxGeometry args={[0.022, 2.28, 0.022]} />
             </mesh>
-            <mesh position={[-0.05, 0.06, -1.05]} material={mats.radonMembrane}>
-              <boxGeometry args={[2.2, 0.045, 0.045]} />
+            <mesh position={[-0.05, 0.052, -1.062]} material={mats.radonMembrane}>
+              <boxGeometry args={[2.2, 0.022, 0.022]} />
             </mesh>
-            <mesh position={[-1.05, 0.06, 0]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.045, 0.045, 2.2]} />
+            <mesh position={[-1.062, 0.052, 0]} material={mats.radonMembrane}>
+              <boxGeometry args={[0.022, 0.022, 2.2]} />
             </mesh>
 
             {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring at (-0.65, -0.65) */}
@@ -630,9 +630,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
                 <mesh material={mats.trimWhite}>
                   <cylinderGeometry args={[0.048, 0.048, 0.014, 16]} />
                 </mesh>
-                <mesh position={[0, -0.008, 0]}>
+                <mesh position={[0, -0.008, 0]} material={mats.warmLed}>
                   <cylinderGeometry args={[0.034, 0.034, 0.006, 16]} />
-                  <meshStandardMaterial color="#fef9c3" emissive="#fde047" emissiveIntensity={2.2} toneMapped={false} />
                 </mesh>
               </group>
             ))}
@@ -704,9 +703,15 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <mesh position={[0, 0, -0.43]} material={mats.windowFrame}>
                 <boxGeometry args={[0.032, 2.0, 0.032]} />
               </mesh>
-              {/* Top stabilizer rod (støttestag) anchoring glass screen to left wall */}
-              <mesh position={[-0.45, 0.94, 0.38]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
-                <cylinderGeometry args={[0.01, 0.01, 0.92, 10]} />
+              {/* Top stabilizer rod (støttestag) firmly anchored with matte-black wall rosette & glass clamp! */}
+              <mesh position={[-0.452, 0.94, 0.38]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
+                <cylinderGeometry args={[0.01, 0.01, 0.905, 10]} />
+              </mesh>
+              <mesh position={[-0.903, 0.94, 0.38]} material={mats.windowFrame}>
+                <boxGeometry args={[0.014, 0.056, 0.056]} />
+              </mesh>
+              <mesh position={[0, 0.94, 0.38]} material={mats.windowFrame}>
+                <boxGeometry args={[0.032, 0.046, 0.046]} />
               </mesh>
               {/* Translucent bottom silicone water sweep strip (slepelist) */}
               <mesh position={[0, -0.995, 0]} material={mats.trimWhite}>
@@ -745,7 +750,17 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               </mesh>
             </group>
 
-            {/* Chrome Heated Towel Rail (Håndkletørker) on Left Wall */}
+            {/* Matte-Black Toilet Paper Holder & White Paper Roll beside WC */}
+            <group position={[-0.98, 0.66, 0.88]}>
+              <mesh position={[0, 0, 0]} material={mats.windowFrame}>
+                <boxGeometry args={[0.08, 0.025, 0.025]} />
+              </mesh>
+              <mesh position={[0.06, 0, 0.06]} rotation={[Math.PI / 2, 0, 0]} material={mats.trimWhite} castShadow>
+                <cylinderGeometry args={[0.052, 0.052, 0.11, 14]} />
+              </mesh>
+            </group>
+
+            {/* Chrome Heated Towel Rail (Håndkletørker) with Folded Scandinavian Cotton Bath Towel on Left Wall */}
             <group position={[-1.0, 1.38, -0.06]}>
               {[-0.2, 0.2].map((dz, i) => (
                 <mesh key={`trv-${i}`} position={[0.04, 0, dz]} material={mats.boltSteel}>
@@ -757,6 +772,10 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
                   <cylinderGeometry args={[0.009, 0.009, 0.42, 10]} />
                 </mesh>
               ))}
+              {/* Draped Nordic waffle-cotton bath towel */}
+              <mesh position={[0.055, 0.04, 0.02]} material={mats.rugFabric} castShadow>
+                <boxGeometry args={[0.036, 0.42, 0.28]} />
+              </mesh>
             </group>
 
             {/* Modern Oak Vanity Cabinet (2 Drawers + Handles) + Ceramic Basin + Faucet */}
@@ -792,16 +811,27 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <mesh position={[0, 0.44, -0.1]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
                 <cylinderGeometry args={[0.014, 0.014, 0.12, 12]} />
               </mesh>
+              {/* Ceramic liquid soap dispenser & dark stoneware toothbrush tumbler on vanity top */}
+              <group position={[0.31, 0.355, -0.12]}>
+                <mesh material={mats.windowFrame} castShadow>
+                  <cylinderGeometry args={[0.032, 0.036, 0.11, 12]} />
+                </mesh>
+                <mesh position={[0, 0.068, 0]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.032, 8]} />
+                </mesh>
+              </group>
+              <mesh position={[-0.32, 0.345, -0.13]} material={mats.rugFabric} castShadow>
+                <cylinderGeometry args={[0.032, 0.028, 0.095, 12]} />
+              </mesh>
             </group>
 
-            {/* IP44 Backlit LED Mirror */}
+            {/* IP44 Reflective Mirror with Soft Warm Perimeter Backlit LED Halo */}
             <group position={[0.42, 1.5, -1.02]}>
-              <mesh material={mats.windowGlass}>
-                <boxGeometry args={[0.78, 0.85, 0.025]} />
+              <mesh material={mats.mirrorGlass} castShadow>
+                <boxGeometry args={[0.78, 0.85, 0.02]} />
               </mesh>
-              <mesh position={[0, 0, -0.014]}>
-                <boxGeometry args={[0.82, 0.89, 0.008]} />
-                <meshStandardMaterial color="#e0f2fe" emissive="#38bdf8" emissiveIntensity={1.4} toneMapped={false} />
+              <mesh position={[0, 0, -0.014]} material={mats.warmLed}>
+                <boxGeometry args={[0.83, 0.9, 0.008]} />
               </mesh>
             </group>
 
@@ -813,9 +843,8 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <mesh material={mats.windowFrame}>
                 <boxGeometry args={[0.085, 0.085, 0.025]} />
               </mesh>
-              <mesh position={[0, 0.006, 0.014]}>
+              <mesh position={[0, 0.006, 0.014]} material={mats.cyanLed}>
                 <boxGeometry args={[0.056, 0.042, 0.004]} />
-                <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={1.5} />
               </mesh>
             </group>
           </group>

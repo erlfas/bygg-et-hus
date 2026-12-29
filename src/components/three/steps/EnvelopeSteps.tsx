@@ -85,6 +85,10 @@ const Tek17Window: React.FC<{
       <mesh position={[0, height / 2 - frameT / 2, 0]} material={mats.windowFrame} castShadow>
         <boxGeometry args={[width, frameT, depth]} />
       </mesh>
+      {/* Integrated aluminum upper frame trickle vent (spalteventil) */}
+      <mesh position={[0, height / 2 - frameT / 2, depth / 2 + 0.008]} material={mats.galvanizedSteel}>
+        <boxGeometry args={[Math.min(0.42, width * 0.45), 0.018, 0.016]} />
+      </mesh>
       <mesh position={[0, -height / 2 + frameT / 2, 0]} material={mats.windowFrame} castShadow>
         <boxGeometry args={[width, frameT, depth]} />
       </mesh>

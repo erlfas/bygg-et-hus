@@ -6,7 +6,7 @@ import { FramingSteps } from './steps/FramingSteps';
 import { EnvelopeSteps } from './steps/EnvelopeSteps';
 import { SystemsAndInteriorSteps } from './steps/SystemsAndInteriorSteps';
 import { CutawayState, LayerVisibility } from '../../types/tek17';
-import { syncGhostClippingPlanes } from './StepGroup';
+import { syncGhostClippingPlanes } from './ghostMaterials';
 
 interface HouseModelProps {
   currentStep: number;

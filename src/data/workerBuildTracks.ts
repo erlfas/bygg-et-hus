@@ -800,7 +800,7 @@ export function getHouseWorkerBuildTrack(
           ),
           ...buildSeries(0.8, 1.0, [
             { standPos: [-1.6, 0.02, 2.38], workPos: [-1.6, 1.1, 1.9], action: 'drill', pose: 'stand', carry: 'batten', label: 'Skrur barnesikrede spiler ≤ 100 mm', doneBadge: '+1 Spiler ✓' },
-            { standPos: [-2.6, 2.8, 0.95], workPos: [-2.4, 3.78, 0.42], action: 'drill', pose: 'stand', carry: 'beam', label: 'Fester gallerirekkverk & håndløper 2. etg', doneBadge: '+1 Rekkverk ✓' },
+            { standPos: [-2.4, 2.81, -0.05], workPos: [-2.4, 3.78, 0.42], action: 'drill', pose: 'stand', carry: 'beam', label: 'Fester gallerirekkverk & håndløper 2. etg', doneBadge: '+1 Rekkverk ✓' },
           ]),
         ];
       } else {

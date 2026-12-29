@@ -387,6 +387,7 @@ export interface HouseMaterialBank {
   trimWhite: THREE.MeshStandardMaterial;
   windowFrame: THREE.MeshStandardMaterial;
   windowGlass: THREE.MeshPhysicalMaterial;
+  mirrorGlass: THREE.MeshStandardMaterial;
   doorWood: THREE.MeshStandardMaterial;
   insulation: THREE.MeshStandardMaterial;
   vaporBarrier: THREE.MeshStandardMaterial;
@@ -502,6 +503,12 @@ export function createHouseMaterials(): HouseMaterialBank {
       metalness: 0.12,
       reflectivity: 0.95,
       envMapIntensity: 1.8,
+    }),
+    mirrorGlass: new THREE.MeshStandardMaterial({
+      color: '#dde6ef',
+      metalness: 0.92,
+      roughness: 0.06,
+      envMapIntensity: 2.0,
     }),
     doorWood: new THREE.MeshStandardMaterial({ color: '#283546', roughness: 0.46 }),
     insulation: new THREE.MeshStandardMaterial({ map: insulTex, bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.95 }),
