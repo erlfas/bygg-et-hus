@@ -265,7 +265,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <boxGeometry args={[9.16, 0.012, 2.25]} />
               </mesh>
             </WorkerBuiltElement>
-            {/* 2nd-Floor 34° Sloped Rafters & 350 mm Collar-Beam Loft Insulation -> Henrik (0.21..0.42) */}
+            {/* 2nd-Floor 34° Sloped Rafters, 350 mm Collar-Beam Loft Insulation & 100 mm Acoustic Floor-Joist Wool (Byggforsk 522.511 / NS 8175!) -> Henrik (0.21..0.42) */}
             <WorkerBuiltElement start={0.21} end={0.42} active={anim12} seatOffset={[0, 0.08, 0]}>
               <mesh position={[0, 5.62, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.2, 0.35, 3.9]} />
@@ -275,6 +275,22 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               </mesh>
               <mesh position={[0, 4.86, 2.76]} rotation={[0.593, 0, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.1, 0.14, 2.02]} />
+              </mesh>
+              {/* 100 mm Acoustic Mineral Wool inside 1st/2nd-floor timber joist cavity (trimmed clear of stairwell & ≥100 mm clear of Elementpipe at X=1.2, Z=-0.6!) */}
+              <mesh position={[-2.95, 2.66, -1.68]} material={mats.insulation}>
+                <boxGeometry args={[3.35, 0.1, 4.05]} />
+              </mesh>
+              <mesh position={[-0.1, 2.66, 0]} material={mats.insulation}>
+                <boxGeometry args={[1.6, 0.1, 7.25]} />
+              </mesh>
+              <mesh position={[3.22, 2.66, 0]} material={mats.insulation}>
+                <boxGeometry args={[2.8, 0.1, 7.25]} />
+              </mesh>
+              <mesh position={[1.25, 2.66, -2.35]} material={mats.insulation}>
+                <boxGeometry args={[1.05, 0.1, 2.65]} />
+              </mesh>
+              <mesh position={[1.25, 2.66, 1.75]} material={mats.insulation}>
+                <boxGeometry args={[1.05, 0.1, 3.8]} />
               </mesh>
             </WorkerBuiltElement>
 

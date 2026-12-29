@@ -356,27 +356,32 @@ export const EnvelopeSteps: React.FC<Props> = ({
   const anim10 = workersEnabled && step === 10;
   const anim11 = workersEnabled && step === 11;
 
-  const windowSpecs: {
-    pos: [number, number, number];
-    rotY?: number;
-    w: number;
-    h: number;
-    frameStart: number;
-    frameEnd: number;
-    sealStart: number;
-    sealEnd: number;
-    trimStart: number;
-    trimEnd: number;
-    seatOffset: [number, number, number];
-  }[] = [
-    { pos: [1.6, 1.475, 3.88], w: 1.4, h: 1.25, frameStart: 0.0, frameEnd: 0.147, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.87, seatOffset: [0, 0.06, 0.1] },
-    { pos: [3.4, 1.475, 3.88], w: 1.4, h: 1.25, frameStart: 0.147, frameEnd: 0.293, sealStart: 0.54, sealEnd: 0.64, trimStart: 0.87, trimEnd: 0.94, seatOffset: [0, 0.06, 0.1] },
-    { pos: [4.78, 1.475, 0], rotY: Math.PI / 2, w: 1.6, h: 1.25, frameStart: 0.293, frameEnd: 0.44, sealStart: 0.54, sealEnd: 0.64, trimStart: 0.94, trimEnd: 1.0, seatOffset: [0.1, 0.06, 0] },
-    { pos: [4.78, 4.09, 0], rotY: Math.PI / 2, w: 1.12, h: 1.22, frameStart: 0.0, frameEnd: 0.22, sealStart: 0.62, sealEnd: 0.8, trimStart: 0.8, trimEnd: 0.9, seatOffset: [-0.09, 0.06, 0] },
-    { pos: [2.0, 1.55, -3.88], rotY: Math.PI, w: 1.6, h: 1.1, frameStart: 0.0, frameEnd: 0.22, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.9, seatOffset: [0, 0.06, -0.1] },
-    { pos: [-3.1, 1.7, -3.88], rotY: Math.PI, w: 0.8, h: 0.8, frameStart: 0.22, frameEnd: 0.44, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.9, seatOffset: [0, 0.06, -0.1] },
-    { pos: [-4.78, 4.09, 0], rotY: -Math.PI / 2, w: 1.12, h: 1.22, frameStart: 0.22, frameEnd: 0.44, sealStart: 0.44, sealEnd: 0.62, trimStart: 0.9, trimEnd: 1.0, seatOffset: [0.09, 0.06, 0] },
-  ];
+  const windowSpecs = useMemo<
+    {
+      pos: [number, number, number];
+      rotY?: number;
+      w: number;
+      h: number;
+      frameStart: number;
+      frameEnd: number;
+      sealStart: number;
+      sealEnd: number;
+      trimStart: number;
+      trimEnd: number;
+      seatOffset: [number, number, number];
+    }[]
+  >(
+    () => [
+      { pos: [1.6, 1.475, 3.88], w: 1.4, h: 1.25, frameStart: 0.0, frameEnd: 0.147, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.87, seatOffset: [0, 0.06, 0.1] },
+      { pos: [3.4, 1.475, 3.88], w: 1.4, h: 1.25, frameStart: 0.147, frameEnd: 0.293, sealStart: 0.54, sealEnd: 0.64, trimStart: 0.87, trimEnd: 0.94, seatOffset: [0, 0.06, 0.1] },
+      { pos: [4.78, 1.475, 0], rotY: Math.PI / 2, w: 1.6, h: 1.25, frameStart: 0.293, frameEnd: 0.44, sealStart: 0.54, sealEnd: 0.64, trimStart: 0.94, trimEnd: 1.0, seatOffset: [0.1, 0.06, 0] },
+      { pos: [4.78, 4.09, 0], rotY: Math.PI / 2, w: 1.12, h: 1.22, frameStart: 0.0, frameEnd: 0.22, sealStart: 0.62, sealEnd: 0.8, trimStart: 0.8, trimEnd: 0.9, seatOffset: [-0.09, 0.06, 0] },
+      { pos: [2.0, 1.55, -3.88], rotY: Math.PI, w: 1.6, h: 1.1, frameStart: 0.0, frameEnd: 0.22, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.9, seatOffset: [0, 0.06, -0.1] },
+      { pos: [-3.1, 1.7, -3.88], rotY: Math.PI, w: 0.8, h: 0.8, frameStart: 0.22, frameEnd: 0.44, sealStart: 0.44, sealEnd: 0.54, trimStart: 0.8, trimEnd: 0.9, seatOffset: [0, 0.06, -0.1] },
+      { pos: [-4.78, 4.09, 0], rotY: -Math.PI / 2, w: 1.12, h: 1.22, frameStart: 0.22, frameEnd: 0.44, sealStart: 0.44, sealEnd: 0.62, trimStart: 0.9, trimEnd: 1.0, seatOffset: [0.09, 0.06, 0] },
+    ],
+    []
+  );
 
   return (
     <group name="envelope-phase">
@@ -452,8 +457,15 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   <mesh position={[0, eavesTipY + 0.165, side * (totalRun - 0.02)]} rotation={[side * pitchRad, 0, 0]} material={mats.windowFrame}>
                     <boxGeometry args={[roofLengthX, 0.042, 0.018]} />
                   </mesh>
-                  <mesh position={[0, eavesTipY - 0.15, side * (halfSpan + overhangZ / 2 + 0.015)]} material={mats.trimWhite} receiveShadow>
-                    <boxGeometry args={[roofLengthX + 0.02, 0.028, overhangZ + 0.12]} />
+                  {/* Ventilated Eaves Soffit Box (Spalteventilert takfotkasse med 25 mm insektnettsikret luftespalte, Byggforsk 525.106!) */}
+                  <mesh position={[0, eavesTipY - 0.15, side * (halfSpan + 0.15)]} material={mats.trimWhite} receiveShadow>
+                    <boxGeometry args={[roofLengthX + 0.02, 0.028, 0.28]} />
+                  </mesh>
+                  <mesh position={[0, eavesTipY - 0.146, side * (halfSpan + 0.32)]} material={mats.windowFrame}>
+                    <boxGeometry args={[roofLengthX, 0.012, 0.045]} />
+                  </mesh>
+                  <mesh position={[0, eavesTipY - 0.15, side * (halfSpan + 0.48)]} material={mats.trimWhite} receiveShadow>
+                    <boxGeometry args={[roofLengthX + 0.02, 0.028, 0.26]} />
                   </mesh>
                 </group>
               ))}
@@ -623,21 +635,21 @@ export const EnvelopeSteps: React.FC<Props> = ({
               )}
             </WorkerBuiltElement>
 
-            {/* 9.4 Snow Guards (Lars 0.84..0.92) & Roof Ladder + Bridge (Lars 0.92..1.00) */}
+            {/* 9.4 Full-Width Front Snow Guards covering entrance & front living zone (Byggforsk 544.103 / TEK17 § 10-3, Lars 0.84..0.92) & Roof Ladder + Bridge (Lars 0.92..1.00) */}
             <WorkerBuiltElement start={0.84} end={0.92} active={anim9} seatOffset={[0, 0.1, 0]}>
               <group name="snow-guards">
                 {[0.25, 0.34].map((hOff, idx) => (
                   <mesh
                     key={`sg-${idx}`}
-                    position={[-0.6, eavesTipY + hOff + 0.38, totalRun - 0.55]}
+                    position={[-0.25, eavesTipY + hOff + 0.38, totalRun - 0.55]}
                     rotation={[0, 0, Math.PI / 2]}
                     material={mats.roofMetal}
                     castShadow
                   >
-                    <cylinderGeometry args={[0.018, 0.018, 6.2, 8]} />
+                    <cylinderGeometry args={[0.018, 0.018, 7.9, 8]} />
                   </mesh>
                 ))}
-                {[-3.4, -2.2, -1.0, 0.2, 1.4, 2.2].map((bx) => (
+                {[-3.9, -2.7, -1.5, -0.3, 0.9, 2.1, 3.3].map((bx) => (
                   <mesh
                     key={`sgb-${bx}`}
                     position={[bx, eavesTipY + 0.62, totalRun - 0.56]}
@@ -1053,8 +1065,37 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh position={[0, 1.02, 0]} material={mats.windowFrame}>
                   <boxGeometry args={[1.0, 0.055, 0.14]} />
                 </mesh>
+                {/* HC Threshold + 15° Sloped Aluminum Door Sill Drip Flashing (Terskelbeslag, Byggforsk 523.721!) */}
                 <mesh position={[0, -1.03, 0.02]} material={mats.galvanizedSteel}>
                   <boxGeometry args={[1.0, 0.024, 0.18]} />
+                </mesh>
+                <mesh position={[0, -1.044, 0.13]} rotation={[0.22, 0, 0]} material={mats.roofMetal}>
+                  <boxGeometry args={[1.12, 0.012, 0.085]} />
+                </mesh>
+                {/* 3-Stage Perimeter Door Frame Seal (Dytteull + Exterior Wind Tape + Interior Vapor Tape, Byggforsk 523.701!) */}
+                <mesh position={[0, 1.055, 0]} material={mats.insulation}>
+                  <boxGeometry args={[1.03, 0.018, 0.11]} />
+                </mesh>
+                <mesh position={[-0.515, 0, 0]} material={mats.insulation}>
+                  <boxGeometry args={[0.018, 2.1, 0.11]} />
+                </mesh>
+                <mesh position={[0.515, 0, 0]} material={mats.insulation}>
+                  <boxGeometry args={[0.018, 2.1, 0.11]} />
+                </mesh>
+                <mesh position={[0, 1.06, 0.072]} material={mats.tapeGreen}>
+                  <boxGeometry args={[1.08, 0.04, 0.004]} />
+                </mesh>
+                <mesh position={[-0.515, 0, 0.072]} material={mats.tapeGreen}>
+                  <boxGeometry args={[0.04, 2.12, 0.004]} />
+                </mesh>
+                <mesh position={[0.515, 0, 0.072]} material={mats.tapeGreen}>
+                  <boxGeometry args={[0.04, 2.12, 0.004]} />
+                </mesh>
+                <mesh position={[-0.515, 0, -0.072]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.038, 2.12, 0.004]} />
+                </mesh>
+                <mesh position={[0.515, 0, -0.072]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.038, 2.12, 0.004]} />
                 </mesh>
                 {/* White exterior door trim casings (Omramming) proud of cladding face */}
                 <mesh position={[-0.545, 0.02, 0.094]} material={mats.trimWhite} castShadow>

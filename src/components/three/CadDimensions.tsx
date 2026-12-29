@@ -156,15 +156,24 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
         />
       )}
 
-      {/* Step 16: Wheelchair 1500 mm Turning Circle */}
+      {/* Step 16: Wheelchair 1500 mm Turning Circle & 1:15 HC Ramp Dual Handrails (TEK17 § 12-2 / § 12-16) */}
       {currentStep >= 16 && (
-        <DimLine
-          start={[-1.95, 0.16, 2.15]}
-          end={[-0.45, 0.16, 2.15]}
-          label="Ø 1500 mm snusirkel (§ 12-2)"
-          color="#10b981"
-          tickAxis="z"
-        />
+        <>
+          <DimLine
+            start={[-1.95, 0.16, 2.15]}
+            end={[-0.45, 0.16, 2.15]}
+            label="Ø 1500 mm snusirkel (§ 12-2)"
+            color="#10b981"
+            tickAxis="z"
+          />
+          <DimLine
+            start={[-1.88, 0.92, 5.65]}
+            end={[-1.88, 0.92, 7.55]}
+            label="Rampe ≤ 1:15 · tosidig håndløper (§ 12-16)"
+            color="#38bdf8"
+            tickAxis="y"
+          />
+        </>
       )}
     </group>
   );

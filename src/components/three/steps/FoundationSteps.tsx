@@ -161,6 +161,25 @@ export const FoundationSteps: React.FC<Props> = ({
                     </mesh>
                   </group>
                 ))}
+                {/* Main Ø400 mm Sandfangkum / Drenskum (Catch Basin & Silt Trap, Byggforsk 514.221 / TEK17 § 13-11!) */}
+                <group name="sandfangkum-400" position={[5.58, -0.38, 4.68]}>
+                  {/* Corrugated Ø400 mm silt-trap riser barrel */}
+                  <mesh material={mats.drainPipe} castShadow>
+                    <cylinderGeometry args={[0.2, 0.2, 0.68, 16]} />
+                  </mesh>
+                  {/* Cast-iron inspection cover ring & lid */}
+                  <mesh position={[0, 0.35, 0]} material={mats.stoveIron} castShadow>
+                    <cylinderGeometry args={[0.215, 0.22, 0.032, 16]} />
+                  </mesh>
+                  {/* Inlet connector from SE drainage corner */}
+                  <mesh position={[-0.22, -0.17, -0.22]} rotation={[Math.PI / 2, 0, Math.PI / 4]} material={mats.drainPipe}>
+                    <cylinderGeometry args={[0.055, 0.055, 0.56, 10]} />
+                  </mesh>
+                  {/* Outfall storm/drain pipe sloping away from foundation toward municipal line */}
+                  <mesh position={[0.45, -0.19, 0.45]} rotation={[Math.PI / 2, 0, Math.PI / 4]} material={mats.radonPipe}>
+                    <cylinderGeometry args={[0.055, 0.055, 1.15, 10]} />
+                  </mesh>
+                </group>
                 <group name="nek400-copper-ring-earth">
                   <mesh position={[0, -0.56, 4.02]} material={mats.brass}>
                     <boxGeometry args={[9.92, 0.012, 0.012]} />

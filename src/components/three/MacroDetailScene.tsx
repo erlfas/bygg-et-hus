@@ -534,15 +534,37 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
+        {/* Continuous 0,15 mm PE Vapor Barrier + 48×48 Interior Ceiling Service Battens below Truss Bottom Chord (Byggforsk 525.101!) */}
+        <group position={[0, -0.02 - e * 0.14, -1.15]}>
+          <mesh material={mats.vaporBarrier}>
+            <boxGeometry args={[1.64, 0.018, 2.05]} />
+          </mesh>
+          <mesh position={[0, -0.09, -0.55]} material={mats.spruceWood} castShadow>
+            <boxGeometry args={[1.64, 0.14, 0.14]} />
+          </mesh>
+          <mesh position={[0, -0.09, 0.25]} material={mats.spruceWood} castShadow>
+            <boxGeometry args={[1.64, 0.14, 0.14]} />
+          </mesh>
+        </group>
+
+        {/* Rigid Eaves Wind Baffle (Vindavleder) creating 50 mm Ventilated Cold-Attic Air Gap + 350 mm Loft Insulation (Byggforsk 525.106!) */}
         <group position={[0, 0.55 + e * 0.55, -1.25]}>
           <mesh material={mats.insulation}>
             <boxGeometry args={[1.4, 0.72, 1.25]} />
           </mesh>
+          {/* Rigid angled wind-baffle board shielding eaves insulation from cold wind wash while preserving 50 mm airflow slot */}
+          <mesh position={[0, 0.42, 0.72]} rotation={[pitch, 0, 0]} material={mats.windBarrier} castShadow>
+            <boxGeometry args={[1.56, 0.032, 1.35]} />
+          </mesh>
+          {/* Vertical wind-stop toe cleat sealing wind-baffle cleanly down onto outer top plate */}
+          <mesh position={[0, -0.17, 1.26]} material={mats.windBarrier}>
+            <boxGeometry args={[1.56, 0.42, 0.032]} />
+          </mesh>
           <LeaderCallout
-            anchor={[-0.7, 0.2, -0.2]}
-            labelPos={[-2.0, 0.55, -0.35]}
+            anchor={[-0.74, 0.46, 0.65]}
+            labelPos={[-2.05, 0.72, 0.15]}
             code="5"
-            label="350 mm loftsisolasjon (U ≤ 0,13)"
+            label="Vindavleder (50 mm spalte) + 350 mm ull"
             show={showLabels}
           />
         </group>

@@ -600,40 +600,45 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
               <boxGeometry args={[0.252, 1.13, 0.63]} />
             </mesh>
 
-            {/* Bright Cyan Reinforcing Corner Bands (visible on Step 6, trimmed cleanly inside Step 7 tiles & Step 8 white silicone!) */}
-            <mesh position={[-1.062, 1.18, -1.062]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.022, 2.24, 0.022]} />
-            </mesh>
-            <mesh position={[-0.08, 0.052, -1.062]} material={mats.radonMembrane}>
-              <boxGeometry args={[2.1, 0.022, 0.022]} />
-            </mesh>
-            <mesh position={[-1.062, 0.052, -0.04]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.022, 0.022, 2.12]} />
-            </mesh>
+            {/* Corner Bands, Slukmansjett, Clamping Ring & Pipe Collars — rendered during Step 6 membrane phase so Steps 7–10 avoid occluded draw calls & z-fighting behind tiles */}
+            {currentStep === 6 && (
+              <group name="bath-step-6-collars-and-bands">
+                {/* Bright Cyan Reinforcing Corner Bands */}
+                <mesh position={[-1.062, 1.18, -1.062]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.022, 2.24, 0.022]} />
+                </mesh>
+                <mesh position={[-0.08, 0.052, -1.062]} material={mats.radonMembrane}>
+                  <boxGeometry args={[2.1, 0.022, 0.022]} />
+                </mesh>
+                <mesh position={[-1.062, 0.052, -0.04]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.022, 0.022, 2.12]} />
+                </mesh>
 
-            {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring at (-0.65, -0.65) */}
-            <group position={[-0.65, 0.052, -0.65]}>
-              <mesh material={mats.radonMembrane}>
-                <boxGeometry args={[0.42, 0.006, 0.42]} />
-              </mesh>
-              <mesh position={[0, 0.008, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
-                <torusGeometry args={[0.095, 0.012, 10, 24]} />
-              </mesh>
-            </group>
+                {/* Self-Adhesive Slukmansjett + Stainless Clamping Ring at (-0.65, -0.65) */}
+                <group position={[-0.65, 0.052, -0.65]}>
+                  <mesh material={mats.radonMembrane}>
+                    <boxGeometry args={[0.42, 0.006, 0.42]} />
+                  </mesh>
+                  <mesh position={[0, 0.008, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                    <torusGeometry args={[0.095, 0.012, 10, 24]} />
+                  </mesh>
+                </group>
 
-            {/* Self-Adhesive Pipe Collars (Rørmansjetter) around Shower & Vanity Veggbokser */}
-            <mesh position={[-0.725, 1.1, -1.06]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.13, 0.13, 0.012]} />
-            </mesh>
-            <mesh position={[-0.575, 1.1, -1.06]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.13, 0.13, 0.012]} />
-            </mesh>
-            <mesh position={[0.29, 0.55, -1.06]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.11, 0.11, 0.012]} />
-            </mesh>
-            <mesh position={[0.39, 0.55, -1.06]} material={mats.radonMembrane}>
-              <boxGeometry args={[0.11, 0.11, 0.012]} />
-            </mesh>
+                {/* Self-Adhesive Pipe Collars (Rørmansjetter) around Shower & Vanity Veggbokser */}
+                <mesh position={[-0.725, 1.1, -1.06]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.13, 0.13, 0.012]} />
+                </mesh>
+                <mesh position={[-0.575, 1.1, -1.06]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.13, 0.13, 0.012]} />
+                </mesh>
+                <mesh position={[0.29, 0.55, -1.06]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.11, 0.11, 0.012]} />
+                </mesh>
+                <mesh position={[0.39, 0.55, -1.06]} material={mats.radonMembrane}>
+                  <boxGeometry args={[0.11, 0.11, 0.012]} />
+                </mesh>
+              </group>
+            )}
 
             {/* 25 mm Waterproof Threshold Curb (Oppkant ved dør — TEK17 § 13-15!) */}
             <mesh position={[0.25, 0.075, 1.14]} material={mats.wetroomMembrane} castShadow>
