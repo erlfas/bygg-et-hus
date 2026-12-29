@@ -14,6 +14,8 @@ const SHARED_FOUNDATION_GEOMS = {
   stirrupH: new THREE.BoxGeometry(0.01, 0.01, 0.16),
   batterPost: new THREE.BoxGeometry(0.05, 0.84, 0.05),
   drainCornerElbow: new THREE.SphereGeometry(0.068, 10, 10),
+  radonCollar: new THREE.CylinderGeometry(0.12, 0.145, 0.016, 14),
+  riserCap: new THREE.CylinderGeometry(0.058, 0.058, 0.024, 12),
 };
 
 interface Props {
@@ -165,6 +167,50 @@ export const FoundationSteps: React.FC<Props> = ({
                 <mesh position={[-2.6, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.radonPipe}>
                   <cylinderGeometry args={[0.055, 0.055, 4.0, 10]} />
                 </mesh>
+                {/* Under-slab branch waste pipes (Bunnledninger, TEK17 § 15-5) to Bathroom, WC, Tech Room & Kitchen */}
+                <mesh position={[-3.45, -0.48, -2.95]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.038, 0.038, 1.75, 10]} />
+                </mesh>
+                <mesh position={[-3.45, -0.48, -1.62]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.052, 0.052, 1.75, 10]} />
+                </mesh>
+                <mesh position={[0.0, -0.48, -3.28]} rotation={[0, 0, Math.PI / 2]} material={mats.radonPipe}>
+                  <cylinderGeometry args={[0.038, 0.038, 5.3, 10]} />
+                </mesh>
+                {/* Vertical stub-up risers (Avløpsoppstikk med tette byggelokk) visible until MEP/Bath finish (step <= 13)! */}
+                {step <= 13 &&
+                  [
+                    { x: -3.75, z: -2.95, r: 0.038 }, // Bathroom shower drain
+                    { x: -4.3, z: -1.62, r: 0.052 },  // Bathroom WC Ø110
+                    { x: -1.05, z: -2.85, r: 0.038 }, // Technical room floor drain
+                    { x: 2.65, z: -3.28, r: 0.038 },  // Kitchen sink Ø75
+                  ].map((up, ui) => (
+                    <group key={`oppstikk-${ui}`} position={[up.x, -0.18, up.z]}>
+                      <mesh material={mats.radonPipe} castShadow>
+                        <cylinderGeometry args={[up.r, up.r, 0.62, 10]} />
+                      </mesh>
+                      <mesh position={[0, 0.315, 0]} geometry={SHARED_FOUNDATION_GEOMS.riserCap} material={mats.pexRed} />
+                    </group>
+                  ))}
+                {/* Bare Copper Foundation Earthing Ring (Fundamentjording / Ringjord 25 mm² Cu, NEK 400 / Byggforsk 554.101!) */}
+                <group name="nek400-copper-ring-earth">
+                  <mesh position={[0, -0.56, 4.02]} material={mats.brass}>
+                    <boxGeometry args={[9.92, 0.012, 0.012]} />
+                  </mesh>
+                  <mesh position={[0, -0.56, -4.02]} material={mats.brass}>
+                    <boxGeometry args={[9.92, 0.012, 0.012]} />
+                  </mesh>
+                  <mesh position={[4.96, -0.56, 0]} material={mats.brass}>
+                    <boxGeometry args={[0.012, 0.012, 8.04]} />
+                  </mesh>
+                  <mesh position={[-4.96, -0.56, 0]} material={mats.brass}>
+                    <boxGeometry args={[0.012, 0.012, 8.04]} />
+                  </mesh>
+                  {/* Copper earth lead rising into NEK 400 fuse box location (-0.35, -3.55) */}
+                  <mesh position={[-0.35, -0.12, -3.55]} material={mats.brass}>
+                    <cylinderGeometry args={[0.008, 0.008, 0.92, 8]} />
+                  </mesh>
+                </group>
               </group>
             </BuildPhaseWindow>
 
@@ -252,10 +298,25 @@ export const FoundationSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.07, 0.004, 7.22]} />
                 </mesh>
               ))}
-              {/* Airtight Radon Pipe Collar (Rørmansjett) sealed around exhaust riser */}
+              {/* Airtight Radon Pipe Collars (Rørmansjetter, Byggforsk 520.706) sealing EVERY pipe penetration through radon membrane! */}
               <mesh position={[-0.85, -0.125, -3.15]} material={mats.tapeGreen}>
                 <cylinderGeometry args={[0.16, 0.19, 0.018, 16]} />
               </mesh>
+              {[
+                [-3.75, -2.95],
+                [-4.3, -1.62],
+                [-1.05, -2.85],
+                [2.65, -3.28],
+                [-2.2, -2.5],
+                [-0.35, -3.55],
+              ].map(([cx, cz], ci) => (
+                <mesh
+                  key={`rcol-${ci}`}
+                  position={[cx, -0.126, cz]}
+                  geometry={SHARED_FOUNDATION_GEOMS.radonCollar}
+                  material={mats.tapeGreen}
+                />
+              ))}
             </BuildPhaseWindow>
           </group>
         </StepGroup>

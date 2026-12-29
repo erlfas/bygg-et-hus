@@ -22,6 +22,7 @@ const SHARED_ENVELOPE_GEOMS = {
   winHinge: new THREE.CylinderGeometry(0.007, 0.007, 0.068, 8),
   winHandle: new THREE.BoxGeometry(0.018, 0.095, 0.024),
   sillEndUpstand: new THREE.BoxGeometry(0.012, 0.036, 0.172),
+  gableVentLouver: new THREE.BoxGeometry(0.014, 0.016, 0.2),
 };
 
 interface Props {
@@ -856,6 +857,38 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh key={`ct-${i}`} position={[cx, 2.12, cz]} material={mats.trimWhite} castShadow>
                   <boxGeometry args={[0.14, 4.24, 0.14]} />
                 </mesh>
+              ))}
+              {/* Authentic Norwegian Horizontal Gable Drip Trim (Etasjeskille-vannbord + 15° alu-beslag, Byggforsk 542.101)
+                  & Cold-Attic Gable Ventilation Louvers (Gavlventiler, Byggforsk 525.106!) on BOTH East & West gables! */}
+              {([1, -1] as const).map((gSide, gi) => (
+                <group key={`gable-arch-${gi}`}>
+                  {/* Horizontal story-break drip board cleanly between 1st-floor window (top 2.10) & 2nd-floor window (bottom 3.48) */}
+                  <mesh position={[gSide * 4.885, 2.82, 0]} material={mats.trimWhite} castShadow>
+                    <boxGeometry args={[0.045, 0.095, 7.82]} />
+                  </mesh>
+                  <mesh
+                    position={[gSide * 4.902, 2.875, 0]}
+                    rotation={[0, 0, -gSide * 0.26]}
+                    material={mats.roofMetal}
+                  >
+                    <boxGeometry args={[0.068, 0.012, 7.84]} />
+                  </mesh>
+                  {/* Cold-attic gable peak ventilation louver (Gavlventil 240×240 mm) */}
+                  <group position={[gSide * 4.88, 5.95, 0]}>
+                    <mesh material={mats.roofMetal} castShadow>
+                      <boxGeometry args={[0.036, 0.26, 0.26]} />
+                    </mesh>
+                    {[-0.075, -0.025, 0.025, 0.075].map((ly, li) => (
+                      <mesh
+                        key={`gvl-${li}`}
+                        position={[gSide * 0.018, ly, 0]}
+                        rotation={[0, 0, gSide * 0.38]}
+                        geometry={SHARED_ENVELOPE_GEOMS.gableVentLouver}
+                        material={mats.windowFrame}
+                      />
+                    ))}
+                  </group>
+                </group>
               ))}
             </BuildPhaseWindow>
 

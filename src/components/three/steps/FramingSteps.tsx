@@ -29,6 +29,8 @@ const SHARED_FASTENER_GEOMS = {
   studFullZ: new THREE.BoxGeometry(0.198, 2.4, 0.048),
   kneeStud: new THREE.BoxGeometry(0.048, 1.32, 0.198),
   trussRafter: new THREE.BoxGeometry(0.048, 0.198, (3.9 + 0.55) / Math.cos((34 * Math.PI) / 180) - 0.34),
+  colPlate: new THREE.BoxGeometry(0.22, 0.024, 0.22),
+  colBoltM16: new THREE.CylinderGeometry(0.011, 0.011, 0.02, 6),
 };
 
 interface Props {
@@ -359,11 +361,25 @@ export const FramingSteps: React.FC<Props> = ({
                   </mesh>
                 </group>
               ))}
+              {/* Kitchen back window (X = 2.0): header, sill & load-bearing double jamb/jack studs (Byggforsk 523.251!) */}
+              <mesh position={[1.2, 1.25, -3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 2.4, 0.198]} />
+              </mesh>
+              <mesh position={[2.8, 1.25, -3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 2.4, 0.198]} />
+              </mesh>
               <mesh position={[2.0, 2.18, -3.8]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[1.7, 0.198, 0.198]} />
               </mesh>
               <mesh position={[2.0, 0.98, -3.8]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[1.6, 0.048, 0.198]} />
+              </mesh>
+              {/* Bathroom back window (X = -3.1): header, sill & load-bearing double jamb/jack studs (Byggforsk 523.251!) */}
+              <mesh position={[-3.5, 1.25, -3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 2.4, 0.198]} />
+              </mesh>
+              <mesh position={[-2.7, 1.25, -3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 2.4, 0.198]} />
               </mesh>
               <mesh position={[-3.1, 2.18, -3.8]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[0.9, 0.198, 0.198]} />
@@ -476,19 +492,20 @@ export const FramingSteps: React.FC<Props> = ({
                     <mesh position={[0, 1.28, 0]} material={mats.steelBeam} castShadow>
                       <boxGeometry args={[0.1, 2.54, 0.1]} />
                     </mesh>
-                    {/* Heavy 220×220×15 mm steel baseplate + 4×M16 anchor bolts */}
-                    <mesh position={[0, 0.012, 0]} material={mats.galvanizedSteel}>
-                      <boxGeometry args={[0.22, 0.024, 0.22]} />
-                    </mesh>
+                    {/* Heavy 220×220×15 mm steel baseplate + 4×M16 anchor bolts (Eurokode 3) */}
+                    <mesh position={[0, 0.012, 0]} geometry={SHARED_FASTENER_GEOMS.colPlate} material={mats.galvanizedSteel} />
+                    {/* Matching steel top cap-plate + 4×M16 bolts locking column cleanly to HEB 200 bottom flange! */}
+                    <mesh position={[0, 2.548, 0]} geometry={SHARED_FASTENER_GEOMS.colPlate} material={mats.galvanizedSteel} />
                     {[
                       [-0.075, -0.075],
                       [0.075, -0.075],
                       [-0.075, 0.075],
                       [0.075, 0.075],
                     ].map(([bx, bz], bi) => (
-                      <mesh key={bi} position={[bx, 0.03, bz]} material={mats.boltSteel}>
-                        <cylinderGeometry args={[0.011, 0.011, 0.02, 6]} />
-                      </mesh>
+                      <React.Fragment key={bi}>
+                        <mesh position={[bx, 0.03, bz]} geometry={SHARED_FASTENER_GEOMS.colBoltM16} material={mats.boltSteel} />
+                        <mesh position={[bx, 2.532, bz]} geometry={SHARED_FASTENER_GEOMS.colBoltM16} material={mats.boltSteel} />
+                      </React.Fragment>
                     ))}
                   </group>
                 ))}

@@ -709,16 +709,17 @@ export function getHouseWorkerBuildTrack(
           ]),
         ];
       } else {
+        // Eirik works strictly in West dry living/hallway zone (z > -1.0, never crossing solid bathroom wall at z = -1.2 or installing double vapor barrier!)
         track = [
           ...buildSeries(0.0, 0.42, [
-            { standPos: [-3.95, 0.0, 1.6], workPos: [-4.62, 1.25, 1.6], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Isolerer vestvegg 200 mm' },
-            { standPos: [-3.95, 0.0, -1.6], workPos: [-4.62, 1.25, -1.6], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Kontrollerer 350 mm loftsisolasjon' },
+            { standPos: [-3.95, 0.0, 2.0], workPos: [-4.62, 1.25, 2.0], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Isolerer vestvegg 200 mm (tørr sone)' },
+            { standPos: [-3.95, 0.0, 0.2], workPos: [-4.62, 1.25, 0.2], action: 'trowel', pose: 'stand', carry: 'insulation', label: 'Kontrollerer kuldebrofri isolasjon vest' },
           ]),
           ...buildSeries(0.42, 0.74, [
-            { standPos: [-3.95, 0.0, 0.0], workPos: [-4.56, 1.35, 0.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper dampsperre langs vestvegg' },
+            { standPos: [-3.95, 0.0, 1.2], workPos: [-4.56, 1.35, 1.2], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper PE-dampsperre vest (sløyfes i bad!)' },
           ]),
           ...buildSeries(0.74, 1.0, [
-            { standPos: [-3.95, 0.0, 0.0], workPos: [-4.52, 1.2, 0.0], action: 'drill', pose: 'stand', carry: 'batten', label: 'Monterer 48×48 installasjonssjikt' },
+            { standPos: [-3.95, 0.0, 1.0], workPos: [-4.52, 1.2, 1.0], action: 'drill', pose: 'stand', carry: 'batten', label: 'Monterer 48×48 sjikt + 50 mm kryssull' },
           ]),
         ];
       }

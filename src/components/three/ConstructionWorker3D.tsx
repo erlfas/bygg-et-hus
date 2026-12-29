@@ -20,6 +20,13 @@ import {
   DynamicWorkerPose,
   getHouseWorkerBuildTrack,
 } from '../../data/workerBuildTracks';
+import {
+  clampOutOfWalls,
+  computeWallSafePath,
+  getActiveObstacles2D,
+  samplePolyline3D,
+  segmentIntersectsBox,
+} from './workerNavigation';
 
 // Shared module-level materials for carried 3D props & tools (zero material recompiles on tool/carry switch!)
 const CARRY_MATS = {
@@ -561,16 +568,17 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
 
       let targetYaw = st.yaw;
 
-      // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks!
+      // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks,
+      // and NEVER cut straight through interior or exterior walls!
+      const activeStep = houseStep ?? 1;
       if (!isIdle && !isElevationChange && localT < moveEnd && travelDist > 0.12) {
         isWalking = true;
         const walkFrac = Math.min(1, localT / moveEnd);
         const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-        _vTarget.copy(_vPrev).lerp(_vNext, smoothWalk);
-        const moveDx = _vNext.x - _vPrev.x;
-        const moveDz = _vNext.z - _vPrev.z;
-        if (Math.hypot(moveDx, moveDz) > 0.04) {
-          targetYaw = Math.atan2(moveDx, moveDz);
+        const safePath = computeWallSafePath(prevSeg.standPos, seg.standPos, activeStep);
+        const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+        if (pathYaw !== null) {
+          targetYaw = pathYaw;
         }
         currentPose = 'stand';
         currentAction = seg.action;
@@ -598,12 +606,21 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         }
       }
 
-      // Smoothly interpolate horizontal position & snap cleanly on vertical elevation changes or timeline scrubs!
-      if (st.pos.distanceTo(_vTarget) > 4.0 || Math.abs(st.pos.y - _vTarget.y) > 0.25) {
+      // Smoothly follow wall-safe path; snap immediately on vertical floor changes, scrubs, or if a lerp would cross a wall!
+      const lerpCrossesWall = getActiveObstacles2D(activeStep, _vTarget.y).some((box) =>
+        segmentIntersectsBox(st.pos.x, st.pos.z, _vTarget.x, _vTarget.z, box)
+      );
+      if (
+        st.pos.distanceTo(_vTarget) > 4.0 ||
+        Math.abs(st.pos.y - _vTarget.y) > 0.25 ||
+        lerpCrossesWall
+      ) {
         st.pos.copy(_vTarget);
       } else {
-        st.pos.lerp(_vTarget, Math.min(1, dt * 14));
+        st.pos.lerp(_vTarget, Math.min(1, dt * (isWalking ? 22 : 14)));
       }
+      // Hard runtime collision safety clamp: guarantees worker body NEVER penetrates any active wall!
+      clampOutOfWalls(st.pos, activeStep);
       let yawDiff = targetYaw - st.yaw;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
       while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;

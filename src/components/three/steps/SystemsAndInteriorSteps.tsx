@@ -18,6 +18,7 @@ const SHARED_INTERIOR_GEOMS = {
   chairSeat: new THREE.BoxGeometry(0.4, 0.038, 0.4),
   chairBack: new THREE.BoxGeometry(0.4, 0.36, 0.034),
   chairLeg: new THREE.CylinderGeometry(0.014, 0.012, 0.44, 6),
+  elkoBox: new THREE.BoxGeometry(0.046, 0.075, 0.075),
 };
 
 const HouseNumberPlaque: React.FC<{ position: [number, number, number]; mats: HouseMaterialBank }> = ({ position, mats }) => {
@@ -238,9 +239,16 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[0, 4.86, 2.76]} rotation={[0.593, 0, 0]} material={mats.insulation}>
                 <boxGeometry args={[9.1, 0.14, 2.02]} />
               </mesh>
+              {/* Rigid Eaves Wind-Baffle Boards (Vindavleder, Byggforsk 525.106!) preserving 50 mm ventilation gap above sloped insulation! */}
+              <mesh position={[0, 4.96, -2.84]} rotation={[-0.593, 0, 0]} material={mats.windBarrier}>
+                <boxGeometry args={[9.16, 0.012, 2.25]} />
+              </mesh>
+              <mesh position={[0, 4.96, 2.84]} rotation={[0.593, 0, 0]} material={mats.windBarrier}>
+                <boxGeometry args={[9.16, 0.012, 2.25]} />
+              </mesh>
             </BuildPhaseWindow>
 
-            {/* 12.3 48×48 Interior Service Cavity Battens (installed AFTER vapor barrier!) */}
+            {/* 12.3 48×48 Interior Service Cavity Battens + Cross-Layer 50 mm Mineral Wool (Byggforsk 523.255: 200+50 mm = U ≤ 0,18!) */}
             {[0.6, 1.2, 1.8].map((y, idx) => (
               <BuildPieceSequence
                 key={`inst-${y}`}
@@ -251,19 +259,43 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 active={anim12}
                 dropY={0.18}
               >
+                {/* East wall 48×48 horizontal battens (both sides of East window) */}
                 <mesh position={[4.52, y, 2.25]} material={mats.spruceWood}>
                   <boxGeometry args={[0.048, 0.048, 2.7]} />
                 </mesh>
-                <mesh position={[-4.52, y, 0]} material={mats.spruceWood}>
-                  <boxGeometry args={[0.048, 0.048, 7.1]} />
+                <mesh position={[4.52, y, -2.25]} material={mats.spruceWood}>
+                  <boxGeometry args={[0.048, 0.048, 2.7]} />
+                </mesh>
+                {/* West wall 48×48 horizontal battens (living/hallway dry zone, clear of wetroom membrane) */}
+                <mesh position={[-4.52, y, 1.25]} material={mats.spruceWood}>
+                  <boxGeometry args={[0.048, 0.048, 4.65]} />
+                </mesh>
+                {/* Back North wall 48×48 horizontal battens (technical room & kitchen dry zone) */}
+                <mesh position={[1.25, y, -3.62]} material={mats.spruceWood}>
+                  <boxGeometry args={[6.4, 0.048, 0.048]} />
                 </mesh>
               </BuildPieceSequence>
             ))}
+            {/* 50 mm Cross-Layer Service-Cavity Insulation Strips (Bryter kuldebro fra 48×198 stendere, maks 20 % på varm side av dampsperre!) */}
+            <BuildPhaseWindow start={0.86} end={1.0} active={anim12} style="drop" distance={0.14}>
+              <mesh position={[4.525, 0.9, -2.25]} material={mats.insulation}>
+                <boxGeometry args={[0.042, 0.54, 2.66]} />
+              </mesh>
+              <mesh position={[4.525, 1.5, -2.25]} material={mats.insulation}>
+                <boxGeometry args={[0.042, 0.54, 2.66]} />
+              </mesh>
+              <mesh position={[-4.525, 0.9, 1.25]} material={mats.insulation}>
+                <boxGeometry args={[0.042, 0.54, 4.6]} />
+              </mesh>
+              <mesh position={[1.25, 0.9, -3.625]} material={mats.insulation}>
+                <boxGeometry args={[6.32, 0.54, 0.042]} />
+              </mesh>
+            </BuildPhaseWindow>
           </group>
         </StepGroup>
       )}
 
-      {/* 12.2 Continuous 0.15 mm PE Vapor Barrier Foil (unrolling cleanly from floor & ceiling planes) */}
+      {/* 12.2 Continuous 0.15 mm PE Vapor Barrier Foil (OMITTED behind wetroom outer walls per TEK17 § 13-9 / BVN 32.100 — NO double vapor barrier!) */}
       {step >= 12 && layers.membranes && (
         <StepGroup stepId={12} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <BuildPhaseWindow start={0.42} end={0.64} active={anim12} style="scaleY" origin={[0, 0.05, 0]}>
@@ -274,25 +306,62 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[4.56, 1.25, -2.25]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
                 <planeGeometry args={[2.8, 2.4]} />
               </mesh>
-              <mesh position={[-4.56, 1.25, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
-                <planeGeometry args={[7.3, 2.4]} />
+              {/* West wall PE foil stops cleanly at z = -1.20 (dry zone only — prevents double vapor barrier behind bathroom membrane!) */}
+              <mesh position={[-4.56, 1.25, 1.22]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[4.86, 2.4]} />
+              </mesh>
+              {/* North back wall PE foil covers technical room & kitchen dry zone (x ∈ [-2.00 .. +4.55]), omitted behind wetroom! */}
+              <mesh position={[1.28, 1.25, -3.66]} material={mats.vaporBarrier}>
+                <planeGeometry args={[6.52, 2.4]} />
+              </mesh>
+              {/* Floor-Junction Airtight PE Vapor Barrier Strip (Etasjeskiller-dampsperrestrimmel, Byggforsk 522.351) */}
+              <mesh position={[4.57, 2.66, 0]} rotation={[0, -Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[7.3, 0.36]} />
+              </mesh>
+              <mesh position={[-4.57, 2.66, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[7.3, 0.36]} />
               </mesh>
               {/* Green airtight seam tape strips */}
               <mesh position={[4.555, 1.25, 2.25]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.006, 2.4, 0.06]} />
               </mesh>
-              <mesh position={[-4.555, 1.25, -1.2]} material={mats.tapeGreen}>
+              <mesh position={[4.555, 1.25, -2.25]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.006, 2.4, 0.06]} />
               </mesh>
               <mesh position={[-4.555, 1.25, 1.6]} material={mats.tapeGreen}>
                 <boxGeometry args={[0.006, 2.4, 0.06]} />
               </mesh>
+              <mesh position={[1.28, 1.25, -3.655]} material={mats.tapeGreen}>
+                <boxGeometry args={[0.06, 2.4, 0.006]} />
+              </mesh>
             </group>
           </BuildPhaseWindow>
+          {/* 2nd-Floor Unbroken PE Vapor Barrier: Collar Ceiling + 34° Sloped Rafters + Knee Walls (Byggforsk 525.101!) */}
           <BuildPhaseWindow start={0.6} end={0.74} active={anim12} style="scaleX" origin={[0, 5.42, 0]}>
-            <mesh position={[0, 5.42, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.vaporBarrier}>
-              <planeGeometry args={[9.2, 3.9]} />
-            </mesh>
+            <group name="step-12-vapor-barrier-roof-2nd">
+              <mesh position={[0, 5.42, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[9.2, 3.7]} />
+              </mesh>
+              <mesh position={[0, 4.78, -2.72]} rotation={[Math.PI / 2 - 0.593, 0, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[9.1, 2.02]} />
+              </mesh>
+              <mesh position={[0, 4.78, 2.72]} rotation={[Math.PI / 2 + 0.593, 0, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[9.1, 2.02]} />
+              </mesh>
+              <mesh position={[0, 3.5, -3.63]} material={mats.vaporBarrier}>
+                <planeGeometry args={[9.1, 1.32]} />
+              </mesh>
+              <mesh position={[0, 3.5, 3.63]} rotation={[0, Math.PI, 0]} material={mats.vaporBarrier}>
+                <planeGeometry args={[9.1, 1.32]} />
+              </mesh>
+              {/* Airtight green tape along sloped ceiling / collar-beam junction */}
+              <mesh position={[0, 5.39, -1.84]} material={mats.tapeGreen}>
+                <boxGeometry args={[9.1, 0.008, 0.06]} />
+              </mesh>
+              <mesh position={[0, 5.39, 1.84]} material={mats.tapeGreen}>
+                <boxGeometry args={[9.1, 0.008, 0.06]} />
+              </mesh>
+            </group>
           </BuildPhaseWindow>
         </StepGroup>
       )}
@@ -356,6 +425,33 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.05, 0.03, 0.012]} />
                 </mesh>
               </group>
+              {/* 200 L Norwegian Hot-Water Cylinder (Varmtvannsbereder OSO Saga 200L: Ø560 × H1250 mm!) + Safety Relief Valve + Tech-Room Floor Drain */}
+              <group name="hot-water-tank-200l" position={[-1.66, 0.0, -3.22]}>
+                <mesh position={[0, 0.62, 0]} material={mats.trimWhite} castShadow receiveShadow>
+                  <cylinderGeometry args={[0.25, 0.25, 1.22, 20]} />
+                </mesh>
+                <mesh position={[0, 1.24, 0]} material={mats.galvanizedSteel}>
+                  <cylinderGeometry args={[0.252, 0.252, 0.036, 20]} />
+                </mesh>
+                {/* Top brass mixing valve & hot/cold connections (cleanly below HRV unit at Y=1.425!) */}
+                <mesh position={[0, 1.31, 0]} material={mats.brass}>
+                  <cylinderGeometry args={[0.02, 0.02, 0.12, 10]} />
+                </mesh>
+                <mesh position={[-0.075, 1.3, 0]} material={mats.pexRed}>
+                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
+                </mesh>
+                <mesh position={[0.075, 1.3, 0]} material={mats.pexBlue}>
+                  <cylinderGeometry args={[0.013, 0.013, 0.1, 8]} />
+                </mesh>
+                {/* Safety relief drip line routed visibly down toward technical-room floor drain */}
+                <mesh position={[0.27, 0.48, 0.1]} material={mats.galvanizedSteel}>
+                  <cylinderGeometry args={[0.01, 0.01, 0.92, 8]} />
+                </mesh>
+              </group>
+              {/* Technical Room Floor Drain Grate (Sluk i teknisk rom, TEK17 § 13-15!) */}
+              <mesh position={[-1.05, 0.012, -2.85]} material={mats.boltSteel}>
+                <boxGeometry args={[0.16, 0.01, 0.16]} />
+              </mesh>
             </BuildPhaseWindow>
 
             {/* 13.2 Spiro Ventilation Ducts (Supply Blue & Exhaust Amber) */}
@@ -386,6 +482,19 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.4, 5.25, -0.4]} rotation={[0, 0, Math.PI / 2]} material={mats.spiroDuct}>
                   <cylinderGeometry args={[0.07, 0.07, 6.4, 12]} />
                 </mesh>
+                {/* Condensation-Insulated Fresh-Air Intake Duct (50 mm foil-faced lamellmatte, Byggforsk 552.304!) routed cleanly inside joist cavity (Y = 2.64, above bathroom ceiling!) */}
+                <mesh position={[-3.08, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.galvanizedSteel} castShadow>
+                  <cylinderGeometry args={[0.095, 0.095, 3.45, 14]} />
+                </mesh>
+                <mesh position={[-1.38, 2.42, -3.12]} material={mats.galvanizedSteel} castShadow>
+                  <cylinderGeometry args={[0.095, 0.095, 0.44, 14]} />
+                </mesh>
+                {/* Foil seam tape bands along condensation-insulated intake duct */}
+                {[-4.2, -3.1, -2.0].map((tx, ti) => (
+                  <mesh key={`itape-${ti}`} position={[tx, 2.64, -3.12]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
+                    <cylinderGeometry args={[0.1, 0.1, 0.04, 14]} />
+                  </mesh>
+                ))}
                 {/* Acoustic Duct Silencers (Lydfeller Ø160) & Round Ceiling Diffuser Valves (Ventiler) */}
                 <mesh position={[-1.25, 2.7, -3.15]} material={mats.spiroDuct}>
                   <cylinderGeometry args={[0.12, 0.12, 0.65, 14]} />
@@ -444,10 +553,8 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <mesh position={[0, (2.48 + el.boxY) / 2, 0]} material={mats.electricConduit}>
                       <cylinderGeometry args={[0.01, 0.01, 2.48 - el.boxY, 8]} />
                     </mesh>
-                    {/* Blue ELKO recessed junction box */}
-                    <mesh position={[0, el.boxY, 0]} material={mats.pexBlue}>
-                      <boxGeometry args={[0.046, 0.075, 0.075]} />
-                    </mesh>
+                    {/* Blue ELKO recessed junction box (pooled geometry!) */}
+                    <mesh position={[0, el.boxY, 0]} geometry={SHARED_INTERIOR_GEOMS.elkoBox} material={mats.pexBlue} />
                   </group>
                 ))}
               </group>
@@ -505,9 +612,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <torusGeometry args={[0.14, 0.018, 8, 18]} />
                 </mesh>
               </group>
-              {/* Twin Brushed-Aluminum Exterior Ventilation Facade Grilles (Inntak & Avkast ≥ 2,0 m apart, TEK17 § 13-2) */}
-              {[-3.1, -0.85].map((gz, gi) => (
-                <group key={`vent-grille-${gi}`} position={[-4.88, 2.25, gz]}>
+              {/* Twin Brushed-Aluminum Exterior Ventilation Facade Grilles (Inntak & Avkast ≥ 2,0 m apart, TEK17 § 13-2, aligned with joist-cavity duct at Y=2.64!) */}
+              {[-3.12, -0.85].map((gz, gi) => (
+                <group key={`vent-grille-${gi}`} position={[-4.88, 2.64, gz]}>
                   <mesh material={mats.galvanizedSteel} castShadow>
                     <boxGeometry args={[0.04, 0.22, 0.22]} />
                   </mesh>
@@ -783,6 +890,21 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh position={[0.3, -0.04, 0.04]} material={mats.boltSteel}>
                   <boxGeometry args={[0.11, 0.02, 0.045]} />
+                </mesh>
+              </group>
+              {/* Mandatory 6 kg ABC Powder Fire Extinguisher (Brannslokkeapparat, TEK17 § 11-16!) mounted cleanly beside Technical Room Door */}
+              <group name="tek17-fire-extinguisher" position={[-0.24, 0.02, -2.08]}>
+                <mesh position={[0, 0.28, 0]} material={mats.blowerDoorRed} castShadow>
+                  <cylinderGeometry args={[0.082, 0.082, 0.44, 14]} />
+                </mesh>
+                <mesh position={[0, 0.52, 0]} material={mats.blowerDoorRed}>
+                  <sphereGeometry args={[0.082, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                </mesh>
+                <mesh position={[0, 0.61, 0]} material={mats.stoveIron}>
+                  <boxGeometry args={[0.095, 0.05, 0.04]} />
+                </mesh>
+                <mesh position={[0.075, 0.36, 0.02]} material={mats.stoveIron}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.38, 8]} />
                 </mesh>
               </group>
               {/* Crisp White Interior Baseboards (Fotlister 12×58 mm) along living/kitchen/technical-room partitions & East/West/rear walls */}
