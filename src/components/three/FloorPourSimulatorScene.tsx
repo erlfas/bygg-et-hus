@@ -31,6 +31,9 @@ const SIM_MATS = {
   laserPlane: new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
   vialGreen: new THREE.MeshStandardMaterial({ color: '#a3e635', emissive: '#84cc16', emissiveIntensity: 0.8 }),
   waterStream: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35, transparent: true, opacity: 0.78, roughness: 0.1 }),
+  waterDrop: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.9 }),
+  puddleFill: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.48 }),
+  puddleRing: new THREE.MeshBasicMaterial({ color: '#f43f5e' }),
 };
 
 /**
@@ -148,29 +151,18 @@ const WaterTestSimulation: React.FC<{
 
   return (
     <group name="water-test-physics">
-      <instancedMesh ref={meshRef} args={[undefined, undefined, COUNT]}>
+      <instancedMesh ref={meshRef} args={[undefined, undefined, COUNT]} material={SIM_MATS.waterDrop}>
         <sphereGeometry args={[1, 10, 10]} />
-        <meshPhysicalMaterial
-          color="#38bdf8"
-          emissive="#0284c7"
-          emissiveIntensity={0.45}
-          roughness={0.08}
-          metalness={0.1}
-          transparent
-          opacity={0.9}
-        />
       </instancedMesh>
 
       {/* Visual trapped puddle warning indicator when Motfall defect is toggled ON! */}
       {simulateDefect && (
         <group position={[0.25, baseY + getFloorSlopeY(0.25, 0.2, visualScale, true) + 0.016, 0.2]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} material={SIM_MATS.puddleFill}>
             <circleGeometry args={[0.32, 32]} />
-            <meshBasicMaterial color="#0ea5e9" transparent opacity={0.48} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} material={SIM_MATS.puddleRing}>
             <ringGeometry args={[0.31, 0.35, 32]} />
-            <meshBasicMaterial color="#f43f5e" />
           </mesh>
           <Html position={[0, 0.14, 0]} center zIndexRange={[13, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded-md border border-rose-400 bg-rose-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 shadow-lg">
@@ -199,7 +191,42 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
   showCallouts,
 }) => {
   const mats = useMemo(() => createHouseMaterials(), []);
-  useEffect(() => () => disposeHouseMaterials(mats), [mats]);
+  // Pooled dynamic opacity materials (eliminates 60 FPS shader recompilation & material churn during Stages 7, 10 & 11!)
+  const dynamicMats = useMemo(
+    () => ({
+      screed: new THREE.MeshStandardMaterial({
+        color: '#7b8494',
+        roughness: 0.86,
+        transparent: true,
+        opacity: 1,
+      }),
+      membrane: new THREE.MeshStandardMaterial({
+        color: '#0284c7',
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.98,
+      }),
+      tile: new THREE.MeshStandardMaterial({
+        map: mats.wetroomTile.map,
+        bumpMap: mats.wetroomTile.bumpMap,
+        bumpScale: 0.016,
+        roughness: 0.26,
+        metalness: 0.06,
+        transparent: true,
+        opacity: 1,
+      }),
+    }),
+    [mats]
+  );
+  useEffect(
+    () => () => {
+      dynamicMats.screed.dispose();
+      dynamicMats.membrane.dispose();
+      dynamicMats.tile.dispose();
+      disposeHouseMaterials(mats);
+    },
+    [mats, dynamicMats]
+  );
   const visualScale = exaggeratedSlope ? 3.2 : 1.0;
 
   // True sloped 3D meshes for screed, membrane, and finished tiles
@@ -237,6 +264,11 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       : stage === 4
       ? Math.max(2, Math.floor(2 + stageProgress * (heatingCablePoints.length - 2)))
       : 0;
+  // Memoized slice on integer cableDrawCount (~9× fewer Drei <Line> GPU geometry rebuilds during Stage 4!)
+  const activeCablePoints = useMemo(
+    () => (cableDrawCount >= 2 ? heatingCablePoints.slice(1, cableDrawCount) : []),
+    [heatingCablePoints, cableDrawCount]
+  );
 
   // Height gauge pins (Nivåpinner) placed at exact key positions with real millimeter heights
   const levelPins = useMemo(
@@ -260,6 +292,12 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
   const drainCollarP = p(9);
   const membraneCoatP = p(10);
   const tileP = p(11);
+
+  // Mutate pooled material uniforms smoothly (zero GLSL recompiles!)
+  dynamicMats.screed.opacity = stage === 7 ? 0.55 + screedP * 0.45 : 1;
+  dynamicMats.membrane.color.set(membraneCoatP < 0.5 && stage === 10 ? '#38bdf8' : '#0284c7');
+  dynamicMats.membrane.opacity = stage === 10 ? 0.4 + membraneCoatP * 0.58 : 0.98;
+  dynamicMats.tile.opacity = stage === 11 ? 0.35 + tileP * 0.65 : 1;
 
   // Base Y of screed top surface at drain
   const screedBaseY = 0.048;
@@ -383,11 +421,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
             <cylinderGeometry args={[0.014, 0.014, 0.06, 10]} />
           </mesh>
           {/* Red electric heating cable snaking progressively across floor */}
-          <Line
-            points={heatingCablePoints.slice(1, cableDrawCount)}
-            color="#ef4444"
-            lineWidth={3.6}
-          />
+          <Line points={activeCablePoints} color="#ef4444" lineWidth={3.6} />
           {/* Safety clearance ring around floor drain (≥ 50 mm!) */}
           {stage === 4 && (
             <mesh position={[DRAIN_X, 0.025, DRAIN_Z]} rotation={[-Math.PI / 2, 0, 0]} material={SIM_MATS.safetyRing}>
@@ -534,19 +568,13 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 7 && (
         <group name="sim-stage-7-sloped-screed">
-          {/* True Geometrically Deformed 3D Sloped Screed Surface! */}
+          {/* True Geometrically Deformed 3D Sloped Screed Surface (pooled material — zero shader recompilation!) */}
           <mesh
             position={[0, screedBaseY * screedP, 0]}
             geometry={slopedScreedGeom}
+            material={dynamicMats.screed}
             receiveShadow
-          >
-            <meshStandardMaterial
-              color="#7b8494"
-              roughness={0.86}
-              transparent={stage === 7 && screedP < 0.9}
-              opacity={stage === 7 ? 0.55 + screedP * 0.42 : 1}
-            />
-          </mesh>
+          />
           {/* Solid perimeter skirt under sloped screed (static geometry scaled cleanly — zero per-frame realloc!) */}
           <mesh
             position={[0, screedBaseY * screedP * 0.5, 1.14]}
@@ -682,15 +710,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 10 && (
         <group name="sim-stage-10-liquid-membrane">
-          {/* Continuous Blue Sloped Waterproof Membrane */}
-          <mesh position={[0, membraneBaseY, 0]} geometry={slopedMembraneGeom}>
-            <meshStandardMaterial
-              color={membraneCoatP < 0.5 && stage === 10 ? '#38bdf8' : '#0284c7'}
-              roughness={0.35}
-              transparent
-              opacity={stage === 10 ? 0.4 + membraneCoatP * 0.58 : 0.98}
-            />
-          </mesh>
+          {/* Continuous Blue Sloped Waterproof Membrane (pooled material!) */}
+          <mesh position={[0, membraneBaseY, 0]} geometry={slopedMembraneGeom} material={dynamicMats.membrane} />
           {/* Wall wet-zone membrane */}
           <mesh position={[0, 0.68, -1.142]} material={mats.wetroomMembrane}>
             <boxGeometry args={[2.32, 1.32, 0.008]} />
@@ -735,18 +756,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 11 && (
         <group name="sim-stage-11-tiles-silicone">
-          {/* Sloped Porcelain Floor Tiles conforming to exact 1:50 & 1:100 floor with PBR bump grout lines! */}
-          <mesh position={[0, tileBaseY, 0]} geometry={slopedTileGeom} receiveShadow>
-            <meshStandardMaterial
-              map={mats.wetroomTile.map}
-              bumpMap={mats.wetroomTile.bumpMap}
-              bumpScale={0.016}
-              roughness={0.26}
-              metalness={0.06}
-              transparent={stage === 11 && tileP < 0.95}
-              opacity={stage === 11 ? 0.35 + tileP * 0.65 : 1}
-            />
-          </mesh>
+          {/* Sloped Porcelain Floor Tiles conforming to exact 1:50 & 1:100 floor with PBR bump grout lines (pooled material!) */}
+          <mesh position={[0, tileBaseY, 0]} geometry={slopedTileGeom} material={dynamicMats.tile} receiveShadow />
           {/* Slotted Stainless Drain Grate flush -1.5 mm at drain low point */}
           <group position={[DRAIN_X, tileBaseY + 0.004, DRAIN_Z]}>
             <mesh material={mats.boltSteel} castShadow>

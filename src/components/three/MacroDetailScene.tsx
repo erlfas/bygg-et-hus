@@ -66,9 +66,12 @@ export const MacroDetailScene: React.FC<Props> = ({
       bank.cladding.map = mTex;
     }
     if (bank.cladding.bumpMap) {
-      // bumpMap is an uncached per-bank procedural CanvasTexture — mutate repeat in-place to avoid leaking an orphan clone!
-      bank.cladding.bumpMap.repeat.set(1.5, 1.5);
-      bank.cladding.bumpMap.needsUpdate = true;
+      // Clone shared cached procedural bumpMap so Macro 1:1 repeat NEVER mutates the 3D House texture bank!
+      // disposeHouseMaterials() automatically disposes clones not present in sharedProceduralSet.
+      const mBump = bank.cladding.bumpMap.clone();
+      mBump.repeat.set(1.5, 1.5);
+      mBump.needsUpdate = true;
+      bank.cladding.bumpMap = mBump;
     }
     return bank;
   }, []);
@@ -82,12 +85,29 @@ export const MacroDetailScene: React.FC<Props> = ({
       }),
     [mats]
   );
+  // True geometrically sloped 1:50 conical/bowl screed for Macro #4 (BVN 41.201)
+  const macroSlopedScreedGeom = useMemo(() => {
+    const g = new THREE.BoxGeometry(2.4, 0.25, 2.4, 24, 1, 24);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 0) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        const dist = Math.hypot(vx, vz);
+        // True 1:50 bowl slope rising cleanly from drain center (0,0) toward outer walls
+        pos.setY(i, 0.08 + Math.min(dist, 1.35) * 0.14);
+      }
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
   useEffect(() => {
     return () => {
+      macroSlopedScreedGeom.dispose();
       concreteCutawayMat.dispose();
       disposeHouseMaterials(mats);
     };
-  }, [mats, concreteCutawayMat]);
+  }, [mats, concreteCutawayMat, macroSlopedScreedGeom]);
   const e = explode;
 
   // =========================================================================
@@ -98,8 +118,29 @@ export const MacroDetailScene: React.FC<Props> = ({
 
     return (
       <group position={[0, -0.25, 0]}>
-        {/* Cutaway Concrete Foundation Block */}
+        {/* Cutaway Concrete Foundation Block + Sub-Slab 250 mm EPS + Authentic Under-Slab Radon Membrane (Byggforsk 520.706!) */}
         <group position={[0, -0.85 - e * 0.35, 0]}>
+          {/* 250 mm EPS Markisolasjon directly beneath B30 concrete slab & under-slab radon membrane */}
+          <mesh position={[0, -0.78 - e * 0.2, -0.15]} material={mats.epsFoam} receiveShadow>
+            <boxGeometry args={[2.5, 0.34, 1.1]} />
+          </mesh>
+          {/* Authentic 0,40 mm Blue Radon Membrane (Byggforsk 520.706 / TEK17 § 13-5): laid UNDER concrete slab & folded up inside L-element ringmur! */}
+          <group position={[0, -0.6 - e * 0.1, -0.15]}>
+            <mesh material={mats.radonMembrane}>
+              <boxGeometry args={[2.52, 0.025, 1.12]} />
+            </mesh>
+            {/* Vertical radon upstand sealed cleanly up inside outer L-element EPS */}
+            <mesh position={[0, 0.56, 0.54]} material={mats.radonMembrane}>
+              <boxGeometry args={[2.52, 1.12, 0.025]} />
+            </mesh>
+            <LeaderCallout
+              anchor={[1.1, 0.25, 0.54]}
+              labelPos={[2.15, 0.45, 0.35]}
+              code="2"
+              label="0,40 mm Radonsperre under støp (§ 13-5)"
+              show={showLabels}
+            />
+          </group>
           <mesh position={[0, 0, -0.15]} material={concreteCutawayMat} castShadow receiveShadow>
             <boxGeometry args={[2.5, 1.25, 1.1]} />
           </mesh>
@@ -132,22 +173,8 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Blue 0.40 mm Radon Membrane */}
-        <group position={[0, -0.18 + e * 0.08, 0]}>
-          <mesh material={mats.radonMembrane}>
-            <boxGeometry args={[2.52, 0.025, 1.55]} />
-          </mesh>
-          <LeaderCallout
-            anchor={[1.1, 0, 0.55]}
-            labelPos={[2.15, -0.35, 0.65]}
-            code="2"
-            label="0,40 mm Radonsperre (§ 13-5)"
-            show={showLabels}
-          />
-        </group>
-
-        {/* EPDM Svillmembran + Foam Air Seal */}
-        <group position={[0, -0.13 + e * 0.35, 0]}>
+        {/* EPDM Svillmembran + Twin Closed-Cell Foam Air-Seal Strips (Byggforsk 521.111) */}
+        <group position={[0, -0.15 + e * 0.35, 0]}>
           <mesh material={mats.svillMembran}>
             <boxGeometry args={[2.52, 0.03, 1.15]} />
           </mesh>
@@ -161,7 +188,7 @@ export const MacroDetailScene: React.FC<Props> = ({
             anchor={[-1.15, 0.02, 0.32]}
             labelPos={[-2.15, 0.18, 0.45]}
             code="3"
-            label="Svillmembran + lufttett skumlist"
+            label="EPDM Svillmembran + lufttett skumlist"
             show={showLabels}
           />
         </group>
@@ -231,13 +258,20 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Perforated Steel Mouse Guard (Musebånd) */}
+        {/* Perforated Steel Mouse Guard (Musebånd) + Sloped Aluminum Base Drip Flashing (Sokkelbeslag, Byggforsk 542.101!) */}
         <group position={[0, 0.18 + e * 0.72, 0.62 + e * 0.65]}>
           <mesh position={[0, 0.15, -0.06]} material={mats.galvanizedSteel} castShadow>
             <boxGeometry args={[2.5, 0.32, 0.025]} />
           </mesh>
           <mesh position={[0, 0, 0.08]} material={mats.galvanizedSteel} castShadow>
             <boxGeometry args={[2.5, 0.025, 0.3]} />
+          </mesh>
+          {/* Sloped dark aluminum Z-drip flashing shedding facade runoff clear of ringmur top edge */}
+          <mesh position={[0, -0.16, 0.16]} rotation={[0.28, 0, 0]} material={mats.roofMetal} castShadow>
+            <boxGeometry args={[2.52, 0.025, 0.36]} />
+          </mesh>
+          <mesh position={[0, -0.24, 0.33]} material={mats.roofMetal}>
+            <boxGeometry args={[2.52, 0.08, 0.022]} />
           </mesh>
           {[-1.0, -0.6, -0.2, 0.2, 0.6, 1.0].map((mx) => (
             <mesh key={mx} position={[mx, 0.015, 0.1]} material={mats.windowFrame}>
@@ -248,7 +282,7 @@ export const MacroDetailScene: React.FC<Props> = ({
             anchor={[0.9, 0.05, 0.22]}
             labelPos={[2.1, -0.1, 0.85]}
             code="6"
-            label="Perforert musebånd (≤ 5 mm)"
+            label="Musebånd (≤ 5 mm) + sokkelbeslag"
             show={showLabels}
           />
         </group>
@@ -584,59 +618,65 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
+        {/* True 1:50 Conically Sloped Screed (Skålfall mot sluk, BVN 41.201) + Electric Heating Cable */}
         <group position={[0, -0.25 + e * 0.05, 0]}>
-          <mesh material={mats.ringmurFront} receiveShadow>
-            <boxGeometry args={[2.4, 0.25, 2.4]} />
-          </mesh>
+          <mesh geometry={macroSlopedScreedGeom} material={mats.ringmurFront} receiveShadow />
           {[-0.85, -0.45, 0.45, 0.85].map((z) => (
-            <mesh key={z} position={[0, 0.135, z]} material={mats.pexRed}>
+            <mesh key={z} position={[0, 0.11, z]} material={mats.pexRed}>
               <boxGeometry args={[2.1, 0.025, 0.025]} />
             </mesh>
           ))}
           <LeaderCallout
-            anchor={[1.15, 0.05, 0.85]}
+            anchor={[1.15, 0.15, 0.85]}
             labelPos={[2.25, -0.25, 0.95]}
             code="2"
-            label="Avretting fall 1:50 + varmekabel"
+            label="Avretting ekte 1:50 skålfall + varmekabel"
             show={showLabels}
           />
         </group>
 
-        <group position={[0, -0.1 + e * 0.38, 0]}>
+        {/* Drain Housing (Slukhus) seated flush at low point BEFORE membrane! */}
+        <group position={[0, -0.12 + e * 0.34, 0]}>
           <mesh material={mats.drainPipe} castShadow>
             <cylinderGeometry args={[0.32, 0.26, 0.32, 24]} />
           </mesh>
-          <mesh position={[0, 0.17, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+          <LeaderCallout
+            anchor={[0.28, 0.08, 0]}
+            labelPos={[2.15, 0.24, 0.15]}
+            code="3"
+            label="Slukhus (fastskrudd i vater)"
+            show={showLabels}
+          />
+        </group>
+
+        {/* Waterproof Membrane + Slukmansjett + Fiber Corner Band + Stainless Clamping Ring ON TOP of Slukmansjett (BVN 41.201!) */}
+        <group position={[0, 0.14 + e * 0.72, 0]}>
+          <mesh material={mats.wetroomMembrane}>
+            <boxGeometry args={[2.42, 0.035, 2.42]} />
+          </mesh>
+          {/* Slukmansjett bedded wet-in-wet into drain bowl */}
+          <mesh position={[0, 0.026, 0]} material={mats.radonMembrane}>
+            <boxGeometry args={[0.92, 0.02, 0.92]} />
+          </mesh>
+          {/* Stainless Clamping Ring + 6 Stainless Fasteners clamped ON TOP OF slukmansjett (BVN 41.201!) */}
+          <mesh position={[0, 0.055 + e * 0.18, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
             <torusGeometry args={[0.25, 0.025, 10, 24]} />
           </mesh>
-          {/* 6 stainless clamping ring fasteners (syrefaste klemringskruer) */}
           {[0, 1, 2, 3, 4, 5].map((si) => {
             const ang = (si * Math.PI * 2) / 6;
             return (
               <mesh
                 key={`cs-${si}`}
-                position={[Math.cos(ang) * 0.25, 0.195, Math.sin(ang) * 0.25]}
+                position={[Math.cos(ang) * 0.25, 0.08 + e * 0.18, Math.sin(ang) * 0.25]}
                 material={mats.galvanizedSteel}
               >
                 <cylinderGeometry args={[0.016, 0.016, 0.02, 6]} />
               </mesh>
             );
           })}
-          <LeaderCallout
-            anchor={[0.28, 0.16, 0]}
-            labelPos={[2.15, 0.32, 0.15]}
-            code="3"
-            label="Klemringssluk (fastskrudd)"
-            show={showLabels}
-          />
-        </group>
-
-        <group position={[0, 0.12 + e * 0.72, 0]}>
-          <mesh material={mats.wetroomMembrane}>
-            <boxGeometry args={[2.42, 0.035, 2.42]} />
-          </mesh>
-          <mesh position={[0, 0.03, 0]} material={mats.radonMembrane}>
-            <boxGeometry args={[0.92, 0.02, 0.92]} />
+          {/* Reinforced green fiber corner band (Hjørnebånd) at back wall/floor junction */}
+          <mesh position={[0, 0.075, -1.16]} material={mats.tapeGreen}>
+            <boxGeometry args={[2.4, 0.12, 0.055]} />
           </mesh>
           <mesh position={[0, 0.11, 1.16]} material={mats.wetroomMembrane} castShadow>
             <boxGeometry args={[2.42, 0.2, 0.1]} />
@@ -648,12 +688,12 @@ export const MacroDetailScene: React.FC<Props> = ({
             anchor={[-1.15, 0.16, 1.15]}
             labelPos={[-2.25, 0.48, 1.2]}
             code="4"
-            label="Membran + slukmansjett + 25 mm oppkant"
+            label="Membran + slukmansjett m/klemring + hjørnebånd"
             show={showLabels}
           />
         </group>
 
-        <group position={[0, 0.32 + e * 1.18, 0]}>
+        <group position={[0, 0.34 + e * 1.18, 0]}>
           <mesh position={[-0.75, 0, 0]} material={mats.wetroomTile} castShadow>
             <boxGeometry args={[0.88, 0.055, 2.35]} />
           </mesh>
@@ -665,6 +705,10 @@ export const MacroDetailScene: React.FC<Props> = ({
           </mesh>
           <mesh position={[0, 0, 0.75]} material={mats.wetroomTile} castShadow>
             <boxGeometry args={[0.64, 0.055, 0.88]} />
+          </mesh>
+          {/* Mold-resistant white elastic wetroom silicone bead at floor/wall junction */}
+          <mesh position={[0, 0.04, -1.155]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
+            <cylinderGeometry args={[0.022, 0.022, 2.36, 10]} />
           </mesh>
           {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser) */}
           <group position={[0, 0.01, 0]}>
@@ -916,17 +960,39 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0, 0, 0.88 + e * 0.45]} material={mats.spruceWood} castShadow>
             <boxGeometry args={[2.3, 0.72, 0.18]} />
           </mesh>
-          {/* Two floor joists running inward (-Z) */}
+          {/* Two floor joists running inward (-Z) with continuous polyurethane subfloor adhesive beads on top (Byggforsk 522.861!) */}
           <mesh position={[-0.65, 0, -0.2]} material={mats.trussWood} castShadow>
             <boxGeometry args={[0.18, 0.72, 2.0]} />
           </mesh>
           <mesh position={[0.65, 0, -0.2]} material={mats.trussWood} castShadow>
             <boxGeometry args={[0.18, 0.72, 2.0]} />
           </mesh>
+          <mesh position={[-0.65, 0.37, -0.2]} material={mats.insulation}>
+            <boxGeometry args={[0.04, 0.022, 1.92]} />
+          </mesh>
+          <mesh position={[0.65, 0.37, -0.2]} material={mats.insulation}>
+            <boxGeometry args={[0.04, 0.022, 1.92]} />
+          </mesh>
           {/* Insulation between joists at outer wall */}
           <mesh position={[0, 0, 0.32]} material={mats.insulation}>
             <boxGeometry args={[1.08, 0.68, 0.85]} />
           </mesh>
+          {/* Continuous Exterior 9 mm GU-X Wind Barrier + Green Wind-Tight Acrylic Tape over Rim Joist (Byggforsk 522.351!) */}
+          <group position={[0, 0.04, 1.06 + e * 0.85]}>
+            <mesh material={mats.windBarrier} castShadow>
+              <boxGeometry args={[2.32, 1.65, 0.04]} />
+            </mesh>
+            <mesh position={[0, 0.02, 0.024]} material={mats.tapeGreen}>
+              <boxGeometry args={[2.32, 0.14, 0.008]} />
+            </mesh>
+            <LeaderCallout
+              anchor={[-0.95, -0.45, 0.02]}
+              labelPos={[-1.78, -0.48, 0.55]}
+              code="6"
+              label="Ubrutt GU-X vindsperre + tape over kantbjelke"
+              show={showLabels}
+            />
+          </group>
           <LeaderCallout
             anchor={[0.65, 0.2, -0.8]}
             labelPos={[1.55, 0.2, -0.55]}

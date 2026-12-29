@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared module-level GPU BufferGeometries for repeated fasteners (eliminates ~450 duplicate BufferGeometry allocations!)
 const SHARED_FASTENER_GEOMS = {
@@ -565,9 +565,11 @@ export const FramingSteps: React.FC<Props> = ({
               </WorkerBuiltElement>
             </group>
 
-            {/* 6.2 Floor Joists 48×223 laid joist-by-joist in 1:1 lockstep with Lars (front) & Eirik (back)! */}
+            {/* 6.2 Floor Joists 48×223 laid joist-by-joist in 1:1 lockstep with Lars (front) & Eirik (back)!
+                Also trims joist x = 1.3 cleanly around the masonry Elementpipe at (1.2, -0.6) with >= 100 mm fire clearance (TEK17 § 11-8 / Byggforsk 552.135)! */}
             {studXs.map((x, idx) => {
               const inStairX = x > -3.55 && x < -1.25;
+              const inChimneyX = Math.abs(x - 1.3) < 0.05;
               return (
                 <BuildPieceSequence
                   key={`fj-${x}`}
@@ -587,6 +589,16 @@ export const FramingSteps: React.FC<Props> = ({
                         <boxGeometry args={[0.048, 0.223, 1.4]} />
                       </mesh>
                     </>
+                  ) : inChimneyX ? (
+                    <>
+                      {/* Trimmed North of chimney (Z ∈ [-3.80 .. -0.94]) & South of chimney (Z ∈ [-0.26 .. +3.80]) */}
+                      <mesh position={[x, 2.66, -2.37]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.048, 0.223, 2.86]} />
+                      </mesh>
+                      <mesh position={[x, 2.66, 1.77]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.048, 0.223, 4.06]} />
+                      </mesh>
+                    </>
                   ) : (
                     <mesh position={[x, 2.66, 0]} material={mats.spruceWood} castShadow>
                       <boxGeometry args={[0.048, 0.223, 7.6]} />
@@ -596,7 +608,7 @@ export const FramingSteps: React.FC<Props> = ({
               );
             })}
 
-            {/* 6.3 Trimmers (Lars 0.62..0.73 & 0.73..0.84) + Rim Joists & Mid-Span Blocking (Eirik 0.62..0.84) */}
+            {/* 6.3 Trimmers (Lars 0.62..0.73 & 0.73..0.84) + Chimney Trimmers, Rim Joists & Mid-Span Blocking (Eirik 0.62..0.84) */}
             <WorkerBuiltElement start={0.62} end={0.73} active={anim6} seatOffset={[0, 0.1, 0]}>
               <mesh position={[-3.6, 2.66, 0]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[0.096, 0.223, 7.6]} />
@@ -614,6 +626,13 @@ export const FramingSteps: React.FC<Props> = ({
               </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.62} end={0.84} active={anim6} seatOffset={[0, 0.1, 0]}>
+              {/* Chimney floor-joist double trimmer headers (Utveksling rundt elementpipe, ≥100 mm fire clearance, TEK17 § 11-8!) */}
+              <mesh position={[1.3, 2.66, -0.94]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[1.15, 0.223, 0.096]} />
+              </mesh>
+              <mesh position={[1.3, 2.66, -0.26]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[1.15, 0.223, 0.096]} />
+              </mesh>
               <mesh position={[0, 2.66, 3.87]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[9.6, 0.223, 0.048]} />
               </mesh>
@@ -706,6 +725,11 @@ export const FramingSteps: React.FC<Props> = ({
                 ))}
               <JoistHanger position={[-1.248, 2.66, 2.4]} rotationY={-Math.PI / 2} scaleX={1.85} mats={mats} />
               <JoistHanger position={[-3.552, 2.66, 2.4]} rotationY={Math.PI / 2} scaleX={1.85} mats={mats} />
+              {/* Chimney floor-joist trimmer hangers (48×160 bjelkesko, Byggforsk 552.135) */}
+              <JoistHanger position={[1.3, 2.66, -0.99]} rotationY={Math.PI} mats={mats} />
+              <JoistHanger position={[1.3, 2.66, -0.21]} rotationY={0} mats={mats} />
+              <JoistHanger position={[0.748, 2.66, -0.94]} rotationY={Math.PI / 2} scaleX={1.5} mats={mats} />
+              <JoistHanger position={[1.852, 2.66, -0.94]} rotationY={-Math.PI / 2} scaleX={1.5} mats={mats} />
             </WorkerBuiltElement>
           </group>
         </StepGroup>
@@ -849,59 +873,104 @@ export const FramingSteps: React.FC<Props> = ({
       {step >= 8 && layers.framing && (
         <StepGroup stepId={8} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-8-roof-trusses">
-            {/* 8.1 Each W-truss lowers WITH its factory-pressed gusset nail plates attached! */}
-            {trussXs.map((tx, idx) => (
-              <BuildPieceSequence
-                key={`truss-${tx}`}
-                start={0.0}
-                end={0.68}
-                index={idx}
-                total={trussXs.length}
-                active={anim8}
-                dropY={1.15}
-              >
-                <group position={[tx, 0, 0]}>
-                  <mesh
-                    position={[0, rafterCenterY, rafterCenterZ]}
-                    rotation={[pitchRad, 0, 0]}
-                    geometry={SHARED_FASTENER_GEOMS.trussRafter}
-                    material={mats.trussWood}
-                    castShadow
-                  />
-                  <mesh
-                    position={[0, rafterCenterY, -rafterCenterZ]}
-                    rotation={[-pitchRad, 0, 0]}
-                    geometry={SHARED_FASTENER_GEOMS.trussRafter}
-                    material={mats.trussWood}
-                    castShadow
-                  />
-                  <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussCollar} material={mats.trussWood} castShadow />
-                  <mesh position={[0, 6.1, 0]} geometry={SHARED_FASTENER_GEOMS.trussKingPost} material={mats.trussWood} />
-                  {/* Authentic Angled Diagonal "W" Web Struts (Diagonalstaver) inside cold attic above collar beam */}
-                  <mesh
-                    position={[0, 5.82, 0.62]}
-                    rotation={[-0.64, 0, 0]}
-                    geometry={SHARED_FASTENER_GEOMS.trussDiagW}
-                    material={mats.trussWood}
-                  />
-                  <mesh
-                    position={[0, 5.82, -0.62]}
-                    rotation={[0.64, 0, 0]}
-                    geometry={SHARED_FASTENER_GEOMS.trussDiagW}
-                    material={mats.trussWood}
-                  />
-                  {/* Factory-pressed spikerplater seated flush inside all truss nodes (cleanly above 2nd-floor loft ceiling!) */}
-                  {layers.fasteners && (
-                    <>
-                      <mesh position={[0, ridgeY - 0.16, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateRidge} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateCenter} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.47, 1.82]} rotation={[pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
-                      <mesh position={[0, 5.47, -1.82]} rotation={[-pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
-                    </>
+            {/* 8.1 Each W-truss lowers WITH its factory-pressed gusset nail plates attached!
+                At tx = 1.2 (where Elementpipe rises at X=1.2, Z=-0.6), replace the colliding center truss with authentic
+                Byggforsk 552.135 / TEK17 § 11-8 Chimney Roof-Truss Trimming (flanking trimmer box at X=0.86 & X=1.54 keeping >= 100 mm fire clearance)! */}
+            {trussXs.map((tx, idx) => {
+              const isChimneyTruss = Math.abs(tx - 1.2) < 0.05;
+              return (
+                <BuildPieceSequence
+                  key={`truss-${tx}`}
+                  start={0.0}
+                  end={0.68}
+                  index={idx}
+                  total={trussXs.length}
+                  active={anim8}
+                  dropY={1.15}
+                >
+                  {isChimneyTruss ? (
+                    <group position={[tx, 0, 0]}>
+                      {/* South rafter runs uninterrupted (Z > 0 clear of chimney!) */}
+                      <mesh
+                        position={[0, rafterCenterY, rafterCenterZ]}
+                        rotation={[pitchRad, 0, 0]}
+                        geometry={SHARED_FASTENER_GEOMS.trussRafter}
+                        material={mats.trussWood}
+                        castShadow
+                      />
+                      {/* Trimmed North rafter stops cleanly 100 mm clear of chimney (Z < -0.96 -> outer eaves half!) */}
+                      <mesh
+                        position={[0, ridgeY - 2.72 * Math.tan(pitchRad) - 0.02, -2.72]}
+                        rotation={[-pitchRad, 0, 0]}
+                        material={mats.trussWood}
+                        castShadow
+                      >
+                        <boxGeometry args={[0.048, 0.198, 4.15]} />
+                      </mesh>
+                      {/* Transverse chimney roof trimmer headers (utveksling i tak & hanebjelke) spanning cleanly between X=0.6 & X=1.8! */}
+                      <mesh position={[0, 5.47, -0.96]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.18, 0.148, 0.096]} />
+                      </mesh>
+                      <mesh position={[0, 5.47, -0.24]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.18, 0.148, 0.096]} />
+                      </mesh>
+                      <mesh position={[0, ridgeY - 0.96 * Math.tan(pitchRad) - 0.02, -0.96]} rotation={[-pitchRad, 0, 0]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.18, 0.198, 0.096]} />
+                      </mesh>
+                      <mesh position={[0, ridgeY - 0.24 * Math.tan(pitchRad) - 0.02, -0.24]} rotation={[-pitchRad, 0, 0]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.18, 0.198, 0.096]} />
+                      </mesh>
+                      {/* Trimmed collar beam sections stopping cleanly at chimney trimmers */}
+                      <mesh position={[0, 5.47, 0.9]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[0.048, 0.148, 2.28]} />
+                      </mesh>
+                      <mesh position={[0, 5.47, -1.52]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[0.048, 0.148, 1.06]} />
+                      </mesh>
+                    </group>
+                  ) : (
+                    <group position={[tx, 0, 0]}>
+                      <mesh
+                        position={[0, rafterCenterY, rafterCenterZ]}
+                        rotation={[pitchRad, 0, 0]}
+                        geometry={SHARED_FASTENER_GEOMS.trussRafter}
+                        material={mats.trussWood}
+                        castShadow
+                      />
+                      <mesh
+                        position={[0, rafterCenterY, -rafterCenterZ]}
+                        rotation={[-pitchRad, 0, 0]}
+                        geometry={SHARED_FASTENER_GEOMS.trussRafter}
+                        material={mats.trussWood}
+                        castShadow
+                      />
+                      <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussCollar} material={mats.trussWood} castShadow />
+                      <mesh position={[0, 6.1, 0]} geometry={SHARED_FASTENER_GEOMS.trussKingPost} material={mats.trussWood} />
+                      <mesh
+                        position={[0, 5.82, 0.62]}
+                        rotation={[-0.64, 0, 0]}
+                        geometry={SHARED_FASTENER_GEOMS.trussDiagW}
+                        material={mats.trussWood}
+                      />
+                      <mesh
+                        position={[0, 5.82, -0.62]}
+                        rotation={[0.64, 0, 0]}
+                        geometry={SHARED_FASTENER_GEOMS.trussDiagW}
+                        material={mats.trussWood}
+                      />
+                      {layers.fasteners && (
+                        <>
+                          <mesh position={[0, ridgeY - 0.16, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateRidge} material={mats.galvanizedSteel} />
+                          <mesh position={[0, 5.47, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateCenter} material={mats.galvanizedSteel} />
+                          <mesh position={[0, 5.47, 1.82]} rotation={[pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
+                          <mesh position={[0, 5.47, -1.82]} rotation={[-pitchRad * 0.45, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussPlateNode} material={mats.galvanizedSteel} />
+                        </>
+                      )}
+                    </group>
                   )}
-                </group>
-              </BuildPieceSequence>
-            ))}
+                </BuildPieceSequence>
+              );
+            })}
 
             {/* 8.3 Longitudinal Wind Bracing Strips & Steel X-Straps: Front (Lars 0.88..0.94 & 0.94..1.00) + Back (Eirik 0.88..1.00) */}
             <WorkerBuiltElement start={0.88} end={0.94} active={anim8} seatOffset={[0, 0.08, 0]}>

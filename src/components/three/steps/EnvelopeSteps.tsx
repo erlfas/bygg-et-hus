@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared module-level GPU geometries for repeated roof/facade battens, gutter hooks, ladder rungs & window hardware
 const SHARED_ENVELOPE_GEOMS = {
@@ -824,23 +824,81 @@ export const EnvelopeSteps: React.FC<Props> = ({
       {step >= 10 && layers.envelope && (
         <StepGroup stepId={10} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-10-cladding">
+            {/* 10.3A Vertical 23×48 Air-Gap Battens (Sløyfer) nailed batten-by-batten (0.54..0.64) +
+                10.3B Horizontal 23×48 Nail Battens (Spikerlekter cc 600 mm, Byggforsk 542.101 krysslekting for stående kledning!) (0.64..0.72) */}
             {[-4.6, -3.4, -2.2, -0.4, 0.6, 2.5, 4.6].map((x, idx, arr) => (
               <React.Fragment key={`lbx-${x}`}>
-                <BuildPieceSequence start={0.54} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.08}>
-                  <mesh position={[x, 2.12, 3.928]} geometry={SHARED_ENVELOPE_GEOMS.battenFront} material={mats.spruceWood} />
+                <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
+                  <mesh position={[x, 2.12, 3.924]} geometry={SHARED_ENVELOPE_GEOMS.battenFront} material={mats.spruceWood} />
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.54} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.08}>
-                  <mesh position={[x, 2.12, -3.938]} geometry={SHARED_ENVELOPE_GEOMS.battenFront} material={mats.spruceWood} />
+                <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
+                  <mesh position={[x, 2.12, -3.934]} geometry={SHARED_ENVELOPE_GEOMS.battenFront} material={mats.spruceWood} />
                 </BuildPieceSequence>
               </React.Fragment>
             ))}
             {[-3.4, -2.2, -1.0, 1.0, 2.2, 3.4].map((z, idx, arr) => (
               <React.Fragment key={`lbz-${z}`}>
-                <BuildPieceSequence start={0.54} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.08}>
-                  <mesh position={[4.828, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
+                <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
+                  <mesh position={[4.824, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.54} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.08}>
-                  <mesh position={[-4.838, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
+                <BuildPieceSequence start={0.54} end={0.64} index={idx} total={arr.length} active={anim10} dropY={0.08}>
+                  <mesh position={[-4.834, 2.12, z]} geometry={SHARED_ENVELOPE_GEOMS.battenSide} material={mats.spruceWood} />
+                </BuildPieceSequence>
+              </React.Fragment>
+            ))}
+            {/* 10.3B Horizontal 23×48 Spikerlekter cc 600 mm (required by Byggforsk 542.101 behind vertical cladding!) */}
+            {[0.38, 2.38, 3.05, 3.72].map((hy, idx, arr) => (
+              <React.Fragment key={`hbat-${hy}`}>
+                <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
+                  {/* Front horizontal spikerlekt (cut clear of entrance door below Y = 2.15!) */}
+                  {hy < 2.15 ? (
+                    <>
+                      <mesh position={[-3.25, hy, 3.936]} material={mats.spruceWood}>
+                        <boxGeometry args={[3.0, 0.048, 0.018]} />
+                      </mesh>
+                      <mesh position={[2.0, hy, 3.936]} material={mats.spruceWood}>
+                        <boxGeometry args={[5.35, 0.048, 0.018]} />
+                      </mesh>
+                    </>
+                  ) : (
+                    <mesh position={[0, hy, 3.936]} material={mats.spruceWood}>
+                      <boxGeometry args={[9.52, 0.048, 0.018]} />
+                    </mesh>
+                  )}
+                </BuildPieceSequence>
+                <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
+                  {/* Back horizontal spikerlekt */}
+                  <mesh position={[0, hy, -3.946]} material={mats.spruceWood}>
+                    <boxGeometry args={[9.52, 0.048, 0.018]} />
+                  </mesh>
+                </BuildPieceSequence>
+                <BuildPieceSequence start={0.64} end={0.72} index={idx} total={arr.length} active={anim10} dropY={0.06}>
+                  {/* East & West gable horizontal spikerlekter (trimmed neatly clear of 2nd-fl escape windows!) */}
+                  {hy > 3.4 ? (
+                    <>
+                      <mesh position={[4.836, hy, -2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      </mesh>
+                      <mesh position={[4.836, hy, 2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      </mesh>
+                      <mesh position={[-4.846, hy, -2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      </mesh>
+                      <mesh position={[-4.846, hy, 2.2]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 3.1]} />
+                      </mesh>
+                    </>
+                  ) : (
+                    <>
+                      <mesh position={[4.836, hy, 0]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 7.64]} />
+                      </mesh>
+                      <mesh position={[-4.846, hy, 0]} material={mats.spruceWood}>
+                        <boxGeometry args={[0.018, 0.048, 7.64]} />
+                      </mesh>
+                    </>
+                  )}
                 </BuildPieceSequence>
               </React.Fragment>
             ))}

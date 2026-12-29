@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared GPU BufferGeometries for repeated interior stair treads & balusters (cuts ~91 duplicate allocations!)
 const SHARED_INTERIOR_GEOMS = {
@@ -1733,6 +1733,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <WorkerBuiltElement start={0.28} end={0.55} active={anim15} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[0, 3.85, 0]} material={mats.chimney} castShadow receiveShadow>
                   <boxGeometry args={[0.44, 7.7, 0.44]} />
+                </mesh>
+                {/* Non-Combustible A1 Rockwool Fire-Stop Collars (Brannkrage 100 mm, TEK17 § 11-8 / Byggforsk 552.135) at 2nd-floor joist & loft ceiling pass-throughs! */}
+                <mesh position={[0, 2.66, 0]} material={mats.insulation}>
+                  <boxGeometry args={[0.64, 0.25, 0.64]} />
+                </mesh>
+                <mesh position={[0, 5.46, 0]} material={mats.insulation}>
+                  <boxGeometry args={[0.64, 0.22, 0.64]} />
                 </mesh>
                 <mesh position={[0, 6.42, 0]} rotation={[-0.59, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.62, 0.04, 0.72]} />
