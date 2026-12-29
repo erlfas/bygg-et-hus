@@ -317,7 +317,7 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Layer 2: 23×48 Luftespalte */}
+        {/* Layer 2: 23×48 Luftespalte + Bottom Perforated Steel Mouse Guard (Musebånd, Byggforsk 542.101!) */}
         <group position={[0, 0, 0.72 + shift + e * 0.96]}>
           {[-0.82, 0, 0.82].map((x) => (
             <mesh key={`vb-${x}`} position={[x, 0, -0.05]} material={mats.spruceWood} castShadow>
@@ -329,11 +329,15 @@ export const MacroDetailScene: React.FC<Props> = ({
               <boxGeometry args={[2.1, 0.15, 0.09]} />
             </mesh>
           ))}
+          {/* Bottom galvanized mouse-guard mesh strip closing ventilated cavity against rodents (≤ 5 mm openings) */}
+          <mesh position={[0, -1.11, 0]} material={mats.galvanizedSteel}>
+            <boxGeometry args={[2.12, 0.03, 0.19]} />
+          </mesh>
           <LeaderCallout
             anchor={[-1.02, 0.78, 0.04]}
-            labelPos={[-2.3, 1.18, 0.25]}
+            labelPos={[-1.95, 1.18, 0.25]}
             code="2"
-            label="23×48 Luftespalte (ventilert)"
+            label="23×48 Luftespalte + musebånd"
             show={showLabels}
           />
         </group>
@@ -1310,10 +1314,17 @@ export const MacroDetailScene: React.FC<Props> = ({
         <mesh position={[0, -0.25, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.brass} castShadow>
           <cylinderGeometry args={[0.085, 0.085, 1.55, 16]} />
         </mesh>
-        {/* Brass pressure gauge (manometer) on cold main intake */}
+        {/* Brass Pressure Gauge (Manometer) & Mandatory Red Main Manual Shutoff Ball Valve (Hovedstoppekran, TEK17 § 15-5!) on Cold Main Intake */}
         <group position={[-0.78, -0.05, 0.08]}>
           <mesh material={mats.brass}>
             <cylinderGeometry args={[0.025, 0.025, 0.22, 10]} />
+          </mesh>
+          {/* Main Manual Ball Valve Body & Bright Red Lever Handle (Hovedstoppekran) */}
+          <mesh position={[0, -0.14, 0]} material={mats.brass} castShadow>
+            <cylinderGeometry args={[0.055, 0.055, 0.1, 12]} />
+          </mesh>
+          <mesh position={[0.075, -0.14, 0.055]} rotation={[0, 0, 0.18]} material={mats.blowerDoorRed} castShadow>
+            <boxGeometry args={[0.18, 0.032, 0.026]} />
           </mesh>
           <mesh position={[0, 0.14, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
             <cylinderGeometry args={[0.095, 0.095, 0.045, 18]} />

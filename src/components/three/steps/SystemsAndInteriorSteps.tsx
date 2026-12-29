@@ -974,6 +974,15 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   <cylinderGeometry args={[0.012, 0.012, 0.38, 8]} />
                 </mesh>
               </group>
+              {/* R 30 Fire-Protected Gypsum Column Cladding (15 mm branngips + fotlist) enclosing freestanding load-bearing HEB 200 center steel column at X = -0.2, Z = 0 (TEK17 § 11-4 / Brannklasse 1!) */}
+              <group name="r30-center-column-fire-cladding" position={[-0.2, 0, 0]}>
+                <mesh position={[0, 1.27, 0]} material={mats.drywall} castShadow receiveShadow>
+                  <boxGeometry args={[0.16, 2.5, 0.16]} />
+                </mesh>
+                <mesh position={[0, 0.055, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.176, 0.065, 0.176]} />
+                </mesh>
+              </group>
               <mesh position={[-1.93, 0.055, -2.4]} material={mats.trimWhite}>
                 <boxGeometry args={[0.016, 0.065, 2.4]} />
               </mesh>

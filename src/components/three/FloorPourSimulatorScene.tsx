@@ -14,7 +14,10 @@ const SHARED_SIM_GEOMS = {
   tileSpacerArm: new THREE.BoxGeometry(0.034, 0.004, 0.006),
   unitPin: new THREE.CylinderGeometry(0.01, 0.01, 1.0, 8),
   pinDot: new THREE.SphereGeometry(0.018, 10, 10),
+  waterDropSphere: new THREE.SphereGeometry(1, 10, 10),
 };
+
+const SIM_JOIST_XS = [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2];
 
 const SIM_MATS = {
   yellowCase: new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.4 }),
@@ -152,9 +155,7 @@ const WaterTestSimulation: React.FC<{
 
   return (
     <group name="water-test-physics">
-      <instancedMesh ref={meshRef} args={[undefined, undefined, COUNT]} material={SIM_MATS.waterDrop}>
-        <sphereGeometry args={[1, 10, 10]} />
-      </instancedMesh>
+      <instancedMesh ref={meshRef} args={[SHARED_SIM_GEOMS.waterDropSphere, SIM_MATS.waterDrop, COUNT]} />
 
       {/* Visual trapped puddle warning indicator when Motfall defect is toggled ON! */}
       {simulateDefect && (
@@ -265,6 +266,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       : stage === 4
       ? Math.max(2, Math.floor(2 + stageProgress * (heatingCablePoints.length - 2)))
       : 0;
+  const coldLeadPoints = useMemo(() => heatingCablePoints.slice(0, 2), [heatingCablePoints]);
   // Memoized slice on integer cableDrawCount (~9× fewer Drei <Line> GPU geometry rebuilds during Stage 4!)
   const activeCablePoints = useMemo(
     () => (cableDrawCount >= 2 ? heatingCablePoints.slice(1, cableDrawCount) : []),
@@ -311,17 +313,33 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
   const rollerX = -0.85 + Math.sin(membraneCoatP * Math.PI * 4) * 0.85;
   const rollerZ = -0.85 + membraneCoatP * 1.75;
 
-  const joistXs = [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2];
-
   return (
     <group name="floor-pour-simulator-3d" position={[0, -0.35, 0]}>
       {/* ================================================================= */}
-      {/* STRUCTURAL BASE: cc 300 Joists, Gulvspon, Partial Back & Left Wall*/}
+      {/* STRUCTURAL BASE: cc 300 Joists (trimmed cleanly around drain!), Kubbing, Gulvspon, Partial Back & Left Wall */}
       {/* ================================================================= */}
       <group name="room-shell">
-        {joistXs.map((x) => (
-          <mesh key={`j-${x}`} position={[x, -0.14, 0]} geometry={SHARED_SIM_GEOMS.joist} material={mats.spruceWood} />
-        ))}
+        {SIM_JOIST_XS.map((x) =>
+          Math.abs(x + 0.6) < 0.02 ? (
+            <React.Fragment key={`j-${x}`}>
+              <mesh position={[x, -0.14, -1.05]} material={mats.spruceWood}>
+                <boxGeometry args={[0.048, 0.2, 0.3]} />
+              </mesh>
+              <mesh position={[x, -0.14, 0.4]} material={mats.spruceWood}>
+                <boxGeometry args={[0.048, 0.2, 1.6]} />
+              </mesh>
+            </React.Fragment>
+          ) : (
+            <mesh key={`j-${x}`} position={[x, -0.14, 0]} geometry={SHARED_SIM_GEOMS.joist} material={mats.spruceWood} />
+          )
+        )}
+        {/* Solid Drain Kubbing Headers flanking Slukhus at Z = -0.42 & Z = -0.88 (BVN 31.201 / Byggforsk 541.805!) */}
+        <mesh position={[-0.6, -0.12, -0.42]} material={mats.trussWood}>
+          <boxGeometry args={[0.58, 0.16, 0.048]} />
+        </mesh>
+        <mesh position={[-0.6, -0.12, -0.88]} material={mats.trussWood}>
+          <boxGeometry args={[0.58, 0.16, 0.048]} />
+        </mesh>
         {/* 22 mm P6 Gulvspon */}
         <mesh position={[0, -0.02, 0]} material={mats.subfloorWood} receiveShadow>
           <boxGeometry args={[2.42, 0.024, 2.42]} />
@@ -425,7 +443,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {stage >= 4 && stage <= 7 && cableDrawCount >= 2 && (
         <group name="sim-stage-4-heating-cable">
           {/* Black cold-lead from wall to splice */}
-          <Line points={heatingCablePoints.slice(0, 2)} color="#1e293b" lineWidth={4} />
+          <Line points={coldLeadPoints} color="#1e293b" lineWidth={4} />
           {/* Splice sleeve (skjøtemuffe — MUST lie inside screed!) */}
           <mesh position={[0.92, 0.024, -1.0]} material={mats.windowFrame}>
             <cylinderGeometry args={[0.014, 0.014, 0.06, 10]} />

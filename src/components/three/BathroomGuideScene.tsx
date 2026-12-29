@@ -7,7 +7,7 @@ import { StepGroup } from './StepGroup';
 import { DetailHotspot } from '../../types/tek17';
 import { getFloorSlopeY } from './floorSlopeMath';
 
-// Shared GPU geometries for repeated bathroom joists, studs & 3 mm rebar mesh
+// Shared GPU geometries & static layouts for repeated bathroom joists, studs & 3 mm rebar mesh
 const SHARED_BATH_GEOMS = {
   joist: new THREE.BoxGeometry(0.048, 0.22, 2.44),
   backStud: new THREE.BoxGeometry(0.048, 2.34, 0.098),
@@ -17,6 +17,10 @@ const SHARED_BATH_GEOMS = {
   unitBox: new THREE.BoxGeometry(1, 1, 1),
   levelPin: new THREE.CylinderGeometry(0.009, 0.009, 0.055, 8),
 };
+
+const BATH_JOIST_XS = [-1.2, -0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2];
+const BATH_STUD_COORDS = [-1.15, -0.75, -0.35, 0.05, 0.45, 0.85, 1.15];
+const BATH_HEAT_LOOPS_Z = [-0.95, -0.75, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 0.98];
 
 // Pooled materials for BathroomGuideScene (eliminates per-render inline material churn!)
 const BATH_MATS = {
@@ -166,13 +170,6 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
   }, []);
   useEffect(() => () => slopedScreedGeom.dispose(), [slopedScreedGeom]);
 
-  // cc 300 mm floor joists across X ∈ [-1.2, 1.2]
-  const joistXs = [-1.2, -0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2];
-  // cc 400 mm wall studs across [-1.15, 1.15]
-  const studCoords = [-1.15, -0.75, -0.35, 0.05, 0.45, 0.85, 1.15];
-  // Electric heating cable loops (skipping shower drain safety zone around X=-0.65, Z=-0.65!)
-  const heatLoopsZ = [-0.95, -0.75, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 0.98];
-
   return (
     <group name="tek17-bathroom-subguide" position={[0, -0.45, 0]}>
       {/* ================================================================= */}
@@ -181,10 +178,21 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {currentStep >= 1 && (
         <StepGroup stepId={1} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-1-joists-drains">
-            {/* 48×223 mm Floor Joists spaced cc 300 mm (L/600 stiffness!) */}
-            {joistXs.map((x) => (
-              <mesh key={`bj-${x}`} position={[x, -0.15, 0]} geometry={SHARED_BATH_GEOMS.joist} material={mats.spruceWood} castShadow />
-            ))}
+            {/* 48×223 mm Floor Joists spaced cc 300 mm (L/600 stiffness!) — joist X = -0.6 trimmed cleanly around drain bay Z ∈ [-0.90 .. -0.40] (BVN 31.201 / Byggforsk 541.805!) */}
+            {BATH_JOIST_XS.map((x) =>
+              Math.abs(x + 0.6) < 0.02 ? (
+                <React.Fragment key={`bj-${x}`}>
+                  <mesh position={[x, -0.15, -1.05]} material={mats.spruceWood} castShadow>
+                    <boxGeometry args={[0.048, 0.22, 0.3]} />
+                  </mesh>
+                  <mesh position={[x, -0.15, 0.4]} material={mats.spruceWood} castShadow>
+                    <boxGeometry args={[0.048, 0.22, 1.6]} />
+                  </mesh>
+                </React.Fragment>
+              ) : (
+                <mesh key={`bj-${x}`} position={[x, -0.15, 0]} geometry={SHARED_BATH_GEOMS.joist} material={mats.spruceWood} castShadow />
+              )
+            )}
             {/* Rim beams */}
             <mesh position={[0, -0.15, -1.2]} material={mats.spruceWood}>
               <boxGeometry args={[2.45, 0.22, 0.048]} />
@@ -266,7 +274,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
             <mesh position={[0, 2.38, -1.16]} material={mats.spruceWood}>
               <boxGeometry args={[2.42, 0.048, 0.098]} />
             </mesh>
-            {studCoords.map((x) => (
+            {BATH_STUD_COORDS.map((x) => (
               <mesh key={`bs-${x}`} position={[x, 1.2, -1.16]} geometry={SHARED_BATH_GEOMS.backStud} material={mats.spruceWood} castShadow />
             ))}
 
@@ -277,7 +285,7 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
             <mesh position={[-1.16, 2.38, 0]} material={mats.spruceWood}>
               <boxGeometry args={[0.098, 0.048, 2.32]} />
             </mesh>
-            {studCoords.map((z) => (
+            {BATH_STUD_COORDS.map((z) => (
               <mesh key={`ls-${z}`} position={[-1.16, 1.2, z]} geometry={SHARED_BATH_GEOMS.leftStud} material={mats.spruceWood} castShadow />
             ))}
 
@@ -499,11 +507,11 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
                   </React.Fragment>
                 ))}
                 {/* Continuous Serpentine Red Electric Heating Cable (cc 100 mm, keeping clear of drain!) */}
-                {heatLoopsZ.map((z, idx) => {
+                {BATH_HEAT_LOOPS_Z.map((z, idx) => {
                   const nearDrain = z < -0.35;
                   const len = nearDrain ? 1.45 : 2.05;
                   const cx = nearDrain ? 0.35 : 0.05;
-                  const nextZ = heatLoopsZ[idx + 1];
+                  const nextZ = BATH_HEAT_LOOPS_Z[idx + 1];
                   const turnX = idx % 2 === 0 ? cx + len / 2 : cx - len / 2;
                   return (
                     <React.Fragment key={`hc-${idx}`}>
@@ -522,9 +530,12 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
                 <mesh position={[0.96, 0.008, -0.98]} material={mats.windowFrame}>
                   <cylinderGeometry args={[0.012, 0.012, 0.055, 10]} />
                 </mesh>
-                {/* Purple 16 mm K-rør floor thermostat sensor conduit */}
+                {/* Purple 16 mm K-rør floor thermostat sensor conduit + sealed yellow end-plug preventing screed ingress (NEK 400!) */}
                 <mesh position={[0.55, 0.007, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.electricConduit}>
                   <cylinderGeometry args={[0.01, 0.01, 1.85, 10]} />
+                </mesh>
+                <mesh position={[0.55, 0.007, 0.785]} rotation={[Math.PI / 2, 0, 0]} material={mats.tapeGreen}>
+                  <cylinderGeometry args={[0.013, 0.012, 0.028, 10]} />
                 </mesh>
                 {/* NEK 400-7-701.415.2 Equipotential Bonding Clamp (Jordingsklemme) + 4 mm² Yellow-Green PE Lead bonded to 3 mm Rebar Mesh */}
                 <group name="nek400-pe-equipotential-bonding">
