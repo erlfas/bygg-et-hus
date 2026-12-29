@@ -35,10 +35,21 @@ interface CameraRigProps {
 
 const CameraRig: React.FC<CameraRigProps> = ({ targetPos, targetLookAt, transitionKey }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const isTransitioning = useRef(false);
   const goalPos = useRef(new THREE.Vector3(...targetPos));
   const goalLook = useRef(new THREE.Vector3(...targetLookAt));
+
+  // Widen vertical FOV on portrait mobile screens so the full house & macro callouts fit naturally
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const aspect = size.width / Math.max(1, size.height);
+    const targetFov = aspect < 1 ? Math.min(64, 42 / Math.pow(aspect, 0.5)) : 42;
+    if (Math.abs(camera.fov - targetFov) > 0.25) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+  }, [camera, size.width, size.height]);
 
   useEffect(() => {
     goalPos.current.set(...targetPos);

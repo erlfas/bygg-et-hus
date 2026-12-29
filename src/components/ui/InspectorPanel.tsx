@@ -50,7 +50,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
   if (mode === 'macro') {
     const meta = MACRO_DETAILS[macroId];
     return (
-      <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-slate-800 bg-slate-950/95 xl:w-[380px]">
+      <aside className="flex min-h-0 w-full flex-1 flex-col bg-slate-950/95 lg:h-full lg:w-[320px] lg:shrink-0 lg:border-l lg:border-slate-800 xl:w-[380px]">
         <div className="border-b border-slate-800 p-4">
           <button
             onClick={onExitMacro}
@@ -100,7 +100,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
   const doneInStep = stepData.checklist.filter((c) => checkedItems[c.id]).length;
 
   return (
-    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-slate-800 bg-slate-950/95 xl:w-[385px]">
+    <aside className="flex min-h-0 w-full flex-1 flex-col bg-slate-950/95 lg:h-full lg:w-[320px] lg:shrink-0 lg:border-l lg:border-slate-800 xl:w-[385px]">
       {/* Active Step Header */}
       <div className="border-b border-slate-800 px-4 py-3">
         <div className="flex items-center justify-between">
@@ -196,7 +196,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
             <p className="text-xs leading-relaxed text-slate-300">{stepData.description}</p>
 
             {/* Local Norwegian Climate Zone Adaptation Box */}
-            {[1, 2, 4, 8, 9, 10, 12].includes(stepData.id) && (
+            {[1, 2, 4, 8, 9, 10, 11, 12].includes(stepData.id) && (
               <button
                 onClick={onOpenCalculator}
                 className="flex w-full items-start gap-2.5 rounded-xl border border-sky-500/35 bg-sky-500/10 p-2.5 text-left transition hover:border-sky-400"
@@ -211,7 +211,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(({
                     {stepData.id <= 2 && `Frostfri dybde: ${climateZone.frostDepth} · EPS: ${climateZone.epsFloorRec} mm`}
                     {stepData.id === 4 && `Bolter: ${climateZone.boltSpacing} · ${climateZone.fastenerGrade}`}
                     {(stepData.id === 8 || stepData.id === 9) && `Snølast: ${climateZone.snowLoad} · ${climateZone.roofUnderlayment}`}
-                    {stepData.id === 10 && `Vind: ${climateZone.windExposure} · ${climateZone.fastenerGrade}`}
+                    {(stepData.id === 10 || stepData.id === 11) && `Vind: ${climateZone.windExposure} · ${climateZone.fastenerGrade}`}
                     {stepData.id === 12 && `Anbefalt isolasjon: ${climateZone.wallInsulationRec} mm vegg / ${climateZone.roofInsulationRec} mm tak`}
                   </div>
                 </div>

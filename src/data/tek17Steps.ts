@@ -64,7 +64,7 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
   wall_section: {
     id: 'wall_section',
     title: 'Komplett TEK17 Yttervegg (U = 0,16 W/m²K)',
-    subtitle: 'Alle 8 sjikt fra utvendig kledning til innvendig gips',
+    subtitle: 'Alle 7 hovedsjikt fra utvendig kledning til innvendig gips',
     tek17Badge: 'TEK17 § 14-2 · § 14-3 · § 13-9',
     description:
       'Typisk norsk høyeffektiv yttervegg med 250 mm brutt kuldebro-isolasjon (200 + 50 mm). Dampsperren ligger beskyttet bak et 48 mm installasjonssjikt slik at elektriker og rørlegger aldri punkterer lufttettingen.',
@@ -153,9 +153,9 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
       },
       {
         name: '6. Undertak, 36×48 sløyfe, taklekt & takstein',
-        spec: 'Diffusjonsåpent undertak · cc 340 mm lekt',
+        spec: 'Diffusjonsåpent undertak · cc 355 mm lekt + stormklips',
         color: '#334155',
-        note: 'Dobbelt sikkerhet mot fukt: evt. fyksnø under takstein renner ned på undertak til takrenne.',
+        note: 'Dobbelt sikkerhet mot fukt: evt. fyksnø under takstein renner ned på undertak til takrenne (Byggforsk 525.106).',
       },
     ],
   },
@@ -189,7 +189,7 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
         name: '4. Slukmansjett & smøre-/banemembran',
         spec: 'Min. 1,0 mm tørr filmtykkelse · forsterkningsbånd i hjørner',
         color: '#0284c7',
-        note: 'Kontinuerlig vanntett sjikt ført opp min. 25 mm over ferdig gulv ved dørterskel og opp på alle våtsonevegger.',
+        note: 'Kontinuerlig vanntett sjikt ført opp min. 25 mm over topp sluk ved dørterskel (TEK17 § 13-15) og opp på alle våtsonevegger.',
       },
       {
         name: '5. Fleksibelt flislim & keramiske fliser',
@@ -242,6 +242,12 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
         spec: '0,7 mm alu · ≥ 15° fall · ≥ 25 mm dryppnese + endeoppbrett',
         color: '#475569',
         note: 'Dyttet opp i bunnsporet under vinduet og med oppbrett i begge ender mot kledning.',
+      },
+      {
+        name: '7. 9 mm GU-X vindsperre & 23 mm luftespalte',
+        spec: 'Diffusjonsåpen vindsperre + 23×48 lekter bak kledning',
+        color: '#64748b',
+        note: 'Sikrer kontinuerlig drenering og toveis uttørking bak kledningen rundt vindusåpningen (Byggforsk 523.701 / 542.101).',
       },
     ],
   },
@@ -513,7 +519,7 @@ export const TEK17_STEPS: BuildStep[] = [
     ],
     commonMistakes: [
       'Glemme mansjetter og klembånd rundt bunnledninger (avløp/vann) gjennom radonsperren — minste sprekke slipper inn radongass.',
-      'Avslutte radonsperren ved innsiden av ringmuren i stedet for å føre den helt ut under bunnsvillen.',
+      'Avslutte radonsperren inne på gulvet uten å brette og forsegle den gasstett opp langs innsiden av ringmuren mot svillmembranen (Byggforsk 520.706).',
       'Støpe uten utvendig markisolasjon (frostsikringsvinge 60–120 cm ut fra hjørnene) ved telefarlig grunn.',
     ],
     checklist: [
@@ -588,14 +594,15 @@ export const TEK17_STEPS: BuildStep[] = [
         standard: 'Eurokode 2',
       },
       {
-        code: 'TEK17 § 14-4',
-        title: 'Krav til løsninger for energiforsyning',
-        requirement: 'Boligbygning over 1000 m² skal ha energifleksible varmesystemer; for eneboliger er vannbåren gulvvarme + varmepumpe eller skorstein standard løsning.',
+        code: 'TEK17 § 14-4 (4)',
+        title: 'Krav til energiforsyning & skorstein i småhus',
+        requirement: 'Småhus/enebolig skal oppføres med skorstein, med mindre boenheten har vannbåren varme eller oppfyller passivhuskrav til oppvarmingsbehov (≤ 15 kWh/m²·år). Her kombineres vannbåren gulvvarme og skorstein for full energifleksibilitet.',
       },
       {
-        code: 'TEK17 § 15-5',
+        code: 'TEK17 § 15-5 / § 15-6',
         title: 'Innvendig vann- og avløpsinstallasjon',
-        requirement: 'Bunnledninger for avløp (Ø110/75 mm) skal ha selvfall (min. 1:60), tilstrekkelig overdekning og være trykk-/tetthetsprøvd før støp.',
+        requirement: 'Bunnledninger for avløp (Ø110/75 mm, § 15-6) skal ha selvrensende fall (min. 1:60), tilstrekkelig overdekning og være tetthetsprøvd før støp (Byggforsk 553.112).',
+        standard: 'Byggforsk 553.112',
       },
     ],
     materials: [
@@ -947,14 +954,15 @@ export const TEK17_STEPS: BuildStep[] = [
     tek17Refs: [
       {
         code: 'TEK17 § 11-13',
-        title: 'Utgang fra branncelle (rømningsvindu)',
-        requirement: 'Soverom i 2. etasje må ha rømningsvindu med fri åpning B ≥ 0,50 m, H ≥ 0,60 m og sum B + H ≥ 1,50 m. Maks 5,0 m til terreng (ellers utvendig brannstige).',
-        standard: 'TEK17 Veiledning § 11-13',
+        title: 'Utgang fra branncelle (rømningsvindu & brannstige)',
+        requirement: 'Soverom i 2. etasje må ha rømningsvindu med fri lysåpning B ≥ 0,50 m, H ≥ 0,60 m og sum B + H ≥ 1,50 m. Maks 5,0 m til terreng (her 3,86 m — supplert med utfellbar brannstige på østgavl for trygg egenrømning).',
+        standard: 'Byggforsk 520.388 · § 11-13',
       },
       {
         code: 'TEK17 § 12-17',
-        title: 'Vindu og andre glassfelt (fallsikring)',
-        requirement: 'Vinduer i 2. etasje med brystningshøyde under 0,80 m må ha sikkerhetsglass eller godkjent fallsikring.',
+        title: 'Vindu og andre glassfelt (fallsikring & barnesikring)',
+        requirement: 'Vinduer i 2. etasje med brystningshøyde under 0,80 m (her 0,67 m) må ha personsikkerhetsglass (herdet/laminert) og godkjent barnesikring med to-håndsutløsning for rømning.',
+        standard: 'Byggforsk 571.956',
       },
     ],
     materials: [
@@ -1090,11 +1098,11 @@ export const TEK17_STEPS: BuildStep[] = [
     shortTitle: 'Taktekking & sikring',
     subtitle: 'Diffusjonsåpent undertak, 36×48 sløyfer/lekter, betongtakstein, takrenner og snøfangere',
     description:
-      'For å få bygget raskt tørt legges diffusjonsåpent, forenklet undertak (rullprodukt med klebekant) direkte over takstolene. Undertaket klemmes fast med 36×48 mm sløyfer langs takstolene (skaper kontinuerlig luftespalte under taksteinen), etterfulgt av 36×48 mm taklekter (cc 340 mm). Til slutt legges dobbeltkrummet betongtakstein, ventilert mønebånd, vindskier med beslag, takrenner/nedløp, påbudt snøfanger over inngangsparti og takstige til pipe.',
+      'For å få bygget raskt tørt legges diffusjonsåpent, forenklet undertak (rullprodukt med klebekant) direkte over takstolene. Undertaket klemmes fast med 36×48 mm sløyfer langs takstolene (skaper kontinuerlig luftespalte under taksteinen), etterfulgt av 36×48 mm taklekter (cc 340–370 mm, her 355 mm). Til slutt legges dobbeltkrummet betongtakstein, ventilert mønebånd, vindskier med beslag, takrenner/nedløp, påbudt snøfanger over inngangsparti og takstige til pipe.',
     estimatedDays: '4–6 dager',
     keyMetrics: [
       { label: 'Luftespalte tak', value: '36×48 mm sløyfe (min. 36 mm)' },
-      { label: 'Lekteavstand', value: 'cc 340 mm (justert etter stein)' },
+      { label: 'Lekteavstand', value: 'cc 340–370 mm (her 355 mm)' },
       { label: 'Snøfanger', value: 'Påbudt over inngang/ferdsel (§ 10-3)' },
     ],
     tek17Refs: [
@@ -1118,8 +1126,8 @@ export const TEK17_STEPS: BuildStep[] = [
     ],
     materials: [
       { item: 'Forenklet undertak', dimension: 'Diffusjonsåpen rull (Sd ≤ 0,05 m)', fastener: 'Stiftet + integrert klebekant + klemt av sløyfe', spacing: 'Horisontalt fra raft til møne, 150 mm overlapp' },
-      { item: 'Sløyfer & taklekter', dimension: '36×48 mm gran C18', fastener: 'Sløyfe: 2,8×75 spiker · Lekt: 3,1×90 / 5×90 skrue', spacing: 'Sløyfe cc 600 · Lekt cc 340 mm' },
-      { item: 'Betongtakstein & møne', dimension: 'Dobbeltkrummet 330×420 mm + ventilert mønebånd', fastener: 'Stormklips (alle randstein + hvert 3. skift)', spacing: 'Dekkelengde 340 mm' },
+      { item: 'Sløyfer & taklekter', dimension: '36×48 mm gran C18', fastener: 'Sløyfe: 2,8×75 spiker · Lekt: 3,1×90 / 5×90 skrue', spacing: 'Sløyfe cc 600 · Lekt cc 355 mm (340–370)' },
+      { item: 'Betongtakstein & møne', dimension: 'Dobbeltkrummet 330×420 mm + ventilert mønebånd', fastener: 'Stormklips (alle randstein + hvert 3. skift)', spacing: 'Dekkelengde 355 mm (34° takvinkel)' },
       { item: 'Snøfanger & takstige', dimension: 'Dobbelt stål-rør / gitter · pulverlakkert', fastener: 'Konsoller skrudd 6×80 mm gjennom lekt i takstol', spacing: 'Konsoller cc 600 mm over inngangsside' },
     ],
     commonMistakes: [
@@ -1469,7 +1477,7 @@ export const TEK17_STEPS: BuildStep[] = [
       },
     ],
     materials: [
-      { item: 'Balansert ventilasjon', dimension: 'Aggregat 350–400 m³/t · Ø160/125 mm spiro', fastener: 'Opphengsbånd m/gummi · lydfeller 900 mm', spacing: 'Kalde kanaler (loft) isolert med min. 100 mm kondensisolasjon' },
+      { item: 'Balansert ventilasjon', dimension: 'Aggregat 350–400 m³/t · Ø160/125 mm spiro', fastener: 'Opphengsbånd m/gummi · lydfeller 900 mm', spacing: 'Min. 50 mm damptett kondensisolasjon på inntak/avkast inne; 100–150 mm på kaldt loft (Byggforsk 552.302)' },
       { item: 'Rør-i-rør (VVS)', dimension: '15 mm PEX i 25 mm varerør + vanntett skap', fastener: 'Veggbokser skrudd i spikerslag · rørklammer cc 600', spacing: 'Overløp til gulv med sluk + lekkasjesensor' },
       { item: 'Elektro (NEK 400)', dimension: '16/20 mm K-rør · 400V/230V sikringsskap', fastener: 'Jordfeilautomater · overspenningsvern · komfyrvakt', spacing: 'Skjult i 48 mm installasjonssjikt (intakt dampsperre!)' },
     ],
@@ -1479,7 +1487,7 @@ export const TEK17_STEPS: BuildStep[] = [
       'Glemme luftspalte under innvendige dører (min. 10–15 mm terskelløs overstrømning) så balansert ventilasjon ikke får sirkulert luften.',
     ],
     checklist: [
-      { id: 's13-1', text: 'Alle spirokanaler i kalde soner har min. 100 mm kondensisolasjon og damptett teip i skjøter', critical: true },
+      { id: 's13-1', text: 'Inntak-/avkastkanaler har min. 50 mm damptett kondensisolasjon inne og 100–150 mm isolasjon på kaldt loft (Byggforsk 552.302)', critical: true },
       { id: 's13-2', text: 'Rør-i-rør fordelerskap er vanntett montert med dreneringsrør til sluk/synlig sted + vannstoppventil', critical: true },
       { id: 's13-3', text: 'Komfyrvakt, overspenningsvern og seriekoblede 230V røykvarslere i begge etasjer er med i el-prosjektet', critical: true },
       { id: 's13-4', text: 'K-rør og veggbokser ligger helt innenfor 48 mm installasjonssjikt uten å punktere dampsperren' },

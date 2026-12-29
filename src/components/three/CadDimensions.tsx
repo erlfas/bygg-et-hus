@@ -72,6 +72,17 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
         tickAxis="x"
       />
 
+      {/* Step 1-2: Capillary Gravel Bed + Frost-Protection EPS Depth (Byggforsk 514.221 / 521.111) */}
+      {(currentStep === 1 || currentStep === 2) && (
+        <DimLine
+          start={[-5.35, -0.66, 4.35]}
+          end={[-5.35, -0.13, 4.35]}
+          label={`200 mm pukk + ${climateZone.epsFloorRec} mm EPS (frost ${climateZone.frostDepth})`}
+          color="#fbbf24"
+          tickAxis="x"
+        />
+      )}
+
       {/* Step 4: Anchor Bolt Spacing (dynamic from climate zone!) */}
       {currentStep >= 4 && currentStep <= 6 && (
         <DimLine
@@ -103,14 +114,23 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
         />
       )}
 
-      {/* Step 7 & 11: 2nd-Floor Gable Escape Window Opening B+H ≥ 1,50 m (TEK17 § 11-13) */}
+      {/* Step 7 & 11: 2nd-Floor Gable Escape Window Clear Opening B+H ≥ 1,50 m (TEK17 § 11-13) + Entrance Door HC Threshold */}
       {(currentStep === 7 || currentStep === 11) && (
         <DimLine
           start={[5.15, 3.48, 0.56]}
           end={[5.15, 4.7, 0.56]}
-          label="Rømningsvindu B+H = 2,34 m (§ 11-13)"
+          label="Rømningsvindu 1,12×1,22 · fri B+H ≥ 1,50 m (§ 11-13)"
           color="#fb923c"
           tickAxis="z"
+        />
+      )}
+      {currentStep === 11 && (
+        <DimLine
+          start={[-1.68, 0.28, 4.18]}
+          end={[-0.72, 0.28, 4.18]}
+          label="Ytterdør M10 · fri ≥ 0,86 m · terskel ≤ 25 mm (§ 12-4)"
+          color="#34d399"
+          tickAxis="y"
         />
       )}
 

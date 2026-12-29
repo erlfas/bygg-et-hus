@@ -7,7 +7,11 @@ const PROP_GEOMS = {
   scaffPost: new THREE.CylinderGeometry(0.024, 0.024, 6.34, 8),
   scaffFoot: new THREE.BoxGeometry(0.16, 0.026, 0.16),
   scaffLadderRung: new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8),
+  scaffRailLong: new THREE.CylinderGeometry(0.018, 0.018, 9.2, 8),
+  scaffRailEnd: new THREE.CylinderGeometry(0.018, 0.018, 0.76, 8),
+  lumberBoard: new THREE.BoxGeometry(2.6, 0.055, 0.19),
 };
+const SCAFF_LADDER_RUNGS = Array.from({ length: 14 }, (_, i) => i);
 
 // Pooled module-level materials for Site Props (cuts ~50 shader allocations on step switches!)
 const PROP_MATS = {
@@ -114,12 +118,8 @@ const CarpenterStation: React.FC<{ position: [number, number, number] }> = ({ po
       ))}
       {[0.14, 0.205, 0.27, 0.335].map((y, row) => (
         <React.Fragment key={row}>
-          <mesh position={[0, y, -0.12]} material={row % 2 === 0 ? PROP_MATS.woodA : PROP_MATS.woodB} castShadow receiveShadow>
-            <boxGeometry args={[2.6, 0.055, 0.19]} />
-          </mesh>
-          <mesh position={[0, y, 0.12]} material={row % 2 === 0 ? PROP_MATS.woodB : PROP_MATS.woodA} castShadow receiveShadow>
-            <boxGeometry args={[2.6, 0.055, 0.19]} />
-          </mesh>
+          <mesh position={[0, y, -0.12]} geometry={PROP_GEOMS.lumberBoard} material={row % 2 === 0 ? PROP_MATS.woodA : PROP_MATS.woodB} castShadow receiveShadow />
+          <mesh position={[0, y, 0.12]} geometry={PROP_GEOMS.lumberBoard} material={row % 2 === 0 ? PROP_MATS.woodB : PROP_MATS.woodA} castShadow receiveShadow />
         </React.Fragment>
       ))}
     </group>
@@ -204,7 +204,7 @@ const FacadeScaffolding: React.FC = () => {
             <cylinderGeometry args={[0.016, 0.016, 5.15, 8]} />
           </mesh>
         ))}
-        {Array.from({ length: 14 }, (_, i) => (
+        {SCAFF_LADDER_RUNGS.map((i) => (
           <mesh
             key={`srg-${i}`}
             position={[0, -0.15 + i * 0.34, 0]}
@@ -226,24 +226,16 @@ const FacadeScaffolding: React.FC = () => {
             <boxGeometry args={[9.2, 0.14, 0.025]} />
           </mesh>
           {/* Front Mid & Top Safety Guardrails */}
-          <mesh position={[0, 0.55, 0.38]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.alu}>
-            <cylinderGeometry args={[0.018, 0.018, 9.2, 8]} />
-          </mesh>
-          <mesh position={[0, 1.02, 0.38]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.alu}>
-            <cylinderGeometry args={[0.018, 0.018, 9.2, 8]} />
-          </mesh>
+          <mesh position={[0, 0.55, 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
+          <mesh position={[0, 1.02, 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
           {/* Left & Right End-Guardrails + End Toe-Boards (Enderekkverk på kortsider — Arbeidstilsynet § 17-20!) */}
           {[-4.58, 4.58].map((ex, ei) => (
             <group key={`endrail-${dy}-${ei}`} position={[ex, 0, 0]}>
               <mesh position={[0, 0.1, 0]} material={PROP_MATS.yellow}>
                 <boxGeometry args={[0.025, 0.14, 0.76]} />
               </mesh>
-              <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.alu}>
-                <cylinderGeometry args={[0.018, 0.018, 0.76, 8]} />
-              </mesh>
-              <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.alu}>
-                <cylinderGeometry args={[0.018, 0.018, 0.76, 8]} />
-              </mesh>
+              <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
+              <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
             </group>
           ))}
         </group>
@@ -495,9 +487,9 @@ export const HouseSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }
   </group>
 ));
 
-export const BathroomSiteProps3D: React.FC<{ step: number }> = ({ step }) => (
+export const BathroomSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }) => (
   <group name="bathroom-site-props" position={[0, -0.45, 0]}>
     {step <= 6 && <LaserTripod position={[1.48, -0.02, 1.35]} scale={0.78} />}
     {step >= 5 && step <= 9 && <TilerBuckets position={[1.55, -0.02, 0.25]} />}
   </group>
-);
+));

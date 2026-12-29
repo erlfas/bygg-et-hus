@@ -2,6 +2,11 @@ import React from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Layers } from 'lucide-react';
 import { PHASES, TEK17_STEPS } from '../../data/tek17Steps';
 
+const STEPS_BY_PHASE = PHASES.map((phase) => ({
+  phase,
+  steps: TEK17_STEPS.filter((s) => s.phaseId === phase.id),
+}));
+
 interface StepSidebarProps {
   currentStep: number;
   onSelectStep: (stepId: number) => void;
@@ -69,9 +74,7 @@ export const StepSidebar: React.FC<StepSidebarProps> = React.memo(({
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
-        {PHASES.map((phase) => {
-          const phaseSteps = TEK17_STEPS.filter((s) => s.phaseId === phase.id);
-          return (
+        {STEPS_BY_PHASE.map(({ phase, steps: phaseSteps }) => (
             <div key={phase.id}>
               <div className="mb-1.5 flex items-center gap-2 px-1">
                 <span
@@ -93,6 +96,7 @@ export const StepSidebar: React.FC<StepSidebarProps> = React.memo(({
                     <button
                       key={s.id}
                       onClick={() => onSelectStep(s.id)}
+                      aria-current={isActive ? 'step' : undefined}
                       className={`group flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
                         isActive
                           ? 'border-sky-500/60 bg-sky-500/15 text-white shadow-sm'
@@ -127,8 +131,7 @@ export const StepSidebar: React.FC<StepSidebarProps> = React.memo(({
                 })}
               </div>
             </div>
-          );
-        })}
+        ))}
       </div>
     </aside>
   );

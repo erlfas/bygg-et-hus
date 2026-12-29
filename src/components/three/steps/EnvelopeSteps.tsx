@@ -26,6 +26,7 @@ const SHARED_ENVELOPE_GEOMS = {
   wbSeamTapeFront: new THREE.BoxGeometry(0.06, 4.1, 0.004),
   wbSeamTapeSide: new THREE.BoxGeometry(0.004, 4.1, 0.06),
 };
+const LADDER_RUNG_INDICES = Array.from({ length: 12 }, (_, i) => i);
 
 interface Props {
   step: number;
@@ -171,6 +172,12 @@ const Tek17Window: React.FC<{
         geometry={SHARED_ENVELOPE_GEOMS.winHandle}
         material={mats.boltSteel}
       />
+      {/* TEK17 § 12-17 Child-Safety Window Catch / Limiter (Barnesikring m/to-håndsutløsning) on 2nd-floor windows with sill < 0,80 m */}
+      {position[1] > 3.0 && (
+        <mesh position={[0, -height / 2 + frameT + 0.022, -0.062]} material={mats.boltSteel}>
+          <boxGeometry args={[0.072, 0.024, 0.022]} />
+        </mesh>
+      )}
 
       {/* 11.2 3-Stage Perimeter Seal (Byggforsk 523.701): Mineral Wool Insulation Core + Green Exterior Wind Tape + Blue Interior Vapor Tape! */}
       <WorkerBuiltElement start={sealStart} end={sealEnd} active={animWindow} seatOffset={[0, 0, 0.04]}>
@@ -187,8 +194,11 @@ const Tek17Window: React.FC<{
         <mesh position={[width / 2 + 0.008, 0, 0]} material={mats.insulation}>
           <boxGeometry args={[0.016, height + 0.02, 0.11]} />
         </mesh>
-        {/* Exterior green wind-barrier tape sealing frame to GU-X wind barrier */}
+        {/* Exterior green wind-barrier tape sealing all 4 sides of frame to GU-X wind barrier (incl. bottom sill-pan tape, Byggforsk 523.701!) */}
         <mesh position={[0, height / 2 + 0.018, 0.072]} material={mats.tapeGreen}>
+          <boxGeometry args={[width + 0.07, 0.042, 0.004]} />
+        </mesh>
+        <mesh position={[0, -height / 2 - 0.018, 0.072]} material={mats.tapeGreen}>
           <boxGeometry args={[width + 0.07, 0.042, 0.004]} />
         </mesh>
         <mesh position={[-width / 2 - 0.018, 0, 0.072]} material={mats.tapeGreen}>
@@ -197,7 +207,10 @@ const Tek17Window: React.FC<{
         <mesh position={[width / 2 + 0.018, 0, 0.072]} material={mats.tapeGreen}>
           <boxGeometry args={[0.042, height + 0.05, 0.004]} />
         </mesh>
-        {/* Interior blue vapor-barrier tape sealing warm side of frame */}
+        {/* Interior blue vapor-barrier tape sealing all 4 sides on warm side of frame (incl. critical top header against rising warm humid air, Byggforsk 523.701!) */}
+        <mesh position={[0, height / 2 + 0.016, -0.072]} material={mats.radonMembrane}>
+          <boxGeometry args={[width + 0.06, 0.036, 0.004]} />
+        </mesh>
         <mesh position={[0, -height / 2 - 0.016, -0.072]} material={mats.radonMembrane}>
           <boxGeometry args={[width + 0.06, 0.036, 0.004]} />
         </mesh>
@@ -627,22 +640,23 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </group>
               {[-roofLengthX / 2, roofLengthX / 2].map((vx) =>
                 ([1, -1] as const).map((side) => {
-                  const p = getSlopePos(side, 0.14);
-                  const outerP = getSlopePos(side, 0.185);
+                  const p = getSlopePos(side, 0.085);
+                  const outerP = getSlopePos(side, 0.145);
                   const capP = getSlopePos(side, 0.275);
-                  const soffitP = getSlopePos(side, -0.108);
+                  // Lower painted white gable soffit cleanly to -0.132 so 48×198 fly-rafters (-0.119) & 48×148 outriggers NEVER bleed through underside (Byggforsk 525.106!)
+                  const soffitP = getSlopePos(side, -0.132);
                   const soffitX = vx - Math.sign(vx) * 0.23;
                   const outX = vx + Math.sign(vx) * 0.032;
                   return (
                     <React.Fragment key={`vindski-${vx}-${side}`}>
                       <mesh position={[vx, p[1], p[2]]} rotation={[side * pitchRad, 0, 0]} material={mats.trimWhite} castShadow>
-                        <boxGeometry args={[0.042, 0.28, rafterLen + 0.12]} />
+                        <boxGeometry args={[0.042, 0.38, rafterLen + 0.12]} />
                       </mesh>
                       <mesh position={[outX, outerP[1], outerP[2]]} rotation={[side * pitchRad, 0, 0]} material={mats.trimWhite} castShadow>
-                        <boxGeometry args={[0.032, 0.2, rafterLen + 0.13]} />
+                        <boxGeometry args={[0.032, 0.26, rafterLen + 0.13]} />
                       </mesh>
                       <mesh position={[soffitX, soffitP[1], soffitP[2]]} rotation={[side * pitchRad, 0, 0]} material={mats.trimWhite} receiveShadow>
-                        <boxGeometry args={[0.46, 0.024, rafterLen + 0.06]} />
+                        <boxGeometry args={[0.48, 0.024, rafterLen + 0.08]} />
                       </mesh>
                       <mesh position={[vx + Math.sign(vx) * 0.015, capP[1], capP[2]]} rotation={[side * pitchRad, 0, 0]} material={mats.roofMetal} castShadow>
                         <boxGeometry args={[0.105, 0.026, rafterLen + 0.15]} />
@@ -688,7 +702,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                     </mesh>
                   );
                 })}
-                {Array.from({ length: 12 }).map((_, idx) => {
+                {LADDER_RUNG_INDICES.map((idx) => {
                   const d = 0.6 + idx * 0.36;
                   const z = d * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.28;
                   const y = ridgeY - d * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.28;
@@ -1229,6 +1243,9 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh position={[0.515, 0, 0.072]} material={mats.tapeGreen}>
                   <boxGeometry args={[0.04, 2.12, 0.004]} />
+                </mesh>
+                <mesh position={[0, 1.055, -0.072]} material={mats.radonMembrane}>
+                  <boxGeometry args={[1.08, 0.038, 0.004]} />
                 </mesh>
                 <mesh position={[-0.515, 0, -0.072]} material={mats.radonMembrane}>
                   <boxGeometry args={[0.038, 2.12, 0.004]} />

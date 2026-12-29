@@ -86,29 +86,53 @@ export const MacroDetailScene: React.FC<Props> = ({
       }),
     [mats]
   );
-  // True geometrically sloped 1:50 conical/bowl screed for Macro #4 (BVN 41.201)
-  const macroSlopedScreedGeom = useMemo(() => {
-    const g = new THREE.BoxGeometry(2.4, 0.25, 2.4, 24, 1, 24);
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getY(i) > 0) {
-        const vx = pos.getX(i);
-        const vz = pos.getZ(i);
-        const dist = Math.hypot(vx, vz);
-        // True 1:50 bowl slope rising cleanly from drain center (0,0) toward outer walls
-        pos.setY(i, 0.08 + Math.min(dist, 1.35) * 0.14);
+  // True geometrically sloped 1:50 conical/bowl screed, conforming membrane & sloped tiles for Macro #4 (BVN 41.201)
+  const { macroSlopedScreedGeom, macroSlopedMembraneGeom, macroSlopedTileGeom } = useMemo(() => {
+    const slopeOffset = (vx: number, vz: number) => Math.min(Math.hypot(vx, vz), 1.35) * 0.14;
+
+    const screed = new THREE.BoxGeometry(2.4, 0.25, 2.4, 24, 1, 24);
+    const sPos = screed.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      if (sPos.getY(i) > 0) {
+        sPos.setY(i, 0.08 + slopeOffset(sPos.getX(i), sPos.getZ(i)));
       }
     }
-    g.computeVertexNormals();
-    return g;
+    screed.computeVertexNormals();
+
+    const buildConformingSheet = (size: number, thickness: number, holeHalf: number) => {
+      const g = new THREE.BoxGeometry(size, thickness, size, 24, 1, 24);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        const vy = pos.getY(i);
+        const slopeY = slopeOffset(vx, vz);
+        // Depress drain-grate zone slightly for clean seating around drain collar
+        const inDrain = Math.abs(vx) < holeHalf && Math.abs(vz) < holeHalf;
+        pos.setY(i, vy + slopeY - (inDrain ? 0.015 : 0));
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+
+    const membrane = buildConformingSheet(2.42, 0.032, 0.22);
+    const tile = buildConformingSheet(2.38, 0.05, 0.28);
+
+    return {
+      macroSlopedScreedGeom: screed,
+      macroSlopedMembraneGeom: membrane,
+      macroSlopedTileGeom: tile,
+    };
   }, []);
   useEffect(() => {
     return () => {
       macroSlopedScreedGeom.dispose();
+      macroSlopedMembraneGeom.dispose();
+      macroSlopedTileGeom.dispose();
       concreteCutawayMat.dispose();
       disposeHouseMaterials(mats);
     };
-  }, [mats, concreteCutawayMat, macroSlopedScreedGeom]);
+  }, [mats, concreteCutawayMat, macroSlopedScreedGeom, macroSlopedMembraneGeom, macroSlopedTileGeom]);
   const e = explode;
 
   // =========================================================================
@@ -643,16 +667,16 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* True 1:50 Conically Sloped Screed (Skålfall mot sluk, BVN 41.201) + Electric Heating Cable */}
+        {/* True 1:50 Conically Sloped Screed (Skålfall mot sluk, BVN 41.201) + Embedded Electric Heating Cable (≥ 50 mm clear of drain!) */}
         <group position={[0, -0.25 + e * 0.05, 0]}>
           <mesh geometry={macroSlopedScreedGeom} material={mats.ringmurFront} receiveShadow />
-          {[-0.85, -0.45, 0.45, 0.85].map((z) => (
-            <mesh key={z} position={[0, 0.11, z]} material={mats.pexRed}>
-              <boxGeometry args={[2.1, 0.025, 0.025]} />
+          {[-0.85, -0.52, 0.52, 0.85].map((z) => (
+            <mesh key={z} position={[0, 0.005, z]} material={mats.pexRed}>
+              <boxGeometry args={[2.1, 0.024, 0.024]} />
             </mesh>
           ))}
           <LeaderCallout
-            anchor={[1.15, 0.15, 0.85]}
+            anchor={[1.15, 0.18, 0.85]}
             labelPos={[2.25, -0.25, 0.95]}
             code="2"
             label="Avretting ekte 1:50 skålfall + varmekabel"
@@ -661,7 +685,7 @@ export const MacroDetailScene: React.FC<Props> = ({
         </group>
 
         {/* Drain Housing (Slukhus) seated flush at low point BEFORE membrane! */}
-        <group position={[0, -0.12 + e * 0.34, 0]}>
+        <group position={[0, -0.22 + e * 0.34, 0]}>
           <mesh material={mats.drainPipe} castShadow>
             <cylinderGeometry args={[0.32, 0.26, 0.32, 24]} />
           </mesh>
@@ -674,17 +698,15 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* Waterproof Membrane + Slukmansjett + Fiber Corner Band + Stainless Clamping Ring ON TOP of Slukmansjett (BVN 41.201!) */}
-        <group position={[0, 0.14 + e * 0.72, 0]}>
-          <mesh material={mats.wetroomMembrane}>
-            <boxGeometry args={[2.42, 0.035, 2.42]} />
-          </mesh>
-          {/* Slukmansjett bedded wet-in-wet into drain bowl */}
-          <mesh position={[0, 0.026, 0]} material={mats.radonMembrane}>
-            <boxGeometry args={[0.92, 0.02, 0.92]} />
+        {/* True 1:50 Conforming Waterproof Membrane + Slukmansjett + Fiber Corner Band + Stainless Clamping Ring ON TOP of Slukmansjett (BVN 41.201!) */}
+        <group position={[0, -0.14 + e * 0.72, 0]}>
+          <mesh geometry={macroSlopedMembraneGeom} material={mats.wetroomMembrane} />
+          {/* Slukmansjett bedded wet-in-wet down into drain bowl */}
+          <mesh position={[0, 0.032, 0]} material={mats.radonMembrane}>
+            <boxGeometry args={[0.88, 0.018, 0.88]} />
           </mesh>
           {/* Stainless Clamping Ring + 6 Stainless Fasteners clamped ON TOP OF slukmansjett (BVN 41.201!) */}
-          <mesh position={[0, 0.055 + e * 0.18, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+          <mesh position={[0, 0.062 + e * 0.18, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
             <torusGeometry args={[0.25, 0.025, 10, 24]} />
           </mesh>
           {[0, 1, 2, 3, 4, 5].map((si) => {
@@ -692,51 +714,41 @@ export const MacroDetailScene: React.FC<Props> = ({
             return (
               <mesh
                 key={`cs-${si}`}
-                position={[Math.cos(ang) * 0.25, 0.08 + e * 0.18, Math.sin(ang) * 0.25]}
+                position={[Math.cos(ang) * 0.25, 0.086 + e * 0.18, Math.sin(ang) * 0.25]}
                 material={mats.galvanizedSteel}
               >
                 <cylinderGeometry args={[0.016, 0.016, 0.02, 6]} />
               </mesh>
             );
           })}
-          {/* Reinforced green fiber corner band (Hjørnebånd) at back wall/floor junction */}
-          <mesh position={[0, 0.075, -1.16]} material={mats.tapeGreen}>
+          {/* Reinforced green fiber corner band (Hjørnebånd) seated flush at sloped perimeter wall/floor junction */}
+          <mesh position={[0, 0.24, -1.16]} material={mats.tapeGreen}>
             <boxGeometry args={[2.4, 0.12, 0.055]} />
           </mesh>
-          <mesh position={[0, 0.11, 1.16]} material={mats.wetroomMembrane} castShadow>
+          <mesh position={[0, 0.27, 1.16]} material={mats.wetroomMembrane} castShadow>
             <boxGeometry args={[2.42, 0.2, 0.1]} />
           </mesh>
-          <mesh position={[0, 0.7, -1.19]} material={mats.wetroomMembrane}>
+          <mesh position={[0, 0.84, -1.19]} material={mats.wetroomMembrane}>
             <boxGeometry args={[2.42, 1.35, 0.035]} />
           </mesh>
           <LeaderCallout
-            anchor={[-1.15, 0.16, 1.15]}
-            labelPos={[-2.25, 0.48, 1.2]}
+            anchor={[-1.15, 0.32, 1.15]}
+            labelPos={[-2.25, 0.52, 1.2]}
             code="4"
-            label="Membran + slukmansjett m/klemring + hjørnebånd"
+            label="Membran (1:50) + slukmansjett m/klemring"
             show={showLabels}
           />
         </group>
 
-        <group position={[0, 0.34 + e * 1.18, 0]}>
-          <mesh position={[-0.75, 0, 0]} material={mats.wetroomTile} castShadow>
-            <boxGeometry args={[0.88, 0.055, 2.35]} />
-          </mesh>
-          <mesh position={[0.75, 0, 0]} material={mats.wetroomTile} castShadow>
-            <boxGeometry args={[0.88, 0.055, 2.35]} />
-          </mesh>
-          <mesh position={[0, 0, -0.75]} material={mats.wetroomTile} castShadow>
-            <boxGeometry args={[0.64, 0.055, 0.88]} />
-          </mesh>
-          <mesh position={[0, 0, 0.75]} material={mats.wetroomTile} castShadow>
-            <boxGeometry args={[0.64, 0.055, 0.88]} />
-          </mesh>
-          {/* Mold-resistant white elastic wetroom silicone bead at floor/wall junction */}
-          <mesh position={[0, 0.04, -1.155]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
+        {/* True 1:50 Conforming Porcelain Floor Tiles + Mold-Resistant Silicone + Slotted Stainless Drain Grate */}
+        <group position={[0, -0.07 + e * 1.18, 0]}>
+          <mesh geometry={macroSlopedTileGeom} material={mats.wetroomTile} castShadow receiveShadow />
+          {/* Mold-resistant white elastic wetroom silicone bead at sloped floor/wall junction */}
+          <mesh position={[0, 0.23, -1.155]} rotation={[0, 0, Math.PI / 2]} material={mats.trimWhite}>
             <cylinderGeometry args={[0.022, 0.022, 2.36, 10]} />
           </mesh>
-          {/* Stainless Steel Slotted Square Drain Grate (Syrefast slukrist med dreneringsslisser) */}
-          <group position={[0, 0.01, 0]}>
+          {/* Stainless Steel Slotted Square Drain Grate seated flush -1,5 mm at bowl low point */}
+          <group position={[0, 0.022, 0]}>
             <mesh material={mats.boltSteel} castShadow>
               <boxGeometry args={[0.56, 0.04, 0.56]} />
             </mesh>
@@ -747,8 +759,8 @@ export const MacroDetailScene: React.FC<Props> = ({
             ))}
           </group>
           <LeaderCallout
-            anchor={[0.85, 0.05, -0.3]}
-            labelPos={[2.1, 0.18, -0.3]}
+            anchor={[0.85, 0.18, -0.3]}
+            labelPos={[2.1, 0.28, -0.3]}
             code="5"
             label="C2TE S1 flislim + porcellanato + rist"
             show={showLabels}

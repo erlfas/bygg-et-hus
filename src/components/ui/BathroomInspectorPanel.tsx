@@ -47,7 +47,7 @@ export const BathroomInspectorPanel: React.FC<BathroomInspectorPanelProps> = Rea
   const doneCount = stepData.checklist.filter((c) => checkedItems[c.id]).length;
 
   return (
-    <aside className="flex h-full w-[335px] shrink-0 flex-col border-l border-slate-800 bg-slate-950/95 xl:w-[400px]">
+    <aside className="flex min-h-0 w-full flex-1 flex-col bg-slate-950/95 lg:h-full lg:w-[335px] lg:shrink-0 lg:border-l lg:border-slate-800 xl:w-[400px]">
       {/* Header */}
       <div className="border-b border-slate-800 px-4 py-3">
         <div className="flex items-center justify-between gap-2">

@@ -16,6 +16,7 @@ const SHARED_BATH_GEOMS = {
   meshZ: new THREE.BoxGeometry(2.08, 0.004, 0.005),
   unitBox: new THREE.BoxGeometry(1, 1, 1),
   levelPin: new THREE.CylinderGeometry(0.009, 0.009, 0.055, 8),
+  slopeArrowCone: new THREE.ConeGeometry(0.032, 0.085, 8),
 };
 
 const BATH_JOIST_XS = [-1.2, -0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2];
@@ -25,7 +26,6 @@ const BATH_MESH_COORDS = Array.from({ length: 10 }, (_, i) => Number((-0.95 + i 
 
 // Pooled materials for BathroomGuideScene (eliminates per-render inline material churn!)
 const BATH_MATS = {
-  mosaicGrout: new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 }),
   mosaicTile: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.08 }),
   screedTranslucent: new THREE.MeshStandardMaterial({
     color: '#7c8594',
@@ -1011,9 +1011,11 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {/* STEG 10 & OVERLAYS: Våtsoner, NEK 400 El-soner, Fall & Snusirkel  */}
       {/* ================================================================= */}
 
-      {/* Overlay 1: BVN Våtsone (Blue translucent zone across floor + shower + splash zones) */}
+      {/* Overlay 1: BVN 41.201 Våtsone — ENTIRE bathroom floor + shower walls (+100 cm) + vanity 50 cm splash zone! */}
       {overlays.wetZones && (
         <group name="overlay-wet-zones">
+          {/* Entire bathroom floor is ALWAYS BVN Våtsone */}
+          <mesh position={[0, 0.052, 0]} geometry={slopedScreedGeom} material={BATH_MATS.overlayWet} />
           {/* Shower full wet walls + 100 cm extension */}
           <mesh position={[-0.6, 1.15, -1.02]} material={BATH_MATS.overlayWet}>
             <planeGeometry args={[1.15, 2.2]} />
@@ -1021,9 +1023,13 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
           <mesh position={[-1.02, 1.15, -0.58]} rotation={[0, Math.PI / 2, 0]} material={BATH_MATS.overlayWet}>
             <planeGeometry args={[1.15, 2.2]} />
           </mesh>
+          {/* Vanity splash wet-zone (50 cm around basin, BVN 41.201!) */}
+          <mesh position={[0.34, 0.72, -1.02]} material={BATH_MATS.overlayWet}>
+            <planeGeometry args={[1.25, 1.35]} />
+          </mesh>
           <Html position={[-0.62, 1.95, -1.0]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400 bg-sky-950/90 px-2 py-0.5 text-[10px] font-bold text-sky-200 shadow">
-              BVN VÅTSONE (membran + 100 % lim)
+              BVN 41.201 VÅTSONE: Hele gulvet + dusj + 50 cm servant
             </div>
           </Html>
         </group>
@@ -1069,17 +1075,11 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
         <group name="overlay-slope-circle">
           {/* Slope arrows pointing cleanly into floor drain (-0.65, -0.65) */}
           <Line points={[[-0.15, 0.1, -0.15], [-0.54, 0.1, -0.54]]} color="#38bdf8" lineWidth={2.5} />
-          <mesh position={[-0.54, 0.1, -0.54]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} material={BATH_MATS.slopeArrow}>
-            <coneGeometry args={[0.032, 0.085, 8]} />
-          </mesh>
+          <mesh position={[-0.54, 0.1, -0.54]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} geometry={SHARED_BATH_GEOMS.slopeArrowCone} material={BATH_MATS.slopeArrow} />
           <Line points={[[-0.15, 0.1, -0.65], [-0.51, 0.1, -0.65]]} color="#38bdf8" lineWidth={2.5} />
-          <mesh position={[-0.51, 0.1, -0.65]} rotation={[0, 0, Math.PI / 2]} material={BATH_MATS.slopeArrow}>
-            <coneGeometry args={[0.032, 0.085, 8]} />
-          </mesh>
+          <mesh position={[-0.51, 0.1, -0.65]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_BATH_GEOMS.slopeArrowCone} material={BATH_MATS.slopeArrow} />
           <Line points={[[-0.65, 0.1, -0.15], [-0.65, 0.1, -0.51]]} color="#38bdf8" lineWidth={2.5} />
-          <mesh position={[-0.65, 0.1, -0.51]} rotation={[-Math.PI / 2, 0, 0]} material={BATH_MATS.slopeArrow}>
-            <coneGeometry args={[0.032, 0.085, 8]} />
-          </mesh>
+          <mesh position={[-0.65, 0.1, -0.51]} rotation={[-Math.PI / 2, 0, 0]} geometry={SHARED_BATH_GEOMS.slopeArrowCone} material={BATH_MATS.slopeArrow} />
           <Html position={[-0.28, 0.14, -0.28]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
               Fall 1:50 → sluk

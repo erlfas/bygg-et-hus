@@ -30,7 +30,7 @@ export const FloorSimInspector: React.FC<FloorSimInspectorProps> = React.memo(({
   simulateDefect,
 }) => {
   return (
-    <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-slate-800 bg-slate-950/95 xl:w-[400px]">
+    <aside className="flex min-h-0 w-full flex-1 flex-col bg-slate-950/95 lg:h-full lg:w-[340px] lg:shrink-0 lg:border-l lg:border-slate-800 xl:w-[400px]">
       {/* Header */}
       <div className="border-b border-slate-800 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
@@ -69,6 +69,17 @@ export const FloorSimInspector: React.FC<FloorSimInspectorProps> = React.memo(({
 
       {/* Scrollable Body */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        {simulateDefect && currentStage >= 7 && (
+          <div className="flex items-start gap-2 rounded-xl border border-rose-500/60 bg-rose-950/75 p-2.5 text-[11px] leading-snug text-rose-100">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div>
+              <div className="font-bold text-rose-300">Simulert støpefeil: Motfall (6 mm svanke)</div>
+              <p className="mt-0.5 text-rose-200/90">
+                Utenfor dusjsonen samler vann seg i en stående dam (brudd på TEK17 § 13-15 / BVN 31.201). Slå av «Motfall» for godkjent 1:50/1:100-avrenning.
+              </p>
+            </div>
+          </div>
+        )}
         {/* Craftsperson Narration */}
         <p className="text-xs leading-relaxed text-slate-200">{stageData.narration}</p>
 

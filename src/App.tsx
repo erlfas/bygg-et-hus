@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Building2,
   CheckCircle2,
   Droplets,
@@ -13,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { liveBuildSync, resetLiveBuildSync } from './components/three/constructionSync';
-import { TEK17_STEPS } from './data/tek17Steps';
+import { MACRO_DETAILS, TEK17_STEPS } from './data/tek17Steps';
 import { BATHROOM_STEPS } from './data/bathroomGuideSteps';
 import { FLOOR_SIM_STAGES } from './data/floorPourStages';
 import {
@@ -95,6 +96,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 1100 : false
   );
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   // Climate zone & TEK17 Energy Calculator state
@@ -110,6 +112,18 @@ export default function App() {
   // Search bar state
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(ev.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [searchOpen]);
 
   // Saved checklist progress
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() => {
@@ -185,7 +199,10 @@ export default function App() {
   const handleToggleSidebar = useCallback(() => setSidebarCollapsed((c) => !c), []);
   const handleClearHotspot = useCallback(() => setActiveHotspot(null), []);
   const handleOpenCalc = useCallback(() => setCalcOpen(true), []);
-  const handleExitMacro = useCallback(() => handleSelectStep(currentStep), [handleSelectStep, currentStep]);
+  const handleExitMacro = useCallback(() => {
+    setMobileInspectorOpen(false);
+    handleSelectStep(currentStep);
+  }, [handleSelectStep, currentStep]);
   const handleToggleSimPlay = useCallback(() => setSimPlaying((p) => !p), []);
   const handleRestartSim = useCallback(() => {
     setSimTotalProgress(0);
@@ -211,6 +228,7 @@ export default function App() {
     setIsPlaying(false);
     setMode('bathroom');
     setActiveHotspot(null);
+    setMobileInspectorOpen(false);
     setCameraRequest({
       pos: found.cameraPos,
       target: found.cameraTarget,
@@ -222,6 +240,7 @@ export default function App() {
     const st = FLOOR_SIM_STAGES[Math.max(0, Math.min(FLOOR_SIM_STAGES.length - 1, startStage - 1))];
     setIsPlaying(false);
     setMode('floorsim');
+    setMobileInspectorOpen(false);
     setSimTotalProgress(st.id - 1);
     setSimPlaying(true);
     prevSimStageRef.current = st.id;
@@ -289,6 +308,9 @@ export default function App() {
 
   const handleSelectHotspot = useCallback((hs: DetailHotspot) => {
     setActiveHotspot(hs);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileInspectorOpen(true);
+    }
     setCameraRequest({
       pos: hs.cameraPos,
       target: hs.cameraTarget,
@@ -351,6 +373,7 @@ export default function App() {
     setIsPlaying(false);
     setMacroId(id);
     setMode('macro');
+    setMobileInspectorOpen(false);
   }, []);
 
   // Auto-play guided construction tour in House mode
@@ -378,11 +401,25 @@ export default function App() {
   // Keyboard shortcuts across House, Bathroom, and Floor Simulator
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'Escape' && calcOpen) {
-        setCalcOpen(false);
-        return;
+      if (e.key === 'Escape') {
+        if (calcOpen) {
+          setCalcOpen(false);
+          return;
+        }
+        if (searchOpen) {
+          setSearchOpen(false);
+          return;
+        }
+        if (mobileInspectorOpen) {
+          setMobileInspectorOpen(false);
+          return;
+        }
+        if (activeHotspot) {
+          setActiveHotspot(null);
+          return;
+        }
       }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key.toLowerCase() === 'w') {
         setWorkersEnabled((v) => !v);
         return;
@@ -424,6 +461,9 @@ export default function App() {
     simStage,
     mode,
     calcOpen,
+    searchOpen,
+    mobileInspectorOpen,
+    activeHotspot,
     handleSelectStep,
     handleSelectBathroomStep,
     handleSelectSimStage,
@@ -453,12 +493,27 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     const results: {
-      targetMode: 'house' | 'bathroom' | 'floorsim';
+      targetMode: 'house' | 'bathroom' | 'floorsim' | 'macro';
       stepId: number;
+      macroTarget?: MacroDetailId;
       title: string;
       match: string;
       hotspot?: DetailHotspot;
     }[] = [];
+
+    for (const meta of Object.values(MACRO_DETAILS)) {
+      const layerText = meta.layers.map((l) => `${l.name} ${l.spec} ${l.note}`).join(' ');
+      const text = `${meta.title} ${meta.subtitle} ${meta.description} ${meta.tek17Badge} ${layerText}`.toLowerCase();
+      if (text.includes(q)) {
+        results.push({
+          targetMode: 'macro',
+          stepId: 0,
+          macroTarget: meta.id,
+          title: `🔬 Makro 1:1: ${meta.title}`,
+          match: meta.subtitle,
+        });
+      }
+    }
 
     for (const s of FLOOR_SIM_STAGES) {
       const text = `${s.title} ${s.narration} ${s.tradeLabel}`.toLowerCase();
@@ -534,11 +589,11 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div className="flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
       {/* TOP HEADER BAR */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2 xl:px-4">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 font-mono text-xs font-extrabold text-slate-950 shadow-md shadow-sky-500/20">
+      <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-2 py-2 sm:px-3 xl:px-4">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 font-mono text-xs font-extrabold text-slate-950 shadow-md shadow-sky-500/20">
             T17
           </div>
           <div className="hidden lg:block">
@@ -549,119 +604,142 @@ export default function App() {
           </div>
         </div>
 
-        {/* Center Mode Switcher */}
-        <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
-          <button
-            onClick={() => handleSelectStep(currentStep)}
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              mode === 'house'
-                ? 'bg-sky-500 text-slate-950 shadow'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" />
-            <span>3D Hus (16)</span>
-          </button>
-
-          <button
-            onClick={handleOpenBathroomMode}
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              mode === 'bathroom'
-                ? 'bg-cyan-400 text-slate-950 shadow'
-                : 'text-cyan-300 hover:bg-slate-800 hover:text-cyan-200'
-            }`}
-          >
-            <Droplets className="h-3.5 w-3.5" />
-            <span>Bad & VVS (10)</span>
-          </button>
-
-          <button
-            onClick={() => handleOpenFloorSim(simStage)}
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              mode === 'floorsim'
-                ? 'bg-emerald-400 text-slate-950 shadow'
-                : 'text-emerald-300 hover:bg-slate-800 hover:text-emerald-200'
-            }`}
-          >
-            <PlayCircle className="h-3.5 w-3.5" />
-            <span>Gulvfall-sim (12)</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setIsPlaying(false);
-              setMode('macro');
-            }}
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              mode === 'macro'
-                ? 'bg-amber-400 text-slate-950 shadow'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <Microscope className="h-3.5 w-3.5" />
-            <span>Makro (8)</span>
-          </button>
-
-          <button
-            onClick={() => setWorkersEnabled((v) => !v)}
-            title="Slå av/på animerte bygningsarbeidere i The Sims-stil (Hurtigtast: W)"
-            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-              workersEnabled
-                ? 'bg-orange-500 text-slate-950 shadow shadow-orange-500/30'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-            }`}
-          >
-            <HardHat className="h-3.5 w-3.5" />
-            <span>Arbeidere {workersEnabled ? 'PÅ' : 'AV'}</span>
-          </button>
-
-          {workersEnabled && (
+        {/* Center Mode Switcher (horizontally scrollable on mobile, centered on desktop) */}
+        <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto">
+          <div className="flex w-max items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1 lg:mx-auto">
             <button
-              onClick={() => setWorkerBubbles((v) => !v)}
-              title="Vis/skjul Sims-aktivitetsbobler over arbeiderne"
-              className={`hidden rounded-lg px-2 py-1 text-[10px] font-bold transition xl:inline-flex ${
-                workerBubbles
-                  ? 'bg-slate-800 text-orange-300'
-                  : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'
+              onClick={() => handleSelectStep(currentStep)}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 ${
+                mode === 'house'
+                  ? 'bg-sky-500 text-slate-950 shadow'
+                  : 'text-slate-300 hover:text-white'
               }`}
             >
-              Bobler
+              <Building2 className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                3D Hus<span className="hidden sm:inline"> (16)</span>
+              </span>
             </button>
-          )}
 
-          <button
-            onClick={() => setDaylightMode((v) => !v)}
-            title="Bytt mellom Nordisk dagslys (tomt med skog) og mørk CAD-studio (Hurtigtast: L)"
-            className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
-              daylightMode
-                ? 'bg-sky-400/20 text-sky-200 hover:bg-sky-400/30'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-white'
-            }`}
-          >
-            {daylightMode ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5" />}
-            <span className="hidden xl:inline">{daylightMode ? 'Dagslys' : 'CAD'}</span>
-          </button>
+            <button
+              onClick={handleOpenBathroomMode}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 ${
+                mode === 'bathroom'
+                  ? 'bg-cyan-400 text-slate-950 shadow'
+                  : 'text-cyan-300 hover:bg-slate-800 hover:text-cyan-200'
+              }`}
+            >
+              <Droplets className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Bad & VVS<span className="hidden sm:inline"> (10)</span>
+              </span>
+            </button>
 
-          <button
-            onClick={() => setCalcOpen(true)}
-            className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
-              energyResult.overallPass
-                ? 'text-emerald-300 hover:bg-slate-800'
-                : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
-            }`}
-            title="Åpne TEK17 klimasone- og U-verdikalkulator"
-          >
-            <Thermometer className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Klima & U</span>
-            <span className="rounded bg-slate-950 px-1.5 py-0.5 font-mono text-[10px]">
-              {energyResult.energyGrade}
-            </span>
-          </button>
+            <button
+              onClick={() => handleOpenFloorSim(simStage)}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 ${
+                mode === 'floorsim'
+                  ? 'bg-emerald-400 text-slate-950 shadow'
+                  : 'text-emerald-300 hover:bg-slate-800 hover:text-emerald-200'
+              }`}
+            >
+              <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Gulvfall<span className="hidden sm:inline">-sim (12)</span>
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                setIsPlaying(false);
+                setMode('macro');
+                setMobileInspectorOpen(false);
+              }}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 ${
+                mode === 'macro'
+                  ? 'bg-amber-400 text-slate-950 shadow'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Microscope className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Makro<span className="hidden sm:inline"> (8)</span>
+              </span>
+            </button>
+
+            <button
+              onClick={() => setWorkersEnabled((v) => !v)}
+              title="Slå av/på animerte bygningsarbeidere i The Sims-stil (Hurtigtast: W)"
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition sm:px-2.5 ${
+                workersEnabled
+                  ? 'bg-orange-500 text-slate-950 shadow shadow-orange-500/30'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <HardHat className="h-3.5 w-3.5 shrink-0" />
+              <span>Arbeidere {workersEnabled ? 'PÅ' : 'AV'}</span>
+            </button>
+
+            {workersEnabled && (
+              <button
+                onClick={() => setWorkerBubbles((v) => !v)}
+                title="Vis/skjul Sims-aktivitetsbobler over arbeiderne"
+                className={`hidden shrink-0 whitespace-nowrap rounded-lg px-2 py-1 text-[10px] font-bold transition xl:inline-flex ${
+                  workerBubbles
+                    ? 'bg-slate-800 text-orange-300'
+                    : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300'
+                }`}
+              >
+                Bobler
+              </button>
+            )}
+
+            <button
+              onClick={() => setDaylightMode((v) => !v)}
+              title="Bytt mellom Nordisk dagslys (tomt med skog) og mørk CAD-studio (Hurtigtast: L)"
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition ${
+                daylightMode
+                  ? 'bg-sky-400/20 text-sky-200 hover:bg-sky-400/30'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              {daylightMode ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden xl:inline">{daylightMode ? 'Dagslys' : 'CAD'}</span>
+            </button>
+
+            <button
+              onClick={() => setCalcOpen(true)}
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-bold transition ${
+                energyResult.overallPass
+                  ? 'text-emerald-300 hover:bg-slate-800'
+                  : 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
+              }`}
+              title="Åpne TEK17 klimasone- og U-verdikalkulator"
+            >
+              <Thermometer className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden xl:inline">Klima & U</span>
+              <span className="rounded bg-slate-950 px-1.5 py-0.5 font-mono text-[10px]">
+                {energyResult.energyGrade}
+              </span>
+            </button>
+          </div>
         </div>
 
-        {/* Right: Quick Search + Checklist Progress */}
-        <div className="flex items-center gap-2">
-          <div className="relative hidden xl:block">
+        {/* Right: Mobile Guide Drawer Toggle + Desktop Quick Search & Checklist Progress */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setMobileInspectorOpen((v) => !v)}
+            aria-label={mobileInspectorOpen ? 'Skjul detaljpanel' : 'Åpne TEK17-guide og detaljer'}
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition lg:hidden ${
+              mobileInspectorOpen
+                ? 'border-sky-400 bg-sky-500 text-slate-950 shadow'
+                : 'border-sky-500/50 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+            }`}
+          >
+            {mobileInspectorOpen ? <X className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+            <span>{mobileInspectorOpen ? 'Lukk' : 'Guide'}</span>
+          </button>
+          <div ref={searchBoxRef} className="relative hidden xl:block">
             <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 focus-within:border-sky-500">
               <Search className="mr-1.5 h-3.5 w-3.5 text-slate-400" />
               <input
@@ -694,7 +772,9 @@ export default function App() {
                   <button
                     key={idx}
                     onClick={() => {
-                      if (res.targetMode === 'floorsim') {
+                      if (res.targetMode === 'macro' && res.macroTarget) {
+                        handleOpenMacro(res.macroTarget);
+                      } else if (res.targetMode === 'floorsim') {
                         handleOpenFloorSim(res.stepId);
                       } else if (res.targetMode === 'bathroom') {
                         handleSelectBathroomStep(res.stepId);
@@ -730,25 +810,29 @@ export default function App() {
       </header>
 
       {/* MAIN WORKSPACE */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {mode === 'house' && (
-          <StepSidebar
-            currentStep={currentStep}
-            onSelectStep={handleSelectStep}
-            checkedItems={checkedItems}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={handleToggleSidebar}
-          />
+          <div className="hidden h-full md:flex">
+            <StepSidebar
+              currentStep={currentStep}
+              onSelectStep={handleSelectStep}
+              checkedItems={checkedItems}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={handleToggleSidebar}
+            />
+          </div>
         )}
 
         {mode === 'bathroom' && (
-          <BathroomSidebar
-            currentStep={bathroomStep}
-            onSelectStep={handleSelectBathroomStep}
-            checkedItems={checkedItems}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={handleToggleSidebar}
-          />
+          <div className="hidden h-full md:flex">
+            <BathroomSidebar
+              currentStep={bathroomStep}
+              onSelectStep={handleSelectBathroomStep}
+              checkedItems={checkedItems}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={handleToggleSidebar}
+            />
+          </div>
         )}
 
         <main className="relative min-w-0 flex-1 overflow-hidden bg-slate-900">
@@ -857,42 +941,81 @@ export default function App() {
           />
         </main>
 
-        {mode === 'floorsim' ? (
-          <FloorSimInspector
-            currentStage={simStage}
-            stageData={simStageData}
-            isPlaying={simPlaying}
-            onTogglePlay={handleToggleSimPlay}
-            onSelectStage={handleSelectSimStage}
-            onRestart={handleRestartSim}
-            simulateDefect={simDefect}
-          />
-        ) : mode === 'bathroom' ? (
-          <BathroomInspectorPanel
-            stepData={bathroomStepData}
-            activeHotspot={activeHotspot}
-            onClearHotspot={() => setActiveHotspot(null)}
-            checkedItems={checkedItems}
-            onToggleCheck={handleToggleCheck}
-            onOpenMacro={handleOpenMacro}
-            onOpenFloorSim={handleOpenFloorSim}
-          />
-        ) : (
-          <InspectorPanel
-            mode={mode}
-            stepData={currentStepData}
-            activeHotspot={activeHotspot}
-            onClearHotspot={handleClearHotspot}
-            checkedItems={checkedItems}
-            onToggleCheck={handleToggleCheck}
-            onOpenMacro={handleOpenMacro}
-            onOpenBathroomGuide={handleOpenBathroomMode}
-            macroId={macroId}
-            onExitMacro={handleExitMacro}
-            climateZone={climateZone}
-            onOpenCalculator={handleOpenCalc}
+        {mobileInspectorOpen && (
+          <div
+            onClick={() => setMobileInspectorOpen(false)}
+            className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden"
+            aria-hidden="true"
           />
         )}
+
+        <div
+          className={
+            mobileInspectorOpen
+              ? 'fixed inset-x-0 bottom-0 z-50 flex h-[74dvh] flex-col overflow-hidden rounded-t-2xl border-t border-slate-700 bg-slate-950 shadow-2xl lg:static lg:inset-auto lg:z-auto lg:h-full lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none'
+              : 'hidden lg:flex lg:h-full'
+          }
+        >
+          {/* Mobile Bottom-Sheet Header */}
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/95 px-4 py-2 lg:hidden">
+            <div className="flex items-center gap-2">
+              <span className="h-1 w-8 rounded-full bg-slate-600" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                {mode === 'floorsim'
+                  ? 'Gulvfall-simulering'
+                  : mode === 'bathroom'
+                  ? 'Bad & VVS-guide'
+                  : mode === 'macro'
+                  ? '1:1 Ingeniørsnitt'
+                  : 'TEK17 Byggeguide'}
+              </span>
+            </div>
+            <button
+              onClick={() => setMobileInspectorOpen(false)}
+              className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+              Vis 3D
+            </button>
+          </div>
+
+          {mode === 'floorsim' ? (
+            <FloorSimInspector
+              currentStage={simStage}
+              stageData={simStageData}
+              isPlaying={simPlaying}
+              onTogglePlay={handleToggleSimPlay}
+              onSelectStage={handleSelectSimStage}
+              onRestart={handleRestartSim}
+              simulateDefect={simDefect}
+            />
+          ) : mode === 'bathroom' ? (
+            <BathroomInspectorPanel
+              stepData={bathroomStepData}
+              activeHotspot={activeHotspot}
+              onClearHotspot={() => setActiveHotspot(null)}
+              checkedItems={checkedItems}
+              onToggleCheck={handleToggleCheck}
+              onOpenMacro={handleOpenMacro}
+              onOpenFloorSim={handleOpenFloorSim}
+            />
+          ) : (
+            <InspectorPanel
+              mode={mode}
+              stepData={currentStepData}
+              activeHotspot={activeHotspot}
+              onClearHotspot={handleClearHotspot}
+              checkedItems={checkedItems}
+              onToggleCheck={handleToggleCheck}
+              onOpenMacro={handleOpenMacro}
+              onOpenBathroomGuide={handleOpenBathroomMode}
+              macroId={macroId}
+              onExitMacro={handleExitMacro}
+              climateZone={climateZone}
+              onOpenCalculator={handleOpenCalc}
+            />
+          )}
+        </div>
       </div>
 
       {mode === 'house' && (

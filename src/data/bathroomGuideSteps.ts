@@ -56,9 +56,10 @@ export const BATHROOM_STEPS: BathroomStep[] = [
         standard: 'BVN 31.201 · Byggforsk 541.805',
       },
       {
-        code: 'TEK17 § 15-5',
-        title: 'Avløpsinstallasjon',
+        code: 'TEK17 § 15-6',
+        title: 'Innvendig avløpsinstallasjon',
         requirement: 'Avløpsrør skal ha tilstrekkelig selvrensende fall (≥ 1:60 for Ø75/Ø110) og være tette ved trykk-/vannprøve.',
+        standard: 'Byggforsk 553.112',
       },
     ],
     materials: [
@@ -225,7 +226,7 @@ export const BATHROOM_STEPS: BathroomStep[] = [
       'Fest veggbokser solid i spikerslag med rustfrie skruer: Dusj = cc 150 mm i H = 1100 mm (varmt til VENSTRE, kaldt til HØYRE!). Servant = cc 100 mm i H = 550 mm.',
       'Trekk 15 mm PEX i 25 mm varerør (rød = varmt, blå = kaldt) med myke bøyer (min. bøyeradius 150 mm) og klamre varerør cc 600 mm uten å klemme dem flate.',
       'Koble alt til samlestokk i skapet med tette gummimuffer i bunnplaten, og monter sveiset/skrudd skjøteplugg i alle veggbokser.',
-      'Utfør dokumentert trykktest (min. 10 bar eller 1,5× driftstrykk i 30 min) og fotografer manometeret før veggene lukkes!',
+      'Utfør dokumentert trykktest (1,5× maks driftstrykk, typisk 10 bar i min. 30 min iht. SINTEF TG / NS-EN 806-4) og fotografer manometeret før veggene lukkes!',
     ],
     tools: ['PEX-rørkutter', 'Moment-/fastnøkler', 'Trykktestpumpe m/manometer', 'Laser for cc 150 mm dusjboks'],
     keyMetrics: [
@@ -422,7 +423,7 @@ export const BATHROOM_STEPS: BathroomStep[] = [
     checklist: [
       { id: 'b5-1', text: 'Elektriker har lagt varmekabel, gulvføler i tett K-rør og dokumentert måleverdier', critical: true },
       { id: 'b5-2', text: 'Fall kontrollert med rettholt og vater: ≥ 1:50 i dusjsone og ≥ 1:100 på øvrig gulv', critical: true },
-      { id: 'b5-3', text: 'Høydeforskjell mellom topp sluk og topp ferdig gulv/membran ved dør er minst 25 mm', critical: true },
+      { id: 'b5-3', text: 'Høydeforskjell mellom topp slukrist og topp vanntett membran ved dørterskel er minst 25 mm (TEK17 § 13-15)', critical: true },
       { id: 'b5-4', text: 'Massen har herdet til anbefalt restfuktighet før membranen påføres' },
     ],
     cameraPos: [2.7, 2.0, 2.7],

@@ -65,6 +65,7 @@ function buildSeries(
 // Shared exact coordinates matching FoundationSteps, FramingSteps, EnvelopeSteps & SystemsAndInteriorSteps
 const STUD_XS: number[] = [];
 for (let x = -4.7; x <= 4.71; x += 0.6) STUD_XS.push(Number(x.toFixed(2)));
+if (STUD_XS[STUD_XS.length - 1] < 4.69) STUD_XS.push(4.7);
 
 const STUD_ZS: number[] = [];
 for (let z = -3.6; z <= 3.61; z += 0.6) STUD_ZS.push(Number(z.toFixed(2)));

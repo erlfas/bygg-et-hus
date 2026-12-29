@@ -121,6 +121,8 @@ export const FramingSteps: React.FC<Props> = ({
   const studXs = useMemo(() => {
     const arr: number[] = [];
     for (let x = -4.7; x <= 4.71; x += 0.6) arr.push(Number(x.toFixed(2)));
+    // Byggforsk 523.251 / 522.351: always close the cc 600 module grid with the East corner stud & East rim floor joist at X = +4.7
+    if (arr[arr.length - 1] < 4.69) arr.push(4.7);
     return arr;
   }, []);
 
