@@ -16,6 +16,8 @@ interface HouseModelProps {
   workersEnabled: boolean;
 }
 
+const EMPTY_CLIP_PLANES: THREE.Plane[] = [];
+
 export const HouseModel: React.FC<HouseModelProps> = React.memo(({
   currentStep,
   layers,
@@ -25,42 +27,44 @@ export const HouseModel: React.FC<HouseModelProps> = React.memo(({
 }) => {
   const mats = useMemo(() => createHouseMaterials(), []);
   const clipPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100), []);
+  const clipNormal = useMemo(() => new THREE.Vector3(), []);
+  const clipPlanesArr = useMemo(() => [clipPlane], [clipPlane]);
 
-  // Dynamically update the Three.js local clipping plane across ALL house materials
+  // Dynamically update the Three.js local clipping plane across ALL house materials (zero per-drag allocations!)
   useEffect(() => {
     if (cutaway.enabled) {
       if (cutaway.axis === 'x') {
-        // Slice X from -5.4 to +5.4
         const pos = -5.4 + cutaway.value * 10.8;
-        clipPlane.set(new THREE.Vector3(-1, 0, 0), pos);
+        clipNormal.set(-1, 0, 0);
+        clipPlane.set(clipNormal, pos);
       } else if (cutaway.axis === 'y') {
-        // Slice Y (floor plan cutaway!) from -0.6 to +7.6
         const pos = -0.6 + cutaway.value * 8.2;
-        clipPlane.set(new THREE.Vector3(0, -1, 0), pos);
+        clipNormal.set(0, -1, 0);
+        clipPlane.set(clipNormal, pos);
       } else {
-        // Slice Z from -4.6 to +4.6
         const pos = -4.6 + cutaway.value * 9.2;
-        clipPlane.set(new THREE.Vector3(0, 0, -1), pos);
+        clipNormal.set(0, 0, -1);
+        clipPlane.set(clipNormal, pos);
       }
       mats.all.forEach((m) => {
         const prevCount = m.clippingPlanes?.length ?? 0;
         if (prevCount !== 1 || m.clippingPlanes?.[0] !== clipPlane) {
-          m.clippingPlanes = [clipPlane];
+          m.clippingPlanes = clipPlanesArr;
           if (prevCount !== 1) m.needsUpdate = true;
         }
-        syncGhostClippingPlanes(m, [clipPlane]);
+        syncGhostClippingPlanes(m, clipPlanesArr);
       });
     } else {
       mats.all.forEach((m) => {
         const prevCount = m.clippingPlanes?.length ?? 0;
         if (prevCount !== 0) {
-          m.clippingPlanes = [];
+          m.clippingPlanes = EMPTY_CLIP_PLANES;
           m.needsUpdate = true;
         }
-        syncGhostClippingPlanes(m, []);
+        syncGhostClippingPlanes(m, EMPTY_CLIP_PLANES);
       });
     }
-  }, [cutaway.enabled, cutaway.axis, cutaway.value, clipPlane, mats]);
+  }, [cutaway.enabled, cutaway.axis, cutaway.value, clipPlane, clipNormal, clipPlanesArr, mats]);
 
   // Dispose materials & procedural textures cleanly on unmount
   useEffect(() => {

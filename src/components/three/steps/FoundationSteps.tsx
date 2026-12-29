@@ -261,18 +261,31 @@ export const FoundationSteps: React.FC<Props> = ({
               </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.44} end={0.58} active={anim2} seatOffset={[0, 0.08, 0]}>
+              {/* Perimeter Frost Protection Wings (Frostsikringsvinger 60 mm XPS) */}
               <mesh position={[0, -0.43, 4.35]} material={mats.epsFoam} receiveShadow>
-                <boxGeometry args={[10.9, 0.06, 0.72]} />
+                <boxGeometry args={[9.9, 0.06, 0.72]} />
               </mesh>
               <mesh position={[0, -0.43, -4.35]} material={mats.epsFoam} receiveShadow>
-                <boxGeometry args={[10.9, 0.06, 0.72]} />
+                <boxGeometry args={[9.9, 0.06, 0.72]} />
               </mesh>
               <mesh position={[5.3, -0.43, 0]} material={mats.epsFoam} receiveShadow>
-                <boxGeometry args={[0.72, 0.06, 8.0]} />
+                <boxGeometry args={[0.72, 0.06, 7.98]} />
               </mesh>
               <mesh position={[-5.3, -0.43, 0]} material={mats.epsFoam} receiveShadow>
-                <boxGeometry args={[0.72, 0.06, 8.0]} />
+                <boxGeometry args={[0.72, 0.06, 7.98]} />
               </mesh>
+              {/* Enlarged Double-Thickness 100 mm Corner Frost-Protection Pads (Hjørneisolasjon ≥ 1,10 m, Byggforsk 521.111!)
+                  Counteracts 2D corner heat loss and eliminates cold-corner frost heave! */}
+              {[
+                [5.35, 4.4],
+                [-5.35, 4.4],
+                [5.35, -4.4],
+                [-5.35, -4.4],
+              ].map(([cx, cz], ci) => (
+                <mesh key={`frost-corner-${ci}`} position={[cx, -0.415, cz]} material={mats.epsFoam} receiveShadow>
+                  <boxGeometry args={[1.08, 0.095, 1.08]} />
+                </mesh>
+              ))}
             </WorkerBuiltElement>
           </group>
         </StepGroup>

@@ -103,7 +103,18 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
         />
       )}
 
-      {/* Step 8+: Total Ridge Height 6,85 m & 34° Roof Pitch */}
+      {/* Step 7 & 11: 2nd-Floor Gable Escape Window Opening B+H ≥ 1,50 m (TEK17 § 11-13) */}
+      {(currentStep === 7 || currentStep === 11) && (
+        <DimLine
+          start={[5.15, 3.48, 0.56]}
+          end={[5.15, 4.7, 0.56]}
+          label="Rømningsvindu B+H = 2,34 m (§ 11-13)"
+          color="#fb923c"
+          tickAxis="z"
+        />
+      )}
+
+      {/* Step 8+: Total Ridge Height 6,85 m & 34° Roof Pitch + 550 mm Eaves Overhang (Byggforsk 525.106) */}
       {currentStep >= 8 && (
         <DimLine
           start={[5.45, 0.0, 0.0]}
@@ -111,6 +122,15 @@ export const CadDimensions: React.FC<CadDimensionsProps> = React.memo(({
           label={`6,85 m mønehøyde · 34° (${climateZone.snowLoad})`}
           color="#38bdf8"
           tickAxis="x"
+        />
+      )}
+      {(currentStep === 8 || currentStep === 9) && (
+        <DimLine
+          start={[4.8, 3.92, 3.9]}
+          end={[4.8, 3.92, 4.48]}
+          label="550 mm takutstikk (525.106)"
+          color="#fbbf24"
+          tickAxis="y"
         />
       )}
 

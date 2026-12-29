@@ -39,7 +39,7 @@ export const Tek17CalculatorModal: React.FC<Tek17CalculatorModalProps> = ({
   if (!open) return null;
 
   const zone = CLIMATE_ZONES[climateZoneId];
-  const res = calculateTek17Energy(energyParams, 150);
+  const res = calculateTek17Energy(energyParams, 150, climateZoneId);
 
   const applyZoneRecommended = (id: ClimateZoneId) => {
     const z = CLIMATE_ZONES[id];

@@ -34,6 +34,7 @@ const SIM_MATS = {
   waterDrop: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.9 }),
   puddleFill: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.48 }),
   puddleRing: new THREE.MeshBasicMaterial({ color: '#f43f5e' }),
+  peBondGreen: new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
 };
 
 /**
@@ -406,11 +407,20 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
               <mesh position={[0, 0.008, pos]} geometry={SHARED_SIM_GEOMS.meshZ} material={mats.rebar} />
             </React.Fragment>
           ))}
+          {/* NEK 400-7-701.415.2 Brass Equipotential Bonding Clamp + 4 mm² Yellow-Green PE Earth Lead on 3 mm Rebar Mesh! */}
+          <mesh position={[0.85, 0.014, -0.86]} material={mats.brass}>
+            <boxGeometry args={[0.032, 0.022, 0.032]} />
+          </mesh>
+          <mesh position={[0.88, 0.016, -0.98]} rotation={[Math.PI / 2, 0, -0.22]} material={SIM_MATS.peBondGreen}>
+            <cylinderGeometry args={[0.006, 0.006, 0.24, 8]} />
+          </mesh>
+          <mesh position={[0.9, 0.44, -1.11]} material={SIM_MATS.peBondGreen}>
+            <cylinderGeometry args={[0.006, 0.006, 0.85, 8]} />
+          </mesh>
         </group>
       )}
-
       {/* ================================================================= */}
-      {/* STAGE 4 (Elektriker): Animert Varmekabel (cc 100 mm, fri ved sluk)*/}
+      {/* STAGE 4 (Elektriker): Varmekabel 100 W/m² + gulvføler i K-rør     */}
       {/* ================================================================= */}
       {stage >= 4 && stage <= 7 && cableDrawCount >= 2 && (
         <group name="sim-stage-4-heating-cable">

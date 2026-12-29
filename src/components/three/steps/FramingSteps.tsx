@@ -972,11 +972,26 @@ export const FramingSteps: React.FC<Props> = ({
               );
             })}
 
-            {/* 8.3 Longitudinal Wind Bracing Strips & Steel X-Straps: Front (Lars 0.88..0.94 & 0.94..1.00) + Back (Eirik 0.88..1.00) */}
+            {/* 8.3 Longitudinal Wind Bracing Strips, Steel X-Straps & Structural Gable Overhang Ladder Outriggers (Gavlutstikk 48×148, Byggforsk 525.106!) */}
             <WorkerBuiltElement start={0.88} end={0.94} active={anim8} seatOffset={[0, 0.08, 0]}>
               <mesh position={[-2.4, 5.5, 1.8]} rotation={[pitchRad, 0.55, 0]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[4.4, 0.006, 0.045]} />
               </mesh>
+              {/* West Gable Overhang Ladder Outriggers (X = -4.2 -> -5.26) carrying 550 mm snow-loaded gable overhang */}
+              {([1, -1] as const).map((side) => (
+                <React.Fragment key={`gow-${side}`}>
+                  {[0.8, 2.0, 3.2, 4.15].map((d, di) => {
+                    const oz = side * d * Math.cos(pitchRad);
+                    const oy = ridgeY - d * Math.sin(pitchRad) - 0.04;
+                    return (
+                      <mesh key={`ow-${side}-${di}`} position={[-4.74, oy, oz]} rotation={[side * pitchRad, 0, 0]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.08, 0.148, 0.048]} />
+                      </mesh>
+                    );
+                  })}
+                  <mesh position={[-5.26, rafterCenterY, side * rafterCenterZ]} rotation={[side * pitchRad, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussRafter} material={mats.trussWood} castShadow />
+                </React.Fragment>
+              ))}
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.94} end={1.0} active={anim8} seatOffset={[0, 0.08, 0]}>
               <mesh position={[0, 5.9, 1.2]} rotation={[pitchRad, 0, 0]} material={mats.spruceWood}>
@@ -985,6 +1000,21 @@ export const FramingSteps: React.FC<Props> = ({
               <mesh position={[2.4, 5.5, 1.8]} rotation={[pitchRad, -0.55, 0]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[4.4, 0.006, 0.045]} />
               </mesh>
+              {/* East Gable Overhang Ladder Outriggers (X = +4.2 -> +5.26) carrying 550 mm snow-loaded gable overhang */}
+              {([1, -1] as const).map((side) => (
+                <React.Fragment key={`goe-${side}`}>
+                  {[0.8, 2.0, 3.2, 4.15].map((d, di) => {
+                    const oz = side * d * Math.cos(pitchRad);
+                    const oy = ridgeY - d * Math.sin(pitchRad) - 0.04;
+                    return (
+                      <mesh key={`oe-${side}-${di}`} position={[4.74, oy, oz]} rotation={[side * pitchRad, 0, 0]} material={mats.trussWood} castShadow>
+                        <boxGeometry args={[1.08, 0.148, 0.048]} />
+                      </mesh>
+                    );
+                  })}
+                  <mesh position={[5.26, rafterCenterY, side * rafterCenterZ]} rotation={[side * pitchRad, 0, 0]} geometry={SHARED_FASTENER_GEOMS.trussRafter} material={mats.trussWood} castShadow />
+                </React.Fragment>
+              ))}
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.88} end={1.0} active={anim8} seatOffset={[0, 0.08, 0]}>
               <mesh position={[0, 5.9, -1.2]} rotation={[-pitchRad, 0, 0]} material={mats.spruceWood}>

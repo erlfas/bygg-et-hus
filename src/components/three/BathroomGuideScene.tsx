@@ -41,9 +41,12 @@ const BATH_MATS = {
     roughness: 0.22,
   }),
   levelPin: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 }),
+  peBondGreen: new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
   overlayWet: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
+  overlayZone0: new THREE.MeshBasicMaterial({ color: '#be123c', transparent: true, opacity: 0.34, depthWrite: false }),
   overlayZone1: new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.14, depthWrite: false }),
   overlayZone2: new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.09, depthWrite: false }),
+  slopeArrow: new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
   ringGreen: new THREE.MeshBasicMaterial({ color: '#34d399', side: THREE.DoubleSide }),
 };
 
@@ -485,46 +488,62 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
       {currentStep >= 5 && (
         <StepGroup stepId={5} currentStep={currentStep} highlightNewOnly={highlightNewOnly}>
           <group name="bath-step-5-heating-screed">
-            {/* 3 mm Welded Steel Mesh (Armeringsnett 100×100 mm) supporting heating cable */}
-            {Array.from({ length: 10 }, (_, i) => -0.95 + i * 0.21).map((pos) => (
-              <React.Fragment key={`bm-${pos}`}>
-                <mesh position={[pos, -0.002, 0]} geometry={SHARED_BATH_GEOMS.meshX} material={mats.rebar} />
-                <mesh position={[0, -0.001, pos]} geometry={SHARED_BATH_GEOMS.meshZ} material={mats.rebar} />
-              </React.Fragment>
-            ))}
-            {/* Continuous Serpentine Red Electric Heating Cable (cc 100 mm, keeping clear of drain!) */}
-            {heatLoopsZ.map((z, idx) => {
-              const nearDrain = z < -0.35;
-              const len = nearDrain ? 1.45 : 2.05;
-              const cx = nearDrain ? 0.35 : 0.05;
-              const nextZ = heatLoopsZ[idx + 1];
-              const turnX = idx % 2 === 0 ? cx + len / 2 : cx - len / 2;
-              return (
-                <React.Fragment key={`hc-${idx}`}>
-                  <mesh position={[cx, 0.006, z]} material={mats.pexRed}>
-                    <boxGeometry args={[len, 0.011, 0.011]} />
+            {/* Buried under-screed layer (3 mm steel mesh, heating cable, K-rør sensor, NEK 400 PE bonding, blue primer & gauge pins) — rendered only during Step 5 translucent pour so Steps 6–10 avoid ~45 occluded draw calls */}
+            {currentStep === 5 && (
+              <group name="bath-step-5-embedded-under-screed">
+                {/* 3 mm Welded Steel Mesh (Armeringsnett 100×100 mm) supporting heating cable */}
+                {Array.from({ length: 10 }, (_, i) => -0.95 + i * 0.21).map((pos) => (
+                  <React.Fragment key={`bm-${pos}`}>
+                    <mesh position={[pos, -0.002, 0]} geometry={SHARED_BATH_GEOMS.meshX} material={mats.rebar} />
+                    <mesh position={[0, -0.001, pos]} geometry={SHARED_BATH_GEOMS.meshZ} material={mats.rebar} />
+                  </React.Fragment>
+                ))}
+                {/* Continuous Serpentine Red Electric Heating Cable (cc 100 mm, keeping clear of drain!) */}
+                {heatLoopsZ.map((z, idx) => {
+                  const nearDrain = z < -0.35;
+                  const len = nearDrain ? 1.45 : 2.05;
+                  const cx = nearDrain ? 0.35 : 0.05;
+                  const nextZ = heatLoopsZ[idx + 1];
+                  const turnX = idx % 2 === 0 ? cx + len / 2 : cx - len / 2;
+                  return (
+                    <React.Fragment key={`hc-${idx}`}>
+                      <mesh position={[cx, 0.006, z]} material={mats.pexRed}>
+                        <boxGeometry args={[len, 0.011, 0.011]} />
+                      </mesh>
+                      {nextZ !== undefined && (
+                        <mesh position={[turnX, 0.006, (z + nextZ) / 2]} material={mats.pexRed}>
+                          <boxGeometry args={[0.011, 0.011, Math.abs(nextZ - z) + 0.011]} />
+                        </mesh>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+                {/* Cold-lead splice sleeve (skjøtemuffe inside screed!) */}
+                <mesh position={[0.96, 0.008, -0.98]} material={mats.windowFrame}>
+                  <cylinderGeometry args={[0.012, 0.012, 0.055, 10]} />
+                </mesh>
+                {/* Purple 16 mm K-rør floor thermostat sensor conduit */}
+                <mesh position={[0.55, 0.007, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.electricConduit}>
+                  <cylinderGeometry args={[0.01, 0.01, 1.85, 10]} />
+                </mesh>
+                {/* NEK 400-7-701.415.2 Equipotential Bonding Clamp (Jordingsklemme) + 4 mm² Yellow-Green PE Lead bonded to 3 mm Rebar Mesh */}
+                <group name="nek400-pe-equipotential-bonding">
+                  <mesh position={[0.73, 0.006, -0.88]} material={mats.brass}>
+                    <boxGeometry args={[0.032, 0.022, 0.032]} />
                   </mesh>
-                  {nextZ !== undefined && (
-                    <mesh position={[turnX, 0.006, (z + nextZ) / 2]} material={mats.pexRed}>
-                      <boxGeometry args={[0.011, 0.011, Math.abs(nextZ - z) + 0.011]} />
-                    </mesh>
-                  )}
-                </React.Fragment>
-              );
-            })}
-            {/* Cold-lead splice sleeve (skjøtemuffe inside screed!) */}
-            <mesh position={[0.96, 0.008, -0.98]} material={mats.windowFrame}>
-              <cylinderGeometry args={[0.012, 0.012, 0.055, 10]} />
-            </mesh>
-            {/* Purple 16 mm K-rør floor thermostat sensor conduit */}
-            <mesh position={[0.55, 0.007, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.electricConduit}>
-              <cylinderGeometry args={[0.01, 0.01, 1.85, 10]} />
-            </mesh>
-
-            {/* Step 5: Blue Primer Coat + 8 mm White PE Perimeter Expansion Strip (Kantbånd) */}
-            <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={BATH_MATS.primerCoat}>
-              <planeGeometry args={[2.3, 2.3]} />
-            </mesh>
+                  <mesh position={[0.84, 0.008, -0.96]} rotation={[0, -0.65, Math.PI / 2]} material={BATH_MATS.peBondGreen}>
+                    <cylinderGeometry args={[0.006, 0.006, 0.26, 8]} />
+                  </mesh>
+                  <mesh position={[0.94, 0.68, -1.072]} material={BATH_MATS.peBondGreen}>
+                    <cylinderGeometry args={[0.006, 0.006, 1.35, 8]} />
+                  </mesh>
+                </group>
+                {/* Step 5: Blue Primer Coat */}
+                <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={BATH_MATS.primerCoat}>
+                  <planeGeometry args={[2.3, 2.3]} />
+                </mesh>
+              </group>
+            )}
             <mesh position={[0, 0.025, -1.068]} material={mats.epsFoam}>
               <boxGeometry args={[2.22, 0.06, 0.01]} />
             </mesh>
@@ -976,22 +995,32 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
         </group>
       )}
 
-      {/* Overlay 2: NEK 400 Electrical Safety Zones (Zone 1 Red in shower, Zone 2 Amber 60 cm outside) */}
+      {/* Overlay 2: NEK 400-7-701 Electrical Safety Zones (Zone 0: 0–10 cm IPX7, Zone 1: H=2,25 m IPX4, Zone 2: +60 cm) */}
       {overlays.elecZones && (
         <group name="overlay-nek400-elec-zones">
-          {/* Zone 1: Shower volume (90×90×225 cm) */}
-          <mesh position={[-0.62, 1.15, -0.62]} material={BATH_MATS.overlayZone1}>
-            <boxGeometry args={[0.94, 2.15, 0.94]} />
+          {/* Zone 0: Wet shower floor trough (0–10 cm above finished floor, IPX7 / maks 12V SELV!) */}
+          <mesh position={[-0.62, 0.125, -0.62]} material={BATH_MATS.overlayZone0}>
+            <boxGeometry args={[0.94, 0.1, 0.94]} />
           </mesh>
-          <Html position={[-0.62, 2.18, -0.62]} center zIndexRange={[11, 0]}>
-            <div className="pointer-events-none whitespace-nowrap rounded border border-rose-400 bg-rose-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 shadow">
-              SONE 1 (NEK 400): Maks 12V / IPX4
+          <Html position={[-0.62, 0.24, -0.22]} center zIndexRange={[11, 0]}>
+            <div className="pointer-events-none whitespace-nowrap rounded border border-rose-500 bg-rose-950/95 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-100 shadow">
+              SONE 0 (0–10 cm): IPX7 · Maks 12V SELV
             </div>
           </Html>
 
-          {/* Zone 2: 60 cm safety buffer outside shower */}
-          <mesh position={[-0.32, 1.15, -0.32]} material={BATH_MATS.overlayZone2}>
-            <boxGeometry args={[1.54, 2.15, 1.54]} />
+          {/* Zone 1: Shower volume up to exact H = 2,25 m (NEK 400-7-701.32) */}
+          <mesh position={[-0.62, 1.2, -0.62]} material={BATH_MATS.overlayZone1}>
+            <boxGeometry args={[0.94, 2.25, 0.94]} />
+          </mesh>
+          <Html position={[-0.62, 2.28, -0.62]} center zIndexRange={[11, 0]}>
+            <div className="pointer-events-none whitespace-nowrap rounded border border-rose-400 bg-rose-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-200 shadow">
+              SONE 1 (H = 2,25 m): Maks 12V / IPX4
+            </div>
+          </Html>
+
+          {/* Zone 2: 60 cm safety buffer outside shower (H = 2,25 m) */}
+          <mesh position={[-0.32, 1.2, -0.32]} material={BATH_MATS.overlayZone2}>
+            <boxGeometry args={[1.54, 2.25, 1.54]} />
           </mesh>
           <Html position={[0.18, 1.85, 0.25]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-amber-400 bg-amber-950/90 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 shadow">
@@ -1001,13 +1030,22 @@ export const BathroomGuideScene: React.FC<BathroomGuideSceneProps> = React.memo(
         </group>
       )}
 
-      {/* Overlay 3: Fall 1:50 / 1:100 Arrows + Ø 1500 mm Wheelchair Turning Circle (§ 12-9) */}
+      {/* Overlay 3: Fall 1:50 / 1:100 Arrows with 3D Arrowheads + Ø 1500 mm Wheelchair Turning Circle (§ 12-9) */}
       {(overlays.slopeAndCircle || currentStep === 10) && (
         <group name="overlay-slope-circle">
           {/* Slope arrows pointing cleanly into floor drain (-0.65, -0.65) */}
-          <Line points={[[-0.15, 0.1, -0.15], [-0.55, 0.1, -0.55]]} color="#38bdf8" lineWidth={2.5} />
-          <Line points={[[-0.15, 0.1, -0.65], [-0.52, 0.1, -0.65]]} color="#38bdf8" lineWidth={2.5} />
-          <Line points={[[-0.65, 0.1, -0.15], [-0.65, 0.1, -0.52]]} color="#38bdf8" lineWidth={2.5} />
+          <Line points={[[-0.15, 0.1, -0.15], [-0.54, 0.1, -0.54]]} color="#38bdf8" lineWidth={2.5} />
+          <mesh position={[-0.54, 0.1, -0.54]} rotation={[-Math.PI / 2, 0, Math.PI / 4]} material={BATH_MATS.slopeArrow}>
+            <coneGeometry args={[0.032, 0.085, 8]} />
+          </mesh>
+          <Line points={[[-0.15, 0.1, -0.65], [-0.51, 0.1, -0.65]]} color="#38bdf8" lineWidth={2.5} />
+          <mesh position={[-0.51, 0.1, -0.65]} rotation={[0, 0, Math.PI / 2]} material={BATH_MATS.slopeArrow}>
+            <coneGeometry args={[0.032, 0.085, 8]} />
+          </mesh>
+          <Line points={[[-0.65, 0.1, -0.15], [-0.65, 0.1, -0.51]]} color="#38bdf8" lineWidth={2.5} />
+          <mesh position={[-0.65, 0.1, -0.51]} rotation={[-Math.PI / 2, 0, 0]} material={BATH_MATS.slopeArrow}>
+            <coneGeometry args={[0.032, 0.085, 8]} />
+          </mesh>
           <Html position={[-0.28, 0.14, -0.28]} center zIndexRange={[11, 0]}>
             <div className="pointer-events-none whitespace-nowrap rounded border border-sky-400 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
               Fall 1:50 → sluk

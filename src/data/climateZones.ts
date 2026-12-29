@@ -88,29 +88,43 @@ export interface Tek17EnergyResult {
   energyGrade: 'A' | 'B' | 'C' | 'D';
 }
 
+// Authentic NS 3031 regional heating degree-day climate factors (Oslo = 1.00 reference)
+const CLIMATE_HEAT_FACTOR: Record<ClimateZoneId, number> = {
+  ostlandet: 1.0,
+  vestlandet: 0.9,
+  innlandet: 1.22,
+  nordnorge: 1.26,
+};
+
 /**
- * Engineering approximation aligned with TEK17 § 14-2 (energiramme småhus = 100 + 1600/m² BRA)
- * and § 14-3 (minimumskrav) for a 150 m² Norwegian single-family house.
+ * Engineering approximation aligned with TEK17 § 14-2 (energiramme småhus = 100 + 1600/m² BRA),
+ * § 14-3 (minimumskrav), NS 3031 climate zones and NS-EN ISO 13370 ground thermal resistance.
  */
-export function calculateTek17Energy(p: EnergyParams, braM2 = 150): Tek17EnergyResult {
-  // Thermal resistances (lambda mineral wool ~ 0.035 incl. ~12% wood framing bridge factor)
-  const rWall = 0.17 + (p.wallInsulationMm / 1000) / 0.039 + 0.25; // incl. cladding/airgap/boards
+export function calculateTek17Energy(
+  p: EnergyParams,
+  braM2 = 150,
+  climateZoneId: ClimateZoneId = 'ostlandet'
+): Tek17EnergyResult {
+  // Thermal resistances (incl. wood framing thermal bridge factor ~12 % & NS-EN ISO 13370 ground resistance Rg ≈ 2.65 for B'≈4.3 m!)
+  const rWall = 0.17 + (p.wallInsulationMm / 1000) / 0.039 + 0.25;
   const rRoof = 0.14 + (p.roofInsulationMm / 1000) / 0.037 + 0.18;
-  const rFloor = 0.17 + (p.floorEpsMm / 1000) / 0.036 + 1.8; // incl. ground thermal resistance
+  const rFloor = 0.17 + (p.floorEpsMm / 1000) / 0.035 + 2.65;
 
   const uWall = Number((1 / rWall).toFixed(2));
   const uRoof = Number((1 / rRoof).toFixed(2));
   const uFloor = Number((1 / rFloor).toFixed(2));
 
-  // Simplified NS 3031 net energy demand model for 150 m² house in Oslo climate (approx)
+  const climateFactor = CLIMATE_HEAT_FACTOR[climateZoneId] ?? 1.0;
+
+  // Simplified NS 3031 net energy demand model scaled by Norwegian climate zone heating degree-days
   const transmissionLoss =
-    (uWall * 145 + uRoof * 95 + uFloor * 75 + p.windowU * 26 + 0.05 * braM2) * 0.52;
-  const infiltrationLoss = p.airtightness * 14.5;
-  const ventilationLoss = (1 - p.heatRecoveryPct / 100) * 62;
+    (uWall * 145 + uRoof * 95 + uFloor * 75 + p.windowU * 26 + 0.05 * braM2) * 0.52 * climateFactor;
+  const infiltrationLoss = p.airtightness * 14.5 * climateFactor;
+  const ventilationLoss = (1 - p.heatRecoveryPct / 100) * 62 * climateFactor;
   const hotWaterAndLights = 49; // standard NS 3031 tappevann + belysning + teknisk
 
   const estimatedKwhPerM2 = Number(
-    (transmissionLoss / braM2 * 48 + infiltrationLoss + ventilationLoss + hotWaterAndLights).toFixed(1)
+    ((transmissionLoss / braM2) * 48 + infiltrationLoss + ventilationLoss + hotWaterAndLights).toFixed(1)
   );
   const tek17MaxKwhPerM2 = Number((100 + 1600 / braM2).toFixed(1)); // 110.7 kWh/m²
 

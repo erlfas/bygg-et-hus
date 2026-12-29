@@ -140,7 +140,10 @@ export default function App() {
   );
 
   const climateZone = CLIMATE_ZONES[climateZoneId];
-  const energyResult = useMemo(() => calculateTek17Energy(energyParams, 150), [energyParams]);
+  const energyResult = useMemo(
+    () => calculateTek17Energy(energyParams, 150, climateZoneId),
+    [energyParams, climateZoneId]
+  );
 
   // Camera flight target state
   const [cameraRequest, setCameraRequest] = useState<{
