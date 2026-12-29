@@ -27,7 +27,11 @@ const SHARED_FASTENER_GEOMS = {
   trussPlateCenter: new THREE.BoxGeometry(0.058, 0.18, 0.28),
   studFull: new THREE.BoxGeometry(0.048, 2.4, 0.198),
   studFullZ: new THREE.BoxGeometry(0.198, 2.4, 0.048),
+  cornerStudInner: new THREE.BoxGeometry(0.048, 2.4, 0.098),
   kneeStud: new THREE.BoxGeometry(0.048, 1.32, 0.198),
+  joistHalf: new THREE.BoxGeometry(0.048, 0.223, 3.7),
+  hebTieStrap: new THREE.BoxGeometry(0.04, 0.006, 0.52),
+  hebInfillBolt: new THREE.CylinderGeometry(0.008, 0.008, 0.17, 8),
   trussRafter: new THREE.BoxGeometry(0.048, 0.198, (3.9 + 0.55) / Math.cos((34 * Math.PI) / 180) - 0.34),
   colPlate: new THREE.BoxGeometry(0.22, 0.024, 0.22),
   colBoltM16: new THREE.CylinderGeometry(0.011, 0.011, 0.02, 6),
@@ -152,25 +156,49 @@ export const FramingSteps: React.FC<Props> = ({
       {step >= 4 && layers.membranes && (
         <StepGroup stepId={4} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-4-svillmembran">
-            {/* 4.1 EPDM Sill Membranes unrolled 1:1 by Lars (Front 0.00..0.12, East 0.12..0.24) & Eirik (Back 0.00..0.12, West 0.12..0.24)! */}
+            {/* 4.1 EPDM Sill Membranes + Twin Compressible PE Foam Air-Seal Strips (Byggforsk 523.251 / TEK17 § 14-3!) unrolled 1:1 by Lars & Eirik */}
             <WorkerBuiltElement start={0.0} end={0.12} active={anim4} unrollAxis="x" origin={[4.82, 0.003, 3.8]}>
               <mesh position={[0, 0.003, 3.8]} material={mats.svillMembran}>
                 <boxGeometry args={[9.64, 0.005, 0.25]} />
+              </mesh>
+              <mesh position={[0, 0.007, 3.885]} material={mats.epsFoam}>
+                <boxGeometry args={[9.6, 0.006, 0.028]} />
+              </mesh>
+              <mesh position={[0, 0.007, 3.715]} material={mats.epsFoam}>
+                <boxGeometry args={[9.6, 0.006, 0.028]} />
               </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.0} end={0.12} active={anim4} unrollAxis="x" origin={[0, 0.003, -3.8]}>
               <mesh position={[0, 0.003, -3.8]} material={mats.svillMembran}>
                 <boxGeometry args={[9.64, 0.005, 0.25]} />
               </mesh>
+              <mesh position={[0, 0.007, -3.885]} material={mats.epsFoam}>
+                <boxGeometry args={[9.6, 0.006, 0.028]} />
+              </mesh>
+              <mesh position={[0, 0.007, -3.715]} material={mats.epsFoam}>
+                <boxGeometry args={[9.6, 0.006, 0.028]} />
+              </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.12} end={0.24} active={anim4} unrollAxis="z" origin={[4.7, 0.003, 3.68]}>
               <mesh position={[4.7, 0.003, 0]} material={mats.svillMembran}>
                 <boxGeometry args={[0.25, 0.005, 7.36]} />
               </mesh>
+              <mesh position={[4.785, 0.007, 0]} material={mats.epsFoam}>
+                <boxGeometry args={[0.028, 0.006, 7.32]} />
+              </mesh>
+              <mesh position={[4.615, 0.007, 0]} material={mats.epsFoam}>
+                <boxGeometry args={[0.028, 0.006, 7.32]} />
+              </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.12} end={0.24} active={anim4} unrollAxis="z" origin={[-4.7, 0.003, 0]}>
               <mesh position={[-4.7, 0.003, 0]} material={mats.svillMembran}>
                 <boxGeometry args={[0.25, 0.005, 7.36]} />
+              </mesh>
+              <mesh position={[-4.785, 0.007, 0]} material={mats.epsFoam}>
+                <boxGeometry args={[0.028, 0.006, 7.32]} />
+              </mesh>
+              <mesh position={[-4.615, 0.007, 0]} material={mats.epsFoam}>
+                <boxGeometry args={[0.028, 0.006, 7.32]} />
               </mesh>
             </WorkerBuiltElement>
           </group>
@@ -335,6 +363,23 @@ export const FramingSteps: React.FC<Props> = ({
                 </React.Fragment>
               );
             })}
+            {/* 5.1B Thermal-Bridge-Free Norwegian L-Corner Interior Nailer Studs (48×98 spikerstender, Byggforsk 523.251!) */}
+            <WorkerBuiltElement start={0.38} end={0.48} active={anim5} seatOffset={[0, 0.1, 0]}>
+              {[
+                [4.576, 3.65],
+                [-4.576, 3.65],
+                [4.576, -3.65],
+                [-4.576, -3.65],
+              ].map(([cx, cz], ci) => (
+                <mesh
+                  key={`lcorner-${ci}`}
+                  position={[cx, 1.25, cz]}
+                  geometry={SHARED_FASTENER_GEOMS.cornerStudInner}
+                  material={mats.spruceWood}
+                  castShadow
+                />
+              ))}
+            </WorkerBuiltElement>
 
             {/* 5.2 Window/Door Jambs, Sills & 2×48×198 Headers — each opening built 1:1 when its carpenter nails it! */}
             {/* Front Door header & jambs -> Lars (0.48..0.56) */}
@@ -562,10 +607,27 @@ export const FramingSteps: React.FC<Props> = ({
                 <mesh position={[0, 2.655, 0]} material={mats.steelBeam} castShadow>
                   <boxGeometry args={[9.4, 0.17, 0.02]} />
                 </mesh>
+                {/* Bolted 48×170 Timber Web Infill Ledgers (Treinnlegg i HEB 200-steg, Byggforsk 522.351!) on BOTH sides of steel web for flush joist hangers */}
+                <mesh position={[0, 2.655, 0.056]} material={mats.spruceWood} castShadow>
+                  <boxGeometry args={[9.36, 0.168, 0.088]} />
+                </mesh>
+                <mesh position={[0, 2.655, -0.056]} material={mats.spruceWood} castShadow>
+                  <boxGeometry args={[9.36, 0.168, 0.088]} />
+                </mesh>
+                {/* Through-bolted M12 web fasteners cc 900 mm locking timber infill ledgers solidly to HEB 200 steel web */}
+                {[-4.05, -3.15, -2.25, -1.35, -0.45, 0.45, 1.35, 2.25, 3.15, 4.05].map((bx, bi) => (
+                  <mesh
+                    key={`hebb-${bi}`}
+                    position={[bx, 2.655, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={SHARED_FASTENER_GEOMS.hebInfillBolt}
+                    material={mats.boltSteel}
+                  />
+                ))}
               </WorkerBuiltElement>
             </group>
 
-            {/* 6.2 Floor Joists 48×223 laid joist-by-joist in 1:1 lockstep with Lars (front) & Eirik (back)!
+            {/* 6.2 Floor Joists 48×223 flush-framed into BOTH sides of HEB 200 steel beam (Z = ±0.10, Byggforsk 522.351 — ZERO phasing through steel!)
                 Also trims joist x = 1.3 cleanly around the masonry Elementpipe at (1.2, -0.6) with >= 100 mm fire clearance (TEK17 § 11-8 / Byggforsk 552.135)! */}
             {studXs.map((x, idx) => {
               const inStairX = x > -3.55 && x < -1.25;
@@ -582,44 +644,57 @@ export const FramingSteps: React.FC<Props> = ({
                 >
                   {inStairX ? (
                     <>
-                      <mesh position={[x, 2.66, -1.7]} material={mats.spruceWood} castShadow>
-                        <boxGeometry args={[0.048, 0.223, 4.2]} />
+                      {/* North of HEB 200 (Z ∈ [-3.80 .. -0.10]) */}
+                      <mesh position={[x, 2.66, -1.95]} geometry={SHARED_FASTENER_GEOMS.joistHalf} material={mats.spruceWood} castShadow />
+                      {/* Short bay between HEB 200 (+0.10) & North stairwell trimmer (+0.35) */}
+                      <mesh position={[x, 2.66, 0.225]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.048, 0.223, 0.25]} />
                       </mesh>
-                      <mesh position={[x, 2.66, 3.1]} material={mats.spruceWood} castShadow>
-                        <boxGeometry args={[0.048, 0.223, 1.4]} />
+                      {/* South of stairwell trimmer (+2.45 .. +3.80) */}
+                      <mesh position={[x, 2.66, 3.125]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.048, 0.223, 1.35]} />
                       </mesh>
                     </>
                   ) : inChimneyX ? (
                     <>
-                      {/* Trimmed North of chimney (Z ∈ [-3.80 .. -0.94]) & South of chimney (Z ∈ [-0.26 .. +3.80]) */}
+                      {/* Trimmed North of chimney (Z ∈ [-3.80 .. -0.94]) & South of HEB 200 (Z ∈ [+0.10 .. +3.80]) */}
                       <mesh position={[x, 2.66, -2.37]} material={mats.spruceWood} castShadow>
                         <boxGeometry args={[0.048, 0.223, 2.86]} />
                       </mesh>
-                      <mesh position={[x, 2.66, 1.77]} material={mats.spruceWood} castShadow>
-                        <boxGeometry args={[0.048, 0.223, 4.06]} />
+                      <mesh position={[x, 2.66, -0.18]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.048, 0.223, 0.16]} />
                       </mesh>
+                      <mesh position={[x, 2.66, 1.95]} geometry={SHARED_FASTENER_GEOMS.joistHalf} material={mats.spruceWood} castShadow />
                     </>
                   ) : (
-                    <mesh position={[x, 2.66, 0]} material={mats.spruceWood} castShadow>
-                      <boxGeometry args={[0.048, 0.223, 7.6]} />
-                    </mesh>
+                    <>
+                      {/* Flush-framed North & South joist halves meeting HEB 200 steel beam cleanly at Z = ±0.10 */}
+                      <mesh position={[x, 2.66, -1.95]} geometry={SHARED_FASTENER_GEOMS.joistHalf} material={mats.spruceWood} castShadow />
+                      <mesh position={[x, 2.66, 1.95]} geometry={SHARED_FASTENER_GEOMS.joistHalf} material={mats.spruceWood} castShadow />
+                    </>
                   )}
                 </BuildPieceSequence>
               );
             })}
 
-            {/* 6.3 Trimmers (Lars 0.62..0.73 & 0.73..0.84) + Chimney Trimmers, Rim Joists & Mid-Span Blocking (Eirik 0.62..0.84) */}
+            {/* 6.3 Trimmers split cleanly at HEB 200 (Lars 0.62..0.73 & 0.73..0.84) + Chimney Trimmers, Rim Joists & Mid-Span Blocking (Eirik 0.62..0.84) */}
             <WorkerBuiltElement start={0.62} end={0.73} active={anim6} seatOffset={[0, 0.1, 0]}>
-              <mesh position={[-3.6, 2.66, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 0.223, 7.6]} />
+              <mesh position={[-3.6, 2.66, -1.95]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 0.223, 3.7]} />
+              </mesh>
+              <mesh position={[-3.6, 2.66, 1.95]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 0.223, 3.7]} />
               </mesh>
               <mesh position={[-2.4, 2.66, 0.4]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[2.31, 0.223, 0.096]} />
               </mesh>
             </WorkerBuiltElement>
             <WorkerBuiltElement start={0.73} end={0.84} active={anim6} seatOffset={[0, 0.1, 0]}>
-              <mesh position={[-1.2, 2.66, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.096, 0.223, 7.6]} />
+              <mesh position={[-1.2, 2.66, -1.95]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 0.223, 3.7]} />
+              </mesh>
+              <mesh position={[-1.2, 2.66, 1.95]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.096, 0.223, 3.7]} />
               </mesh>
               <mesh position={[-2.4, 2.66, 2.4]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[2.31, 0.223, 0.096]} />
@@ -706,6 +781,24 @@ export const FramingSteps: React.FC<Props> = ({
       {step >= 6 && layers.fasteners && (
         <StepGroup stepId={6} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-6-joist-hangers">
+            {/* Galvanized Joist Hangers & Top-Flange Tension Tie Straps (Bjelkesko + spikerbånd) along BOTH sides of HEB 200 (Byggforsk 522.351!) */}
+            <WorkerBuiltElement start={0.56} end={0.78} active={anim6} seatOffset={[0, 0.08, 0]}>
+              {studXs
+                .filter((x) => x > -4.6 && x < 4.6)
+                .map((x) => (
+                  <React.Fragment key={`heb-jh-${x}`}>
+                    <JoistHanger position={[x, 2.66, 0.1]} rotationY={0} mats={mats} />
+                    <JoistHanger position={[x, 2.66, -0.1]} rotationY={Math.PI} mats={mats} />
+                    <mesh position={[x, 2.774, 0]} geometry={SHARED_FASTENER_GEOMS.hebTieStrap} material={mats.galvanizedSteel} />
+                  </React.Fragment>
+                ))}
+              {[-3.6, -1.2].map((tx) => (
+                <React.Fragment key={`heb-tr-${tx}`}>
+                  <JoistHanger position={[tx, 2.66, 0.1]} rotationY={0} scaleX={1.65} mats={mats} />
+                  <JoistHanger position={[tx, 2.66, -0.1]} rotationY={Math.PI} scaleX={1.65} mats={mats} />
+                </React.Fragment>
+              ))}
+            </WorkerBuiltElement>
             {/* North stairwell joist hangers nailed 1:1 by Lars (0.62..0.73) */}
             <WorkerBuiltElement start={0.62} end={0.73} active={anim6} seatOffset={[0, 0.08, 0]}>
               {studXs

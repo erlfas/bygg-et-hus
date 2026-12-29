@@ -2,6 +2,14 @@ import * as THREE from 'three';
 
 const ghostMaterialCache = new WeakMap<THREE.Material, THREE.Material>();
 
+export function disposeGhostMaterial(orig: THREE.Material) {
+  const cached = ghostMaterialCache.get(orig);
+  if (cached) {
+    cached.dispose();
+    ghostMaterialCache.delete(orig);
+  }
+}
+
 export function syncGhostClippingPlanes(orig: THREE.Material, planes: THREE.Plane[]) {
   const cached = ghostMaterialCache.get(orig);
   if (cached) {

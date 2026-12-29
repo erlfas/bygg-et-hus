@@ -200,23 +200,37 @@ const FacadeScaffolding: React.FC = () => {
         ))}
       </group>
 
-      {/* Wooden / Anti-Slip Work Decks + HMS Safety Guardrails (1.0 m) + Toe-Boards */}
+      {/* Wooden / Anti-Slip Work Decks + Full 3-Sided HMS Safety Guardrails (1.0 m) + Yellow Toe-Boards (Arbeidstilsynet § 17-20!) */}
       {decksY.map((dy) => (
         <group key={`sd-${dy}`} position={[0.1, dy, 0]}>
           <mesh material={PROP_MATS.deck} castShadow receiveShadow>
             <boxGeometry args={[9.2, 0.06, 0.78]} />
           </mesh>
-          {/* Yellow HMS Toe-board (fotlist) */}
+          {/* Yellow HMS Front Toe-board (fotlist) */}
           <mesh position={[0, 0.1, 0.37]} material={PROP_MATS.yellow}>
             <boxGeometry args={[9.2, 0.14, 0.025]} />
           </mesh>
-          {/* Mid & Top Safety Guardrails */}
+          {/* Front Mid & Top Safety Guardrails */}
           <mesh position={[0, 0.55, 0.38]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.alu}>
             <cylinderGeometry args={[0.018, 0.018, 9.2, 8]} />
           </mesh>
           <mesh position={[0, 1.02, 0.38]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.alu}>
             <cylinderGeometry args={[0.018, 0.018, 9.2, 8]} />
           </mesh>
+          {/* Left & Right End-Guardrails + End Toe-Boards (Enderekkverk på kortsider — Arbeidstilsynet § 17-20!) */}
+          {[-4.58, 4.58].map((ex, ei) => (
+            <group key={`endrail-${dy}-${ei}`} position={[ex, 0, 0]}>
+              <mesh position={[0, 0.1, 0]} material={PROP_MATS.yellow}>
+                <boxGeometry args={[0.025, 0.14, 0.76]} />
+              </mesh>
+              <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.alu}>
+                <cylinderGeometry args={[0.018, 0.018, 0.76, 8]} />
+              </mesh>
+              <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.alu}>
+                <cylinderGeometry args={[0.018, 0.018, 0.76, 8]} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
     </group>

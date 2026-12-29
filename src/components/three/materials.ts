@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeGhostMaterial } from './ghostMaterials';
 
 const photoLoader = new THREE.TextureLoader();
 const photoTextureCache = new Map<string, THREE.Texture>();
@@ -1278,6 +1279,7 @@ export function disposeHouseMaterials(bank: HouseMaterialBank): void {
         disposedTex.add(tex);
       }
     }
+    disposeGhostMaterial(mat);
     mat.dispose();
   }
 }

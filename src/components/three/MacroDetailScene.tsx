@@ -1204,18 +1204,24 @@ export const MacroDetailScene: React.FC<Props> = ({
           <mesh position={[0.88, 0, 0]} material={mats.roofTile} castShadow>
             <boxGeometry args={[0.68, 0.1, 2.5]} />
           </mesh>
-          {/* Flashing apron & collar */}
+          {/* Flashing apron, vertical collar & counter-flashing reglet clamping bar (Klemlist m/elastisk fuge, Byggforsk 544.106!) */}
           <mesh position={[0, 0.08, 0.25]} material={mats.roofMetal} castShadow>
             <boxGeometry args={[1.25, 0.05, 1.65]} />
           </mesh>
           <mesh position={[0, 0.24, 0]} material={mats.roofMetal} castShadow>
             <boxGeometry args={[0.98, 0.34, 0.98]} />
           </mesh>
+          <mesh position={[0, 0.43, 0]} material={mats.galvanizedSteel} castShadow>
+            <boxGeometry args={[1.01, 0.048, 1.01]} />
+          </mesh>
+          <mesh position={[0, 0.465, 0]} material={mats.windowFrame}>
+            <boxGeometry args={[0.96, 0.02, 0.96]} />
+          </mesh>
           <LeaderCallout
-            anchor={[0.52, 0.28, 0.35]}
-            labelPos={[2.1, 0.45, 0.45]}
+            anchor={[0.52, 0.43, 0.35]}
+            labelPos={[2.1, 0.52, 0.45]}
             code="5"
-            label="Pipebeslag + pipehatt (regntett)"
+            label="Pipebeslag m/klemlist + pipehatt"
             show={showLabels}
           />
         </group>
