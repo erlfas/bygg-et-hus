@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
+import React, { Suspense, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { liveBuildSync } from './constructionSync';
 
@@ -346,86 +347,94 @@ const WasteContainer: React.FC<{ position: [number, number, number] }> = ({ posi
 );
 
 /**
- * Overhead Concrete Pump Boom & Flexible Hose (Betongpumpe-slange) synced to Step 3.4 B30 Pour!
+ * Complete Blender-Built 4-Axle Norwegian Concrete Pump Truck (Betongpumpebil) synced to Step 3.4 B30 Pour!
+ * Displays the entire grounded truck, 4 deployed outriggers, rear hopper, articulated Z-boom & pouring hose.
  */
-const ConcretePumpBoom: React.FC = () => {
-  const boomRef = useRef<THREE.Group | null>(null);
-  const streamRef = useRef<THREE.Mesh | null>(null);
+const ConcretePumpTruckInner: React.FC = () => {
+  const { scene } = useGLTF('/models/concrete_pump_truck.glb');
+  const cloned = useMemo(() => {
+    const c = scene.clone(true);
+    c.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    return c;
+  }, [scene]);
 
+  const turretRef = useRef<THREE.Object3D | null>(null);
   useFrame((state) => {
+    if (!turretRef.current) {
+      turretRef.current = cloned.getObjectByName('PumpBoomTurret') ?? null;
+    }
+    const turret = turretRef.current;
+    if (!turret) return;
     const p = liveBuildSync.stepProgress;
     const isPouring = p >= 0.76 && p < 0.995;
-    if (boomRef.current) {
-      const targetX = isPouring ? 5.6 + Math.sin(state.clock.elapsedTime * 1.4) * 1.8 : 6.4;
-      const targetZ = isPouring ? 5.2 + Math.cos(state.clock.elapsedTime * 0.9) * 1.1 : 5.8;
-      boomRef.current.position.x = THREE.MathUtils.lerp(boomRef.current.position.x, targetX, 0.08);
-      boomRef.current.position.z = THREE.MathUtils.lerp(boomRef.current.position.z, targetZ, 0.08);
-    }
-    if (streamRef.current) {
-      streamRef.current.visible = isPouring;
-    }
+    const targetYaw = isPouring ? Math.sin(state.clock.elapsedTime * 0.9) * 0.28 : 0.08;
+    turret.rotation.y = THREE.MathUtils.lerp(turret.rotation.y, targetYaw, 0.06);
   });
 
   return (
-    <group ref={boomRef} name="concrete-pump-boom" position={[5.6, 0, 5.2]}>
-      {/* Angled steel boom arm entering from site road */}
-      <mesh position={[-1.4, 3.6, -1.6]} rotation={[0.45, 0.65, 0.42]} material={PROP_MATS.yellow} castShadow>
-        <boxGeometry args={[0.24, 0.24, 5.4]} />
-      </mesh>
-      {/* Black flexible rubber pouring hose descending over the slab */}
-      <mesh position={[-3.0, 1.85, -3.1]} rotation={[0.12, 0, -0.08]} material={PROP_MATS.rubber} castShadow>
-        <cylinderGeometry args={[0.068, 0.068, 3.4, 12]} />
-      </mesh>
-      {/* Active pouring concrete stream tip (visible only during Phase 3.4 B30 pour!) */}
-      <mesh ref={streamRef} position={[-3.14, 0.12, -3.28]} material={PROP_MATS.deck}>
-        <cylinderGeometry args={[0.052, 0.11, 0.3, 12]} />
-      </mesh>
+    <group name="concrete-pump-truck" position={[7.6, -0.89, 6.2]} rotation={[0, -2.35, 0]}>
+      <primitive object={cloned} />
     </group>
   );
 };
+
+const ConcretePumpBoom: React.FC = () => (
+  <Suspense fallback={null}>
+    <ConcretePumpTruckInner />
+  </Suspense>
+);
 
 /**
- * Overhead Mobile Crane Jib & Yellow Hoist Hook with Slings (Mobilkran løfteåk) synced to Step 8.1 W-Trusses!
+ * Complete Blender-Built 4-Axle Norwegian Mobile Crane (Mobilkran) synced to Step 8.1 W-Trusses!
+ * Displays the entire grounded crane truck, 4 deployed outriggers, slewing turret, cab, counterweight, telescopic boom & hook block.
  */
-const CraneTrussHoist: React.FC = () => {
-  const hoistRef = useRef<THREE.Group | null>(null);
+const MobileCraneInner: React.FC = () => {
+  const { scene } = useGLTF('/models/mobile_crane.glb');
+  const cloned = useMemo(() => {
+    const c = scene.clone(true);
+    c.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    return c;
+  }, [scene]);
 
+  const turretRef = useRef<THREE.Object3D | null>(null);
   useFrame(() => {
-    if (!hoistRef.current) return;
+    if (!turretRef.current) {
+      turretRef.current = cloned.getObjectByName('CraneTurret') ?? null;
+    }
+    const turret = turretRef.current;
+    if (!turret) return;
     const p = liveBuildSync.stepProgress;
-    // Track across the 17 trusses (-4.8 -> +4.8) during Phase 8.1 (0..0.68), then retract cleanly upward!
     const trussFrac = Math.min(1, p / 0.68);
-    const targetX = -4.6 + trussFrac * 9.2;
-    const dipping = p < 0.68 ? Math.sin(trussFrac * 17 * Math.PI) * -0.45 : 0;
-    const targetY = p < 0.68 ? 8.6 + dipping : 10.2;
-    hoistRef.current.position.x = THREE.MathUtils.lerp(hoistRef.current.position.x, targetX, 0.12);
-    hoistRef.current.position.y = THREE.MathUtils.lerp(hoistRef.current.position.y, targetY, 0.08);
+    // Slew smoothly from West gable (-0.34 rad) across all 17 trusses to East gable (+0.34 rad)
+    const targetYaw = p < 0.68 ? -0.34 + trussFrac * 0.68 : 0.12;
+    turret.rotation.y = THREE.MathUtils.lerp(turret.rotation.y, targetYaw, 0.08);
   });
 
   return (
-    <group ref={hoistRef} name="crane-truss-hoist" position={[0.2, 8.8, 0.4]}>
-      {/* Crane boom tip */}
-      <mesh position={[2.8, 1.4, 2.2]} rotation={[0.32, 0.72, -0.25]} material={PROP_MATS.yellowBright} castShadow>
-        <boxGeometry args={[0.36, 0.36, 7.6]} />
-      </mesh>
-      {/* Wire rope cables */}
-      <mesh position={[0, -0.75, 0]} material={PROP_MATS.steel}>
-        <cylinderGeometry args={[0.014, 0.014, 1.5, 8]} />
-      </mesh>
-      {/* Yellow/Black Striped Hook Block */}
-      <mesh position={[0, -1.55, 0]} material={PROP_MATS.yellow} castShadow>
-        <boxGeometry args={[0.22, 0.34, 0.16]} />
-      </mesh>
-      {/* Purple textile lifting slings (løftestropp 2T) */}
-      <mesh position={[0, -2.05, 0.48]} rotation={[0.46, 0, 0]} material={PROP_MATS.slingPurple}>
-        <cylinderGeometry args={[0.016, 0.016, 1.12, 8]} />
-      </mesh>
-      <mesh position={[0, -2.05, -0.48]} rotation={[-0.46, 0, 0]} material={PROP_MATS.slingPurple}>
-        <cylinderGeometry args={[0.016, 0.016, 1.12, 8]} />
-      </mesh>
+    <group name="mobile-crane-complete" position={[7.8, -0.89, 6.4]} rotation={[0, -2.35, 0]}>
+      <primitive object={cloned} />
     </group>
   );
 };
+
+const CraneTrussHoist: React.FC = () => (
+  <Suspense fallback={null}>
+    <MobileCraneInner />
+  </Suspense>
+);
+
+useGLTF.preload('/models/concrete_pump_truck.glb');
+useGLTF.preload('/models/mobile_crane.glb');
 
 /**
  * Norwegian EUR-Pallet stacked with Mineral Wool Insulation Bales / Building Supplies (Steps 8–12)
@@ -471,10 +480,13 @@ export const HouseSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }
       </>
     )}
     {step === 3 && <ConcretePumpBoom />}
-    {/* Steps 4–8: Carpentry Sawhorse, Miter Saw & Lumber Stack + Step 8 Crane Hoist */}
+    {/* Steps 4–8: Carpentry Sawhorse, Miter Saw & Lumber Stack + Yellow HMS Power Cable from TKS Cabinet + Step 8 Crane Hoist */}
     {step >= 4 && step <= 8 && (
       <>
         <CarpenterStation position={[0.6, -0.89, 5.9]} />
+        <mesh position={[-2.9, -0.875, 5.9]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.yellowBright}>
+          <cylinderGeometry args={[0.014, 0.014, 6.8, 8]} />
+        </mesh>
         <LaserTripod position={[5.9, -0.89, 4.5]} />
       </>
     )}

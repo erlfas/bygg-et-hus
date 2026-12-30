@@ -43,6 +43,14 @@ const CARRY_MATS = {
   frame: new THREE.MeshStandardMaterial({ color: '#1e2530', roughness: 0.35, metalness: 0.4 }),
   glass: new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, roughness: 0.08 }),
   tile: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.32 }),
+  concreteBlock: new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.88 }),
+  eps: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.92 }),
+  roofTile: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55 }),
+  cladding: new THREE.MeshStandardMaterial({ color: '#c88e52', roughness: 0.78 }),
+  gypsum: new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.88 }),
+  membrane: new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.42 }),
+  parquet: new THREE.MeshStandardMaterial({ color: '#c89658', roughness: 0.45 }),
+  screwBox: new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.65 }),
 };
 
 // Pooled materials for HandheldTool, WorkTrestle & Active Joint Contact Pulse Ring (zero shader churn!)
@@ -182,10 +190,103 @@ const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) 
           </mesh>
         </group>
       );
+    case 'block':
+      return (
+        <group position={[0, 0.18, 0.32]}>
+          <mesh position={[0, 0, 0.03]} material={CARRY_MATS.concreteBlock} castShadow>
+            <boxGeometry args={[0.52, 0.32, 0.1]} />
+          </mesh>
+          <mesh position={[0, 0, -0.05]} material={CARRY_MATS.eps} castShadow>
+            <boxGeometry args={[0.52, 0.32, 0.06]} />
+          </mesh>
+        </group>
+      );
+    case 'roofTile':
+      return (
+        <group position={[0, 0.14, 0.28]}>
+          <mesh material={CARRY_MATS.roofTile} castShadow>
+            <boxGeometry args={[0.36, 0.04, 0.42]} />
+          </mesh>
+        </group>
+      );
+    case 'cladding':
+      return (
+        <group position={[0, 0.14, 0.28]} rotation={[0.14, 0, 0.18]}>
+          <mesh material={CARRY_MATS.cladding} castShadow>
+            <boxGeometry args={[0.14, 1.35, 0.024]} />
+          </mesh>
+        </group>
+      );
+    case 'gypsum':
+      return (
+        <group position={[0, 0.18, 0.3]}>
+          <mesh material={CARRY_MATS.gypsum} castShadow>
+            <boxGeometry args={[0.68, 0.52, 0.018]} />
+          </mesh>
+        </group>
+      );
+    case 'membrane':
+      return (
+        <group position={[0, 0.16, 0.28]} rotation={[0, 0, Math.PI / 2 - 0.12]}>
+          <mesh material={CARRY_MATS.membrane} castShadow>
+            <cylinderGeometry args={[0.08, 0.08, 0.85, 14]} />
+          </mesh>
+        </group>
+      );
+    case 'parquet':
+      return (
+        <group position={[0, 0.14, 0.28]} rotation={[0.1, 0.2, 0]}>
+          <mesh material={CARRY_MATS.parquet} castShadow>
+            <boxGeometry args={[0.18, 0.022, 1.15]} />
+          </mesh>
+        </group>
+      );
+    case 'screw':
+      return (
+        <group position={[0.12, 0.12, 0.26]}>
+          <mesh material={CARRY_MATS.screwBox} castShadow>
+            <boxGeometry args={[0.12, 0.07, 0.1]} />
+          </mesh>
+          <mesh position={[0, 0.065, 0]} material={CARRY_MATS.bolt}>
+            <cylinderGeometry args={[0.008, 0.006, 0.11, 8]} />
+          </mesh>
+          <mesh position={[0, 0.122, 0]} material={CARRY_MATS.bolt}>
+            <cylinderGeometry args={[0.016, 0.016, 0.012, 8]} />
+          </mesh>
+        </group>
+      );
     default:
       return null;
   }
 };
+
+/**
+ * Returns a realistic material staging/stack/pallet pickup position on the same floor/elevation as `standPos`.
+ */
+function getMaterialPickupPos(
+  step: number,
+  _carry: CarriedMaterialType,
+  standPos: [number, number, number]
+): [number, number, number] {
+  const [sx, sy, sz] = standPos;
+  if (sy > 3.6) {
+    // Roof / scaffolding: local staging bundle on the same deck/elevation
+    return [THREE.MathUtils.clamp(sx - 1.2, -4.6, 4.6), sy, sz];
+  }
+  if (sy > 2.2) {
+    // 2nd floor: central material stack
+    return [THREE.MathUtils.clamp(-0.4, -3.6, 3.6), sy, THREE.MathUtils.clamp(1.2, -2.4, 2.4)];
+  }
+  // Ground / 1st floor (sy <= 2.2)
+  if (step >= 12) {
+    // Indoor finishing: indoor staging stack so workers don't walk through closed exterior walls
+    return [0.6, sy, 2.2];
+  }
+  if (sx < 0) {
+    return [-5.6, Math.max(-0.45, sy), 4.7];
+  }
+  return [5.4, Math.max(-0.45, sy), 4.7];
+}
 
 /**
  * High-detail handheld 3D tool attached to the worker's right wrist (with spinning drill chuck!)
@@ -541,10 +642,13 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
 
     if (isHouseSynced) {
       // =========================================================================
-      // 3-BEAT PIECE-LOCKED CHOREOGRAPHY ENGINE:
-      // Beat 1 (0..34%): Worker carries 3D beam/bolt to exact slot (piece hidden)
-      // Beat 2 (34..54%): Worker lowers & steadies piece with both hands as it lands (NO hammering in air!)
-      // Beat 3 (54..100%): Piece is 100% seated -> worker aims tool via 3D IK directly at seg.workPos!
+      // 4-BEAT MATERIAL-FETCH & PIECE-LOCKED CHOREOGRAPHY ENGINE:
+      // When seg.carry !== 'none' && !isElevationChange:
+      //   Beat 0 (0..18%): Worker walks EMPTY-HANDED from prevSeg.standPos to pickupPos (skipped if <= 0.4 m)
+      //   Beat 1 (18..44%): Worker picks up 3D material and visibly CARRIES it along wall-safe path to seg.standPos
+      //   Beat 2 (44..58%): Worker arrives, faces seg.workPos, and places/steadies piece into its exact slot
+      //   Beat 3 (58..100%): Piece is 100% seated -> worker drills/hammers/trowels/rolls directly at seg.workPos!
+      // When seg.carry === 'none': direct wall-safe walk (0..32%) -> work (32..100%).
       // =========================================================================
       let segIdx = houseTrack.findIndex(
         (s) => buildProgress >= s.start && buildProgress < s.end
@@ -559,50 +663,108 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       const segDur = Math.max(0.002, seg.end - seg.start);
       const localT = Math.max(0, Math.min(1, (buildProgress - seg.start) / segDur));
 
-      const moveEnd = segIdx === 0 ? 0.24 : 0.34;
-      const seatEnd = seg.carry === 'none' ? moveEnd : 0.54;
       _vPrev.set(prevSeg.standPos[0], prevSeg.standPos[1], prevSeg.standPos[2]);
       _vNext.set(seg.standPos[0], seg.standPos[1], seg.standPos[2]);
       const travelDist = _vPrev.distanceTo(_vNext);
       const isElevationChange = Math.abs(_vNext.y - _vPrev.y) > 0.25;
 
       let targetYaw = st.yaw;
+      let isFetching = false;
 
       // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks,
       // and NEVER cut straight through interior or exterior walls!
       const activeStep = houseStep ?? 1;
-      if (!isIdle && !isElevationChange && localT < moveEnd && travelDist > 0.12) {
-        isWalking = true;
-        const walkFrac = Math.min(1, localT / moveEnd);
-        const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-        const safePath = computeWallSafePath(prevSeg.standPos, seg.standPos, activeStep);
-        const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
-        if (pathYaw !== null) {
-          targetYaw = pathYaw;
-        }
-        currentPose = 'stand';
-        currentAction = seg.action;
-        currentCarry = seg.carry;
-      } else {
-        isWalking = false;
-        _vTarget.copy(_vNext);
-        const lookDx = seg.workPos[0] - _vNext.x;
-        const lookDz = seg.workPos[2] - _vNext.z;
-        if (Math.hypot(lookDx, lookDz) > 0.03) {
-          targetYaw = Math.atan2(lookDx, lookDz);
-        }
-        currentPose = isStepFinished ? 'stand' : seg.pose;
-        currentAction = seg.action;
-        // Beat 2 (moveEnd..seatEnd): steady piece cleanly as it drops into slot before using hammer/drill!
-        if (!isIdle && localT < 0.34 && seg.carry !== 'none') {
+
+      if (seg.carry !== 'none' && !isElevationChange) {
+        const pickupPos = getMaterialPickupPos(activeStep, seg.carry, seg.standPos);
+        const distPrevToPickup = Math.hypot(
+          prevSeg.standPos[0] - pickupPos[0],
+          prevSeg.standPos[2] - pickupPos[2]
+        );
+        const skipBeat0 = distPrevToPickup <= 0.4;
+        const fetchEnd = skipBeat0 ? 0 : 0.18;
+        const carryEnd = 0.44;
+        const placeEnd = 0.58;
+
+        if (!isIdle && !skipBeat0 && localT < fetchEnd) {
+          // Beat 0 (0..18%): walk empty-handed to material stack/pallet
+          isWalking = true;
+          isFetching = true;
+          const walkFrac = Math.min(1, localT / fetchEnd);
+          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
+          const safePath = computeWallSafePath(prevSeg.standPos, pickupPos, activeStep);
+          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (pathYaw !== null) {
+            targetYaw = pathYaw;
+          }
+          currentPose = 'stand';
+          currentAction = seg.action;
+          currentCarry = 'none';
+        } else if (!isIdle && localT < carryEnd) {
+          // Beat 1 (18..44%): carry 3D material in both hands from stack to build slot
+          isWalking = true;
+          const carrySpan = Math.max(0.01, carryEnd - fetchEnd);
+          const walkFrac = Math.min(1, Math.max(0, (localT - fetchEnd) / carrySpan));
+          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
+          const safePath = computeWallSafePath(pickupPos, seg.standPos, activeStep);
+          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (pathYaw !== null) {
+            targetYaw = pathYaw;
+          }
+          currentPose = 'stand';
+          currentAction = seg.action;
           currentCarry = seg.carry;
-          isPlacing = true;
-        } else if (!isIdle && localT < seatEnd) {
-          currentCarry = 'none';
-          isPlacing = true;
         } else {
+          isWalking = false;
+          _vTarget.copy(_vNext);
+          const lookDx = seg.workPos[0] - _vNext.x;
+          const lookDz = seg.workPos[2] - _vNext.z;
+          if (Math.hypot(lookDx, lookDz) > 0.03) {
+            targetYaw = Math.atan2(lookDx, lookDz);
+          }
+          currentPose = isStepFinished ? 'stand' : seg.pose;
+          currentAction = seg.action;
+          if (!isIdle && localT < placeEnd) {
+            // Beat 2 (44..58%): place & steady piece into its exact slot
+            isPlacing = true;
+            currentCarry = localT < 0.49 ? seg.carry : 'none';
+          } else {
+            // Beat 3 (58..100%): piece 100% seated -> actively drill/hammer/trowel/roll!
+            isPlacing = false;
+            currentCarry = 'none';
+          }
+        }
+      } else {
+        const directMoveEnd = 0.32;
+        if (!isIdle && !isElevationChange && localT < directMoveEnd && travelDist > 0.12) {
+          isWalking = true;
+          const walkFrac = Math.min(1, localT / directMoveEnd);
+          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
+          const safePath = computeWallSafePath(prevSeg.standPos, seg.standPos, activeStep);
+          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (pathYaw !== null) {
+            targetYaw = pathYaw;
+          }
+          currentPose = 'stand';
+          currentAction = seg.action;
           currentCarry = 'none';
-          isPlacing = false;
+        } else {
+          isWalking = false;
+          _vTarget.copy(_vNext);
+          const lookDx = seg.workPos[0] - _vNext.x;
+          const lookDz = seg.workPos[2] - _vNext.z;
+          if (Math.hypot(lookDx, lookDz) > 0.03) {
+            targetYaw = Math.atan2(lookDx, lookDz);
+          }
+          currentPose = isStepFinished ? 'stand' : seg.pose;
+          currentAction = seg.action;
+          if (seg.carry !== 'none' && !isIdle && localT < 0.58) {
+            isPlacing = true;
+            currentCarry = localT < 0.49 ? seg.carry : 'none';
+          } else {
+            isPlacing = false;
+            currentCarry = 'none';
+          }
         }
       }
 
@@ -659,10 +821,12 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         ? '✓ Steg ferdig — klar for kontroll'
         : isPaused
         ? `⏸ Pauset · ${activePhase?.label ?? seg.label}`
+        : isFetching
+        ? `Henter materiale → ${seg.label}`
         : isWalking && currentCarry !== 'none'
-        ? `Bærer emne → ${seg.label}`
+        ? `Bærer inn → ${seg.label}`
         : isPlacing
-        ? `Plasserer på plass → ${seg.label}`
+        ? `Plasserer → ${seg.label}`
         : seg.label;
       const pct = isStepFinished ? 100 : Math.round(localT * 100);
 
@@ -1297,9 +1461,10 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
             <div className="truncate text-[10px] font-medium text-slate-100">
               {hudState.pausedOrDone
                 ? hudState.liveTaskOverride
-                : hudState.walking
-                ? 'Går til neste punkt...'
-                : hudState.liveTaskOverride || assignment.tasks[hudState.taskIdx] || assignment.tasks[0]}
+                : hudState.liveTaskOverride ||
+                  (hudState.walking
+                    ? 'Går til neste punkt...'
+                    : assignment.tasks[hudState.taskIdx] || assignment.tasks[0])}
             </div>
             <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
               <div

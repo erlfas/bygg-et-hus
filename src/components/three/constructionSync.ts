@@ -31,7 +31,7 @@ export const liveBuildSync: LiveBuildProgress = {
   stepProgress: 0,
   playing: true,
   speed: 1,
-  stepDurationSec: 22.0,
+  stepDurationSec: 34.0,
   stepElapsed: 0,
   installedCount: 0,
   activePieceProgress: 0,

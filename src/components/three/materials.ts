@@ -890,6 +890,118 @@ function makeSubfloorTexture() {
   );
 }
 
+/**
+ * Authentic Norwegian 0,40 mm LDPE/HDPE Radon Geomembrane (e.g. Isola Radonmembran / Protan) —
+ * dark slate-anthracite matte-satin polyethylene with subtle embossed anti-slip diamond grain,
+ * natural unrolled foil creases, and factory-printed overlap guide lines (NEVER bright sky-blue!).
+ */
+function makeRadonMembraneMaps() {
+  const color = createCanvasTexture(
+    512,
+    512,
+    (ctx, w, h) => {
+      const rand = createSeededRand(9147);
+      // Base authentic dark slate-charcoal polyethylene (Isola / Protan geomembrane tone)
+      ctx.fillStyle = '#3d4550';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle mottled tonal variation across the polyethylene sheet
+      for (let i = 0; i < 420; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const rx = 14 + rand() * 44;
+        const ry = 8 + rand() * 26;
+        const v = Math.floor(54 + rand() * 24);
+        ctx.fillStyle = `rgba(${v},${v + 5},${v + 11},0.16)`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fine embossed anti-slip polyethylene micro-grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < w; i += 8) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, h);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(w, i);
+        ctx.stroke();
+      }
+
+      // Realistic unrolled-foil soft creases & light-catching folds
+      for (let i = 0; i < 28; i++) {
+        const x0 = rand() * w;
+        const y0 = rand() * h;
+        const len = 70 + rand() * 160;
+        const ang = (rand() - 0.5) * 0.55;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(130,145,165,0.13)' : 'rgba(20,24,30,0.18)';
+        ctx.lineWidth = 1.6 + rand() * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(
+          x0 + Math.cos(ang) * len * 0.5,
+          y0 + Math.sin(ang) * len * 0.5 + (rand() - 0.5) * 18,
+          x0 + Math.cos(ang) * len,
+          y0 + Math.sin(ang) * len
+        );
+        ctx.stroke();
+      }
+
+      // Factory-printed subtle light-grey overlap guide & 100 mm grid ticks along roll
+      ctx.strokeStyle = 'rgba(203,213,225,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(28, h);
+      ctx.moveTo(w - 28, 0);
+      ctx.lineTo(w - 28, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    },
+    3,
+    3,
+    true
+  );
+
+  const bump = createCanvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      const rand = createSeededRand(9147);
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, w, h);
+      // Embossed anti-slip stipple + soft sheet creases
+      for (let i = 0; i < 1800; i++) {
+        const v = Math.floor(110 + rand() * 36);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(rand() * w, rand() * h, 2, 2);
+      }
+      for (let i = 0; i < 24; i++) {
+        const x0 = rand() * w;
+        const y0 = rand() * h;
+        const len = 45 + rand() * 95;
+        const ang = (rand() - 0.5) * 0.6;
+        ctx.strokeStyle = i % 2 === 0 ? '#a8a8a8' : '#585858';
+        ctx.lineWidth = 2.0 + rand() * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+    },
+    3,
+    3,
+    false
+  );
+
+  return { color, bump };
+}
+
 export interface HouseMaterialBank {
   soil: THREE.MeshStandardMaterial;
   geotextile: THREE.MeshStandardMaterial;
@@ -968,6 +1080,7 @@ interface SharedProceduralTextures {
   backfillGravelTex: THREE.CanvasTexture;
   backfillGrassTex: THREE.CanvasTexture;
   epsMaps: { color: THREE.CanvasTexture; bump: THREE.CanvasTexture };
+  radonMaps: { color: THREE.CanvasTexture; bump: THREE.CanvasTexture };
   ringmurTex: THREE.CanvasTexture;
   galvMaps: { color: THREE.CanvasTexture; rough: THREE.CanvasTexture };
   spiroBump: THREE.CanvasTexture;
@@ -1001,6 +1114,7 @@ function getSharedProceduralTextures(): SharedProceduralTextures {
     backfillGravelTex: makeGravelTexture('#858c96', 102, 64, 6),
     backfillGrassTex: makeBackfillGrassTexture(),
     epsMaps: makeEpsFoamMaps(),
+    radonMaps: makeRadonMembraneMaps(),
     ringmurTex: makeRingmurTexture(),
     galvMaps: makeGalvanizedSpangleMaps(),
     spiroBump: makeSpiroDuctBump(),
@@ -1038,6 +1152,7 @@ export function createHouseMaterials(): HouseMaterialBank {
     backfillGravelTex,
     backfillGrassTex,
     epsMaps,
+    radonMaps,
     ringmurTex,
     galvMaps,
     spiroBump,
@@ -1076,11 +1191,13 @@ export function createHouseMaterials(): HouseMaterialBank {
     epsFoam: new THREE.MeshStandardMaterial({ map: epsMaps.color, bumpMap: epsMaps.bump, bumpScale: 0.014, roughness: 0.88 }),
     ringmurFront: new THREE.MeshStandardMaterial({ map: ringmurTex, bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.84 }),
     radonMembrane: new THREE.MeshStandardMaterial({
-      color: '#0ea5e9',
-      roughness: 0.24,
-      metalness: 0.08,
+      map: radonMaps.color,
+      bumpMap: radonMaps.bump,
+      bumpScale: 0.012,
+      roughness: 0.46,
+      metalness: 0.06,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.96,
       side: THREE.DoubleSide,
     }),
     radonPipe: new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.42 }),

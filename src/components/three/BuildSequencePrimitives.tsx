@@ -121,7 +121,7 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
   index,
   total,
   active,
-  dropY = 0.45,
+  dropY = 0.12,
   spinY = false,
   pivot,
   children,
@@ -156,10 +156,11 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
     const pieceStep = span / Math.max(1, total);
     const pStart = start + index * pieceStep;
 
-    // Synchronize placement with worker's true 3-beat physical contact rhythm:
-    // 0..30% of slice: worker carries beam/bolt toward slot -> 30..52%: worker lowers & seats piece cleanly into slot -> 52..100%: piece 100% solid while worker nails/drills!
-    const arriveAt = pStart + pieceStep * 0.3;
-    const lockDur = Math.max(pieceStep * 0.22, 0.008);
+    // Synchronize placement with worker's 4-beat material-fetch choreography:
+    // 0..44% of slice: worker fetches material from stack & carries it onto build area (piece HIDDEN)
+    // 44..60%: worker lowers & seats piece cleanly into its exact slot -> 60..100%: piece 100% solid while worker screws/nails/tapes!
+    const arriveAt = pStart + pieceStep * 0.44;
+    const lockDur = Math.max(pieceStep * 0.16, 0.008);
 
     if (p <= arriveAt) {
       g.visible = false;
@@ -191,7 +192,7 @@ export interface WorkerBuiltElementProps {
   start: number;
   end: number;
   active: boolean;
-  /** Subtle physical hand-placement offset (meters) while worker seats piece during Beat 2 (32..52%) */
+  /** Subtle physical hand-placement offset (meters) while worker seats piece during Beat 2 (44..60%) */
   seatOffset?: [number, number, number];
   /** Optional local scale unroll axis (e.g. for membranes, tapes, pipes) */
   unrollAxis?: 'x' | 'y' | 'z';
@@ -200,10 +201,10 @@ export interface WorkerBuiltElementProps {
 }
 
 /**
- * 1:1 Worker-Locked Element Placement:
- * - 0..32% of [start..end]: HIDDEN (worker is walking toward this exact spot carrying the piece!)
- * - 32..52% of [start..end]: Worker seats the piece cleanly into place right in front of their hands!
- * - 52..100% of [start..end]: 100% solid & locked while worker nails, drills, tapes, or rolls directly on it!
+ * 1:1 Worker-Locked Element Placement (4-Beat Material-Fetch Rhythm):
+ * - 0..44% of [start..end]: HIDDEN (worker walks to material stack & carries the piece onto the build area!)
+ * - 44..60% of [start..end]: Worker seats the piece cleanly into place right in front of their hands!
+ * - 60..100% of [start..end]: 100% solid & locked while worker nails, drills, tapes, or rolls directly on it!
  * Eliminates elements magically sliding from the sky without a worker present!
  */
 export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
@@ -242,8 +243,8 @@ export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
     lastProgressRef.current = p;
 
     const span = Math.max(0.002, end - start);
-    const arriveAt = start + span * 0.3;
-    const seatDur = Math.max(span * 0.24, 0.008);
+    const arriveAt = start + span * 0.44;
+    const seatDur = Math.max(span * 0.16, 0.008);
 
     if (p <= arriveAt) {
       g.visible = false;
