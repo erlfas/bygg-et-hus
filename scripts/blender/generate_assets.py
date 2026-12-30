@@ -655,13 +655,23 @@ def build_rigged_worker(out_dir: str) -> None:
     # -------------------------------------------------------------------------
     # 3. HEAD, FACIAL FEATURES, SAFETY GLASSES & EN 397 HARD HAT WITH EARMUFFS
     # -------------------------------------------------------------------------
-    reg_rigid(create_mesh_part("HeadBase", make_sphere_bm((0, -0.005, 1.605), (0.096, 0.108, 0.118), 18, 14), mat_skin), "Head")
-    reg_rigid(create_mesh_part("JawChin", make_sphere_bm((0, -0.032, 1.545), (0.064, 0.068, 0.056), 14, 10), mat_skin), "Head")
+    reg_rigid(create_mesh_part("HeadBase", make_sphere_bm((0, -0.008, 1.605), (0.095, 0.104, 0.116), 18, 14), mat_skin), "Head")
+    reg_rigid(create_mesh_part("JawChin", make_sphere_bm((0, -0.036, 1.545), (0.062, 0.066, 0.054), 14, 10), mat_skin), "Head")
     reg_rigid(create_mesh_part("Nose", make_sphere_bm((0, -0.110, 1.595), (0.015, 0.022, 0.024), 10, 8), mat_skin), "Head")
     reg_rigid(create_mesh_part("Ear_L", make_sphere_bm((-0.095, 0.0, 1.602), (0.015, 0.022, 0.030), 10, 8), mat_skin), "Head")
     reg_rigid(create_mesh_part("Ear_R", make_sphere_bm((0.095, 0.0, 1.602), (0.015, 0.022, 0.030), 10, 8), mat_skin), "Head")
-    reg_rigid(create_mesh_part("HairBack", make_sphere_bm((0, 0.022, 1.612), (0.094, 0.095, 0.094), 14, 10), mat_hair), "Head")
-    reg_rigid(create_mesh_part("Beard", make_sphere_bm((0, -0.040, 1.542), (0.066, 0.066, 0.050), 14, 10), mat_hair), "Head")
+    # Clean rear hair cap covering the entire back of the skull (never looks like a backward face!)
+    bm_hair = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_hair, u_segments=18, v_segments=12, radius=1.0)
+    for v in list(bm_hair.verts):
+        if v.co.y < -0.18 or v.co.z < -0.62:
+            bm_hair.verts.remove(v)
+    for v in bm_hair.verts:
+        v.co.x *= 0.100
+        v.co.y = 0.004 + v.co.y * 0.106
+        v.co.z = 1.615 + v.co.z * 0.114
+    reg_rigid(create_mesh_part("HairBack", bm_hair, mat_hair), "Head")
+    reg_rigid(create_mesh_part("Beard", make_sphere_bm((0, -0.044, 1.540), (0.064, 0.064, 0.048), 14, 10), mat_hair), "Head")
     for sx in (-1.0, 1.0):
         reg_rigid(create_mesh_part(f"EyeW_{sx}", make_sphere_bm((sx * 0.035, -0.098, 1.622), (0.014, 0.009, 0.011), 10, 8), mat_eye_w), "Head")
         reg_rigid(create_mesh_part(f"Pupil_{sx}", make_sphere_bm((sx * 0.035, -0.105, 1.622), (0.007, 0.006, 0.007), 8, 6), mat_dark), "Head")
@@ -670,19 +680,23 @@ def build_rigged_worker(out_dir: str) -> None:
     for sx in (-1.0, 1.0):
         reg_rigid(create_mesh_part(f"GlassArm_{sx}", make_box_bm((sx * 0.084, -0.052, 1.626), (0.008, 0.110, 0.010)), mat_dark), "Head")
 
-    # Contoured EN 397 Hard Hat Shell, Front Visor Peak, Crown Impact Rib & Peltor Earmuffs
+    # Contoured EN 397 Hard Hat Shell, Forward-Only Visor Peak (-Y), Crown Rib, Rear Ratchet Harness & Peltor Earmuffs
     bm_helm = bmesh.new()
     bmesh.ops.create_uvsphere(bm_helm, u_segments=24, v_segments=14, radius=1.0)
     for v in list(bm_helm.verts):
-        if v.co.z < -0.10:
+        if v.co.z < -0.16:
             bm_helm.verts.remove(v)
     for v in bm_helm.verts:
         v.co.x *= 0.122
         v.co.y *= 0.135
-        v.co.z = 1.655 + v.co.z * 0.112
+        v.co.z = 1.655 + v.co.z * 0.115
     reg_rigid(create_mesh_part("HelmetShell", bm_helm, mat_helmet), "Head")
-    reg_rigid(create_mesh_part("HelmetBrim", make_cyl_bm((0, -0.068, 1.652), 0.112, 0.116, 0.012, 18), mat_helmet), "Head")
-    reg_rigid(create_mesh_part("HelmetRib", make_box_bm((0, -0.004, 1.752), (0.034, 0.195, 0.022), 0.78, 0.88, 1.0, 1.0), mat_helmet), "Head")
+    # Forward-only visor peak projecting cleanly at -Y (front)
+    reg_rigid(create_mesh_part("HelmetBrim", make_box_bm((0, -0.138, 1.646), (0.165, 0.082, 0.012), 0.85, 1.0, 0.92, 1.0), mat_helmet), "Head")
+    reg_rigid(create_mesh_part("HelmetRib", make_box_bm((0, -0.004, 1.755), (0.034, 0.195, 0.022), 0.78, 0.88, 1.0, 1.0), mat_helmet), "Head")
+    # Unmistakable EN 397 dark rear suspension cradle & adjustment ratchet dial on back (+Y) of helmet!
+    reg_rigid(create_mesh_part("HelmetRearCradle", make_box_bm((0, 0.112, 1.622), (0.115, 0.022, 0.036)), mat_dark), "Head")
+    reg_rigid(create_mesh_part("HelmetRatchetDial", make_cyl_bm((0, 0.125, 1.622), 0.024, 0.024, 0.016, 12, (math.pi / 2, 0, 0)), mat_accent), "Head")
     for sx in (-1.0, 1.0):
         reg_rigid(create_mesh_part(f"MuffCup_{sx}", make_sphere_bm((sx * 0.118, 0.0, 1.602), (0.026, 0.042, 0.054), 12, 10), mat_accent), "Head")
         reg_rigid(create_mesh_part(f"MuffPad_{sx}", make_sphere_bm((sx * 0.103, 0.0, 1.602), (0.015, 0.044, 0.056), 12, 10), mat_dark), "Head")
@@ -838,69 +852,71 @@ def build_rigged_worker(out_dir: str) -> None:
             strip.action_slot = action.slots[0]
         arm_obj.animation_data.action = None
 
-    # Clip 1: Walk (natural alternating stride, opposite arm swing, subtle pelvis bounce along bone local +Y = world +Z!)
+    # Clip 1: Walk (natural alternating stride — in Blender, -Y is FORWARD:
+    #   upward bones Pelvis/Spine/Chest/Head: +X leans FORWARD (-Y), -X leans BACKWARD (+Y)
+    #   downward bones Thigh/Shin/UpperArm/Forearm: -X swings FORWARD (-Y), +X bends BACKWARD (+Y)!)
     def pose_walk(pb, t):
         ph = t * 2.0 * math.pi
         s = math.sin(ph)
         c = math.cos(ph)
         pb["Pelvis"].location = (0.0, abs(s) * 0.028, 0.0)
-        pb["Pelvis"].rotation_euler = (0.03, 0.0, s * 0.05)
+        pb["Pelvis"].rotation_euler = (0.04, 0.0, s * 0.05)
         pb["Spine"].rotation_euler = (0.03, 0.0, -s * 0.04)
         pb["Chest"].rotation_euler = (0.02, 0.0, -s * 0.05)
-        pb["Head"].rotation_euler = (-0.03, 0.0, s * 0.03)
-        pb["Thigh_L"].rotation_euler = (s * 0.48, 0.0, 0.0)
-        pb["Shin_L"].rotation_euler = (-max(0.0, -c) * 0.62 - 0.06, 0.0, 0.0)
-        pb["Foot_L"].rotation_euler = (max(0.0, s) * 0.18, 0.0, 0.0)
-        pb["Thigh_R"].rotation_euler = (-s * 0.48, 0.0, 0.0)
-        pb["Shin_R"].rotation_euler = (-max(0.0, c) * 0.62 - 0.06, 0.0, 0.0)
-        pb["Foot_R"].rotation_euler = (max(0.0, -s) * 0.18, 0.0, 0.0)
-        pb["UpperArm_L"].rotation_euler = (-s * 0.36, 0.0, 0.06)
-        pb["Forearm_L"].rotation_euler = (0.24 + max(0.0, -s) * 0.18, 0.0, 0.0)
-        pb["UpperArm_R"].rotation_euler = (s * 0.36, 0.0, -0.06)
-        pb["Forearm_R"].rotation_euler = (0.24 + max(0.0, s) * 0.18, 0.0, 0.0)
+        pb["Head"].rotation_euler = (-0.02, 0.0, s * 0.03)
+        pb["Thigh_L"].rotation_euler = (-s * 0.48, 0.0, 0.0)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.62 + 0.06, 0.0, 0.0)
+        pb["Foot_L"].rotation_euler = (-max(0.0, s) * 0.16, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.48, 0.0, 0.0)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.62 + 0.06, 0.0, 0.0)
+        pb["Foot_R"].rotation_euler = (-max(0.0, -s) * 0.16, 0.0, 0.0)
+        pb["UpperArm_L"].rotation_euler = (s * 0.36, 0.0, 0.06)
+        pb["Forearm_L"].rotation_euler = (-0.24 - max(0.0, -s) * 0.18, 0.0, 0.0)
+        pb["UpperArm_R"].rotation_euler = (-s * 0.36, 0.0, -0.06)
+        pb["Forearm_R"].rotation_euler = (-0.24 - max(0.0, s) * 0.18, 0.0, 0.0)
 
-    # Clip 2: Work (natural forward-leaning bent-elbow craftsman hammering/drilling — negative X on Spine/Chest leans FORWARD!)
+    # Clip 2: Work (natural forward-leaning bent-elbow craftsman hammering/drilling IN FRONT at -Y!)
     def pose_work(pb, t):
         ph = t * 2.0 * math.pi
         strike = math.sin(ph)
         pb["Pelvis"].location = (0.0, -0.02 + strike * 0.006, 0.0)
-        pb["Spine"].rotation_euler = (-0.10 - strike * 0.03, 0.0, -0.05)
-        pb["Chest"].rotation_euler = (-0.08, 0.0, -0.08 + strike * 0.06)
-        pb["Head"].rotation_euler = (-0.06 + strike * 0.02, 0.0, 0.05)
-        pb["Thigh_L"].rotation_euler = (0.10, 0.0, -0.05)
-        pb["Shin_L"].rotation_euler = (-0.14, 0.0, 0.0)
-        pb["Thigh_R"].rotation_euler = (-0.06, 0.0, 0.05)
-        pb["Shin_R"].rotation_euler = (-0.08, 0.0, 0.0)
-        # Left hand steadies timber/frame naturally at chest level
-        pb["UpperArm_L"].rotation_euler = (0.38, 0.0, 0.14)
-        pb["Forearm_L"].rotation_euler = (0.78, 0.0, -0.22)
-        # Right hand swings hammer/drill with realistic bent elbow
-        pb["UpperArm_R"].rotation_euler = (0.44 + strike * 0.24, 0.0, -0.10)
-        pb["Forearm_R"].rotation_euler = (0.84 + strike * 0.30, 0.0, 0.14)
-        pb["Hand_R"].rotation_euler = (strike * 0.18, 0.0, 0.0)
+        pb["Spine"].rotation_euler = (0.10 + strike * 0.03, 0.0, -0.05)
+        pb["Chest"].rotation_euler = (0.08, 0.0, -0.08 + strike * 0.06)
+        pb["Head"].rotation_euler = (0.08 - strike * 0.02, 0.0, 0.04)
+        pb["Thigh_L"].rotation_euler = (-0.10, 0.0, -0.05)
+        pb["Shin_L"].rotation_euler = (0.14, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (0.06, 0.0, 0.05)
+        pb["Shin_R"].rotation_euler = (0.08, 0.0, 0.0)
+        # Left hand steadies timber/frame IN FRONT (-Y) at chest level
+        pb["UpperArm_L"].rotation_euler = (-0.38, 0.0, 0.14)
+        pb["Forearm_L"].rotation_euler = (-0.78, 0.0, -0.22)
+        # Right hand swings hammer/drill IN FRONT (-Y) with bent elbow
+        pb["UpperArm_R"].rotation_euler = (-0.44 - strike * 0.24, 0.0, -0.10)
+        pb["Forearm_R"].rotation_euler = (-0.84 - strike * 0.30, 0.0, 0.14)
+        pb["Hand_R"].rotation_euler = (-strike * 0.18, 0.0, 0.0)
 
-    # Clip 3: Kneel (authentic one-knee kneel leaning FORWARD over sill bolts — negative X on Spine/Chest leans forward!)
+    # Clip 3: Kneel (authentic one-knee kneel leaning FORWARD (-Y) over sill bolts, right knee resting on slab!)
     def pose_kneel(pb, t):
         ph = t * 2.0 * math.pi
         work = math.sin(ph)
-        pb["Pelvis"].location = (0.0, -0.31, -0.02)
-        pb["Pelvis"].rotation_euler = (-0.10, 0.0, 0.0)
-        pb["Spine"].rotation_euler = (-0.34 - work * 0.03, 0.0, 0.0)
-        pb["Chest"].rotation_euler = (-0.22, 0.0, -0.04 + work * 0.04)
-        pb["Head"].rotation_euler = (-0.14, 0.0, 0.0)
-        # Left leg bent forward (foot planted), Right knee resting cleanly on slab
-        pb["Thigh_L"].rotation_euler = (1.14, 0.0, -0.06)
-        pb["Shin_L"].rotation_euler = (-1.22, 0.0, 0.0)
-        pb["Thigh_R"].rotation_euler = (0.10, 0.0, 0.06)
-        pb["Shin_R"].rotation_euler = (-1.42, 0.0, 0.0)
-        # Both arms reach forward & DOWN onto sill / M12 anchor bolts / floor!
-        pb["UpperArm_L"].rotation_euler = (0.30, 0.0, 0.10)
-        pb["Forearm_L"].rotation_euler = (0.32, 0.0, -0.10)
-        pb["UpperArm_R"].rotation_euler = (0.32 + work * 0.12, 0.0, -0.08)
-        pb["Forearm_R"].rotation_euler = (0.30 + work * 0.14, 0.0, 0.08)
-        pb["Hand_R"].rotation_euler = (-0.35, 0.0, 0.0)
+        pb["Pelvis"].location = (0.0, -0.40, 0.0)
+        pb["Pelvis"].rotation_euler = (0.12, 0.0, 0.0)
+        pb["Spine"].rotation_euler = (0.34 + work * 0.03, 0.0, 0.0)
+        pb["Chest"].rotation_euler = (0.22, 0.0, -0.04 + work * 0.04)
+        pb["Head"].rotation_euler = (0.22, 0.0, 0.0)
+        # Left leg bent FORWARD (-Y, foot planted in front), Right knee resting cleanly on slab with boot trailing behind (+Y)
+        pb["Thigh_L"].rotation_euler = (-1.22, 0.0, -0.06)
+        pb["Shin_L"].rotation_euler = (1.30, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (0.06, 0.0, 0.06)
+        pb["Shin_R"].rotation_euler = (1.46, 0.0, 0.0)
+        # Both arms reach FORWARD (-Y) & DOWN onto sill / M12 anchor bolts / floor!
+        pb["UpperArm_L"].rotation_euler = (-0.28, 0.0, 0.10)
+        pb["Forearm_L"].rotation_euler = (-0.34, 0.0, -0.10)
+        pb["UpperArm_R"].rotation_euler = (-0.30 - work * 0.12, 0.0, -0.08)
+        pb["Forearm_R"].rotation_euler = (-0.32 - work * 0.14, 0.0, 0.08)
+        pb["Hand_R"].rotation_euler = (0.26, 0.0, 0.0)
 
-    # Clip 4: Carry (walking stride with both elbows bent cradling timber/boards)
+    # Clip 4: Carry (walking stride with both elbows bent cradling timber/boards IN FRONT at -Y!)
     def pose_carry(pb, t):
         ph = t * 2.0 * math.pi
         s = math.sin(ph)
@@ -908,19 +924,31 @@ def build_rigged_worker(out_dir: str) -> None:
         pb["Pelvis"].location = (0.0, abs(s) * 0.022, 0.0)
         pb["Spine"].rotation_euler = (-0.03, 0.0, 0.0)
         pb["Chest"].rotation_euler = (-0.02, 0.0, -s * 0.03)
-        pb["Thigh_L"].rotation_euler = (s * 0.44, 0.0, 0.0)
-        pb["Shin_L"].rotation_euler = (-max(0.0, -c) * 0.56 - 0.06, 0.0, 0.0)
-        pb["Thigh_R"].rotation_euler = (-s * 0.44, 0.0, 0.0)
-        pb["Shin_R"].rotation_euler = (-max(0.0, c) * 0.56 - 0.06, 0.0, 0.0)
-        pb["UpperArm_L"].rotation_euler = (0.42, 0.0, 0.10)
-        pb["Forearm_L"].rotation_euler = (0.98, 0.0, -0.14)
-        pb["UpperArm_R"].rotation_euler = (0.42, 0.0, -0.10)
-        pb["Forearm_R"].rotation_euler = (0.98, 0.0, 0.14)
+        pb["Thigh_L"].rotation_euler = (-s * 0.44, 0.0, 0.0)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.56 + 0.06, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.44, 0.0, 0.0)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.56 + 0.06, 0.0, 0.0)
+        pb["UpperArm_L"].rotation_euler = (-0.42, 0.0, 0.10)
+        pb["Forearm_L"].rotation_euler = (-0.98, 0.0, -0.14)
+        pb["UpperArm_R"].rotation_euler = (-0.42, 0.0, -0.10)
+        pb["Forearm_R"].rotation_euler = (-0.98, 0.0, 0.14)
 
     create_nla_clip("Walk", 25, pose_walk)
     create_nla_clip("Work", 21, pose_work)
     create_nla_clip("Kneel", 21, pose_kneel)
     create_nla_clip("Carry", 25, pose_carry)
+
+    # Mathematical sanity check: verify Kneel world-space Y (-Y = FORWARD) for Head, Hand_R, Foot_L, Foot_R!
+    clear_pose()
+    pose_kneel(arm_obj.pose.bones, 0.0)
+    bpy.context.view_layer.update()
+    print(
+        "[Kneel Pose Check (-Y=FRONT)]",
+        "HeadY=", round(arm_obj.pose.bones["Head"].tail.y, 3),
+        "HandRY=", round(arm_obj.pose.bones["Hand_R"].tail.y, 3),
+        "FootLY=", round(arm_obj.pose.bones["Foot_L"].tail.y, 3),
+        "FootRY=", round(arm_obj.pose.bones["Foot_R"].tail.y, 3),
+    )
 
     clear_pose()
     bpy.ops.object.mode_set(mode="OBJECT")

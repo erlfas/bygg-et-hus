@@ -164,9 +164,10 @@ const Wheelbarrow: React.FC<{ position: [number, number, number] }> = ({ positio
 const FacadeScaffolding: React.FC = () => {
   const postXs = [-4.4, -2.0, 0.4, 2.8, 4.6];
   // World deck elevations: -0.45 + 2.55 = 2.10 m (32 cm headroom over ground workers!) & -0.45 + 4.45 = 4.00 m
+  // Positioned at Z = 5.10 so inner posts sit at Z = 4.72 m — cleanly outside the front roof eaves & gutter (Z = 4.645 m)!
   const decksY = [2.55, 4.45];
   return (
-    <group name="facade-scaffolding" position={[0, -0.45, 4.65]}>
+    <group name="facade-scaffolding" position={[0, -0.45, 5.1]}>
       {/* Vertical Aluminum Frames with Galvanized Base-Jack Footplates (Stillasføtter) grounded cleanly down to gravel pad (Y = -0.89 world) */}
       {postXs.map((x) => (
         <group key={`sp-${x}`} position={[x, 0, 0]}>
@@ -187,10 +188,10 @@ const FacadeScaffolding: React.FC = () => {
           </mesh>
         </React.Fragment>
       ))}
-      {/* Mandatory HMS Wall-Tie Scaffolding Anchors (Stillasforankring mot fasade, Arbeidstilsynet § 17-20 / Byggforsk 520.212!) */}
+      {/* Mandatory HMS Wall-Tie Scaffolding Anchors (Stillasforankring mot fasade below eaves soffit, Arbeidstilsynet § 17-20 / Byggforsk 520.212!) */}
       {[-4.4, 0.4, 4.6].map((ax, ai) => (
-        <mesh key={`stie-${ai}`} position={[ax, 4.55, -0.52]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.steel}>
-          <cylinderGeometry args={[0.02, 0.02, 0.45, 8]} />
+        <mesh key={`stie-${ai}`} position={[ax, 2.68, -0.77]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.steel}>
+          <cylinderGeometry args={[0.02, 0.02, 0.8, 8]} />
         </mesh>
       ))}
       {/* Green Approved HMS Scaffolding Inspection Card (Stillaskort — Godkjent) mounted at access ladder */}

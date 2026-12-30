@@ -394,9 +394,9 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'drill',
           pose: 'kneel',
           waypoints: [
-            [-2.4, 4.5, 4.55],
-            [-0.4, 4.5, 4.55],
-            [1.4, 4.5, 4.55],
+            [-2.4, 4.03, 5.1],
+            [-0.4, 4.03, 5.1],
+            [1.4, 4.03, 5.1],
           ],
           lookAt: [-0.6, 4.6, 3.85],
           tasks: ['Forankrer snøfangere ned i takstol (§ 10-3)', 'Fester randstein m/stormklips'],
@@ -409,8 +409,8 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           action: 'hammer',
           pose: 'stand',
           waypoints: [
-            [4.5, 0.0, 4.55],
-            [2.6, 0.0, 4.55],
+            [4.5, 2.13, 5.1],
+            [2.6, 2.13, 5.1],
           ],
           lookAt: [3.5, 4.0, 4.35],
           tasks: ['Kontrollerer 3 mm/m fall på takrenne', 'Monterer Ø90 mm nedløpsrør'],

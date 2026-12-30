@@ -626,31 +626,31 @@ export function getHouseWorkerBuildTrack(
       if (workerIdx === 0) {
         track = [
           ...buildSeries(0.0, 0.22, [
-            { standPos: [-3.5, 4.03, 4.65], workPos: [-3.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Ruller diffusjonsåpent undertak' },
-            { standPos: [2.5, 4.03, 4.65], workPos: [2.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper undertak-skjøter vindtett', doneBadge: '+1 Undertak ✓' },
+            { standPos: [-3.5, 4.03, 5.1], workPos: [-3.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Ruller diffusjonsåpent undertak' },
+            { standPos: [2.5, 4.03, 5.1], workPos: [2.5, 4.3, 4.0], action: 'roller', pose: 'stand', carry: 'board', label: 'Teiper undertak-skjøter vindtett', doneBadge: '+1 Undertak ✓' },
           ]),
           ...buildSeries(0.22, 0.52, [
-            { standPos: [-3.6, 4.03, 4.65], workPos: [-3.6, 4.3, 4.0], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 36×48 sløyfer & takfotbeslag', doneBadge: '+1 Sløyfe ✓' },
-            { standPos: [-1.2, 4.03, 4.65], workPos: [-1.2, 4.45, 3.8], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Fester fuglebånd & lekter cc 355 mm', doneBadge: '+1 Taklekt ✓' },
-            { standPos: [2.4, 4.03, 4.65], workPos: [2.4, 4.55, 3.7], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer øvre taklekter & mønelekt', doneBadge: '+1 Mønelekt ✓' },
+            { standPos: [-3.6, 4.03, 5.1], workPos: [-3.6, 4.3, 4.0], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 36×48 sløyfer & takfotbeslag', doneBadge: '+1 Sløyfe ✓' },
+            { standPos: [-1.2, 4.03, 5.1], workPos: [-1.2, 4.45, 3.8], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Fester fuglebånd & lekter cc 355 mm', doneBadge: '+1 Taklekt ✓' },
+            { standPos: [2.4, 4.03, 5.1], workPos: [2.4, 4.55, 3.7], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer øvre taklekter & mønelekt', doneBadge: '+1 Mønelekt ✓' },
           ]),
           ...buildSeries(0.52, 0.84, [
-            { standPos: [-2.8, 4.03, 4.65], workPos: [-2.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Legger takstein rad for rad + stormklips', doneBadge: '+1 Takstein ✓' },
-            { standPos: [1.8, 4.03, 4.65], workPos: [1.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Monterer mønebånd, mønepanner & vindski', doneBadge: '+1 Møne ✓' },
+            { standPos: [-2.8, 4.03, 5.1], workPos: [-2.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Legger takstein rad for rad + stormklips', doneBadge: '+1 Takstein ✓' },
+            { standPos: [1.8, 4.03, 5.1], workPos: [1.8, 4.4, 3.9], action: 'hammer', pose: 'stand', carry: 'tile', label: 'Monterer mønebånd, mønepanner & vindski', doneBadge: '+1 Møne ✓' },
           ]),
           ...buildSeries(0.84, 1.0, [
-            { standPos: [-2.2, 4.03, 4.65], workPos: [-2.2, 4.5, 3.9], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter snøfangere ned i takstol', doneBadge: '+1 Snøfanger ✓' },
-            { standPos: [1.85, 4.03, 4.65], workPos: [1.85, 4.6, 3.8], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Fester takstige & feieplattform (§ 12-18)', doneBadge: '+1 Takstige ✓' },
+            { standPos: [-2.2, 4.03, 5.1], workPos: [-2.2, 4.5, 3.9], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter snøfangere ned i takstol', doneBadge: '+1 Snøfanger ✓' },
+            { standPos: [1.85, 4.03, 5.1], workPos: [1.85, 4.6, 3.8], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Fester takstige & feieplattform (§ 12-18)', doneBadge: '+1 Takstige ✓' },
           ]),
         ];
       } else {
         track = [
           ...buildSeries(0.0, 0.52, [
-            { standPos: [3.6, 2.13, 4.65], workPos: [3.6, 3.9, 4.25], action: 'measure', pose: 'reach', carry: 'batten', label: 'Monterer forkantbord & kapper lekter' },
+            { standPos: [3.6, 2.13, 5.1], workPos: [3.6, 3.9, 4.48], action: 'measure', pose: 'reach', carry: 'batten', label: 'Monterer forkantbord & kapper lekter' },
           ]),
           ...buildSeries(0.52, 1.0, [
-            { standPos: [3.9, 2.13, 4.65], workPos: [4.2, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Fester takrennekroker & utløpstrakt', doneBadge: '+1 Renne ✓' },
-            { standPos: [-2.4, 2.13, 4.65], workPos: [-2.4, 3.85, 4.25], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Kontrollerer fall på takrenne (3 mm/m)' },
+            { standPos: [3.9, 2.13, 5.1], workPos: [4.2, 3.85, 4.55], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Fester takrennekroker & utløpstrakt', doneBadge: '+1 Renne ✓' },
+            { standPos: [-2.4, 2.13, 5.1], workPos: [-2.4, 3.85, 4.55], action: 'drill', pose: 'reach', carry: 'bolt', label: 'Kontrollerer fall på takrenne (3 mm/m)' },
           ]),
         ];
       }
@@ -672,10 +672,10 @@ export function getHouseWorkerBuildTrack(
           ]),
           ...buildSeries(0.54, 0.72, [
             { standPos: [-3.4, -0.45, 4.38], workPos: [-3.4, 1.5, 3.93], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Spikrer 23×48 luftelekter front', doneBadge: '+1 Lekt ✓' },
-            { standPos: [2.5, 2.13, 4.65], workPos: [2.5, 3.2, 3.93], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Sikrer 23 mm ventilert luftespalte 2. etg', doneBadge: '+1 Lekt ✓' },
+            { standPos: [2.5, 2.13, 5.1], workPos: [2.5, 3.2, 3.93], action: 'hammer', pose: 'stand', carry: 'batten', label: 'Sikrer 23 mm ventilert luftespalte 2. etg', doneBadge: '+1 Lekt ✓' },
           ]),
           ...buildSeries(0.72, 1.0, [
-            { standPos: [-2.6, 2.13, 4.65], workPos: [-2.6, 3.2, 3.96], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Spikrer 19×148 stående kledning', doneBadge: '+1 Kledning ✓' },
+            { standPos: [-2.6, 2.13, 5.1], workPos: [-2.6, 3.2, 3.96], action: 'hammer', pose: 'stand', carry: 'timber', label: 'Spikrer 19×148 stående kledning', doneBadge: '+1 Kledning ✓' },
             { standPos: [4.2, -0.45, 4.38], workPos: [4.92, 1.4, 4.02], action: 'drill', pose: 'stand', carry: 'pipe', label: 'Monterer hjørnekasser & Ø90 nedløp', doneBadge: '+1 Nedløp ✓' },
           ]),
         ];
