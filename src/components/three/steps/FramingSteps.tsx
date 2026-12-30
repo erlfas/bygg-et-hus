@@ -518,19 +518,28 @@ export const FramingSteps: React.FC<Props> = ({
 
             {/* 5.4 Interior Partition Walls & Temporary Diagonal Bracing — stud-by-stud & plate-by-plate (0.88..1.00)!
                 Order: bottom plates -> 8 individual partition studs -> door header & cripple -> top plates -> diagonal bracing */}
-            {/* Bottom plates (indices 0..2): East bath wall + South split plates stopping cleanly at 90×210 cm doorway (Byggforsk 524.215!) */}
+            {/* Bottom plates (indices 0..2) with acoustic & capillary-breaking EPDM sill gasket (Lyd- og fuktpakning, Byggforsk 524.215 / NS 8175!) */}
             <BuildPieceSequence start={0.88} end={1.0} index={0} total={17} active={anim5} dropY={0.1}>
-              <mesh position={[-2.0, 0.025, -2.45]} material={mats.spruceWood}>
+              <mesh position={[-2.0, 0.0025, -2.45]} material={mats.svillMembran}>
+                <boxGeometry args={[0.106, 0.005, 2.5]} />
+              </mesh>
+              <mesh position={[-2.0, 0.029, -2.45]} material={mats.spruceWood}>
                 <boxGeometry args={[0.098, 0.048, 2.5]} />
               </mesh>
             </BuildPieceSequence>
             <BuildPieceSequence start={0.88} end={1.0} index={1} total={17} active={anim5} dropY={0.1}>
-              <mesh position={[-3.975, 0.025, -1.2]} material={mats.spruceWood}>
+              <mesh position={[-3.975, 0.0025, -1.2]} material={mats.svillMembran}>
+                <boxGeometry args={[1.25, 0.005, 0.106]} />
+              </mesh>
+              <mesh position={[-3.975, 0.029, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[1.25, 0.048, 0.098]} />
               </mesh>
             </BuildPieceSequence>
             <BuildPieceSequence start={0.88} end={1.0} index={2} total={17} active={anim5} dropY={0.1}>
-              <mesh position={[-2.225, 0.025, -1.2]} material={mats.spruceWood}>
+              <mesh position={[-2.225, 0.0025, -1.2]} material={mats.svillMembran}>
+                <boxGeometry args={[0.45, 0.005, 0.106]} />
+              </mesh>
+              <mesh position={[-2.225, 0.029, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[0.45, 0.048, 0.098]} />
               </mesh>
             </BuildPieceSequence>
@@ -1316,6 +1325,13 @@ export const FramingSteps: React.FC<Props> = ({
                 </mesh>,
                 <mesh key="xs-ne" position={[2.4, 5.5, -1.8]} rotation={[-pitchRad, 0.55, 0]} material={mats.galvanizedSteel}>
                   <boxGeometry args={[4.4, 0.006, 0.045]} />
+                </mesh>,
+                // Longitudinal 48×98 Collar-Beam Buckling Bracing Runner (Hanebjelkeavstivning over alle 17 W-takstoler, Byggforsk 525.106 / Eurokode 5!)
+                <mesh key="cb-br-w" position={[-1.95, 5.565, 0]} material={mats.spruceWood}>
+                  <boxGeometry args={[5.7, 0.048, 0.098]} />
+                </mesh>,
+                <mesh key="cb-br-e" position={[3.2, 5.565, 0]} material={mats.spruceWood}>
+                  <boxGeometry args={[3.2, 0.048, 0.098]} />
                 </mesh>
               );
               return bracingPieces.map((piece, bi) => (

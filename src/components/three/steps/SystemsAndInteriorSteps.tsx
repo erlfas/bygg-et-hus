@@ -634,6 +634,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.2, 0.25, 0.305]} material={mats.tek17Circle}>
                   <boxGeometry args={[0.12, 0.04, 0.01]} />
                 </mesh>
+                {/* HRV Condensate Drain Line & Dry-Trap leading down to Technical-Room Floor Drain (Kondensavløp m/vannlås, Byggforsk 552.302 / TEK17 § 13-2!) */}
+                <mesh position={[0.05, -0.95, 0.18]} material={mats.drainPipe}>
+                  <cylinderGeometry args={[0.012, 0.012, 1.15, 8]} />
+                </mesh>
+                <mesh position={[0.05, -0.62, 0.18]} material={mats.trimWhite}>
+                  <cylinderGeometry args={[0.024, 0.024, 0.09, 10]} />
+                </mesh>
               </group>
             </WorkerBuiltElement>
             {/* 200 L Hot-Water Cylinder + Tech-Room Floor Drain -> Håkon (0.10..0.20) */}
@@ -761,6 +768,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0.14, 0.22, 0.102]} material={mats.pexRed}>
                   <boxGeometry args={[0.05, 0.03, 0.012]} />
                 </mesh>
+                {/* Mandatory NEK 400-5-51 Circuit Directory & Compliance Documentation Pocket (Kursfortegnelse) beside Fuse Box */}
+                <mesh position={[0.38, 0.08, 0.01]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.18, 0.25, 0.012]} />
+                </mesh>
                 {/* NEK 400 § 542 Main Equipotential Grounding Bar (Hovedjordskinne) + Yellow-Green PE Bonding Jumper to Ring Earth & Water Manifold */}
                 <group position={[0, -0.52, 0.04]}>
                   <mesh material={mats.brass}>
@@ -788,6 +799,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 {/* Galvanized steel protective conduit sleeve shielding power & fiber risers from grade into NEK 399 cabinet */}
                 <mesh position={[0, -0.92, 0.01]} material={mats.galvanizedSteel} castShadow>
                   <boxGeometry args={[0.12, 1.24, 0.06]} />
+                </mesh>
+                {/* NEK 400 § 542 Exterior Copper Earth Test Clamp (Jordingsprøveklemme for måling av overgangsmotstand!) */}
+                <mesh position={[-0.085, -0.78, -0.01]} material={mats.brass}>
+                  <cylinderGeometry args={[0.008, 0.008, 0.85, 8]} />
+                </mesh>
+                <mesh position={[-0.085, -0.42, -0.02]} material={mats.brass}>
+                  <boxGeometry args={[0.038, 0.055, 0.024]} />
                 </mesh>
               </group>
             </WorkerBuiltElement>
@@ -840,6 +858,16 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[-1.35, 3.4, -3.15]} material={mats.drainPipe}>
                   <cylinderGeometry args={[0.052, 0.052, 1.7, 10]} />
                 </mesh>
+                {/* 3 Airtight PE Vapor-Barrier Pipe Collars (Dampsperremansjetter mot kaldloft, Byggforsk 525.101 / TEK17 § 14-3!) */}
+                {[
+                  { x: -1.1, z: -2.02, r: 0.145 },
+                  { x: -0.85, z: -2.02, r: 0.125 },
+                  { x: -1.35, z: -1.85, r: 0.115 },
+                ].map((mc, mi) => (
+                  <mesh key={`loft-vcollar-${mi}`} position={[mc.x, 5.41, mc.z]} material={mats.tapeGreen}>
+                    <cylinderGeometry args={[mc.r, mc.r + 0.025, 0.022, 14]} />
+                  </mesh>
+                ))}
                 <mesh position={[-1.35, 4.9, -2.18]} rotation={[0.98, 0, 0]} material={mats.galvanizedSteel} castShadow>
                   <cylinderGeometry args={[0.08, 0.08, 2.34, 12]} />
                 </mesh>
@@ -990,6 +1018,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
               </group>
               <group name="frostfree-garden-tap" position={[4.93, 0.58, 2.25]}>
+                {/* Brushed-steel weatherproof wall escutcheon sealing facade penetration (Byggforsk 542.101) */}
+                <mesh position={[-0.048, 0, 0]} rotation={[0, 0, Math.PI / 2]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.048, 0.048, 0.014, 14]} />
+                </mesh>
                 <mesh rotation={[0, 0, Math.PI / 2]} material={mats.brass}>
                   <cylinderGeometry args={[0.016, 0.016, 0.14, 10]} />
                 </mesh>
@@ -1048,7 +1080,15 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[-0.05, -0.26, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.drainPipe}>
                   <torusGeometry args={[0.14, 0.018, 8, 18]} />
                 </mesh>
+                {/* Type-2 EV Charging Cable Holster Bracket (Kabelholder) beneath Wallbox */}
+                <mesh position={[-0.03, -0.24, 0]} material={mats.boltSteel}>
+                  <boxGeometry args={[0.055, 0.07, 0.06]} />
+                </mesh>
               </group>
+              {/* Weatherproof IP44 Twin Exterior Power Outlet (Utestikk ved hovedinngang, NEK 400) */}
+              <mesh position={[-0.55, 0.62, 3.98]} material={mats.windowFrame}>
+                <boxGeometry args={[0.085, 0.095, 0.045]} />
+              </mesh>
             </WorkerBuiltElement>
           </group>
         </StepGroup>
@@ -1192,6 +1232,16 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
               <mesh position={[-4.208, 0.078, -1.62]} material={mats.windowFrame}>
                 <boxGeometry args={[0.01, 0.02, 0.34]} />
               </mesh>
+              {/* Brushed-Steel Tile Edge Trim Profiles (Flislister på ytterhjørner av WC-sisternekasse, BVN 41.201 / Byggforsk 543.505!) */}
+              <mesh position={[-4.21, 1.192, -1.62]} material={mats.boltSteel}>
+                <boxGeometry args={[0.014, 0.014, 0.654]} />
+              </mesh>
+              <mesh position={[-4.21, 0.61, -1.294]} material={mats.boltSteel}>
+                <boxGeometry args={[0.014, 1.168, 0.014]} />
+              </mesh>
+              <mesh position={[-4.21, 0.61, -1.946]} material={mats.boltSteel}>
+                <boxGeometry args={[0.014, 1.168, 0.014]} />
+              </mesh>
             </WorkerBuiltElement>
             {/* 14.3B 16 Individual 60×60 cm Floor Tiles (4×4 grid, tile-by-tile 0.573..0.655), then Oak Wetroom Threshold & Stainless Drain Grate (0.655..0.667) -> Ingrid */}
             {BATH_FLOOR_TILES.map((tile, i) => (
@@ -1242,6 +1292,10 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[0, 0, -0.47]} material={mats.windowFrame}>
                   <boxGeometry args={[0.028, 2.02, 0.028]} />
                 </mesh>
+                {/* Glued Brushed-Steel Floor U-Channel & Silicone Sweep Seal (BVN 41.201 — NEVER screw shower glass brackets through wetroom floor membrane!) */}
+                <mesh position={[0, -0.992, 0]} material={mats.boltSteel}>
+                  <boxGeometry args={[0.026, 0.024, 0.96]} />
+                </mesh>
                 <mesh position={[-0.7, 0.94, 0.42]} rotation={[0, 0, Math.PI / 2]} material={mats.windowFrame}>
                   <cylinderGeometry args={[0.009, 0.009, 1.4, 8]} />
                 </mesh>
@@ -1289,6 +1343,13 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh position={[0, 0.85, -0.232]} material={mats.warmLed}>
                   <boxGeometry args={[0.78, 0.72, 0.01]} />
+                </mesh>
+                {/* Brushed-Chrome P-Trap & Ø40 Wall Waste Pipe beneath Floating Vanity (Vannlås, BVN 41.201) */}
+                <mesh position={[0, -0.32, -0.08]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.018, 0.018, 0.16, 10]} />
+                </mesh>
+                <mesh position={[0, -0.38, -0.15]} rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel}>
+                  <cylinderGeometry args={[0.018, 0.018, 0.16, 10]} />
                 </mesh>
               </group>
             </WorkerBuiltElement>
@@ -1551,7 +1612,7 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 <mesh position={[1.38, 1.552, -0.1]} material={mats.warmLed}>
                   <boxGeometry args={[0.54, 0.012, 0.035]} />
                 </mesh>
-                {/* Mandatory TEK17 § 15-5 Kitchen Automatic Water-Stop Control Switch (Waterguard trådløs bryter) beside sink! */}
+                {/* Mandatory TEK17 § 15-5 Kitchen Automatic Water-Stop Control Switch (Waterguard trådløs bryter) + Waterproof Under-Sink/Dishwasher Drip Tray (Lekkasjebakke, Byggforsk 541.805)! */}
                 <group position={[-0.08, 1.18, -0.28]}>
                   <mesh material={mats.trimWhite}>
                     <boxGeometry args={[0.065, 0.065, 0.016]} />
@@ -1560,6 +1621,9 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <boxGeometry args={[0.018, 0.012, 0.004]} />
                   </mesh>
                 </group>
+                <mesh name="kitchen-leak-drip-tray" position={[0.12, 0.012, 0.04]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.64, 0.014, 0.58]} />
+                </mesh>
                 {/* Mandatory NEK 400-8-823 Stove Guard Sensor (Komfyrvakt-sensor) mounted beneath range hood above cooktop! */}
                 <group name="nek400-stove-guard" position={[0.72, 1.54, -0.26]}>
                   <mesh material={mats.trimWhite} castShadow>
@@ -1629,6 +1693,15 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                 </mesh>
               </group>
               {/* Finished Painted Interior Drywall Linings (12,5 mm gips) flush INSIDE 48×48 service battens (ZERO yellow wool bleed-through!) */}
+              {/* R30 Fire-Rated Gypsum Boxing around Center Load-Bearing HUP 100×100 Steel Column at (-0.2, 0) (TEK17 § 11-4 / Byggforsk 520.322!) */}
+              <group name="center-column-r30-firebox" position={[-0.2, 0, 0]}>
+                <mesh position={[0, 1.27, 0]} material={mats.drywall} castShadow receiveShadow>
+                  <boxGeometry args={[0.152, 2.52, 0.152]} />
+                </mesh>
+                <mesh position={[0, 0.055, 0]} material={mats.trimWhite}>
+                  <boxGeometry args={[0.172, 0.068, 0.172]} />
+                </mesh>
+              </group>
               <mesh position={[-0.43, 1.27, -3.584]} material={mats.drywall} receiveShadow>
                 <boxGeometry args={[3.17, 2.5, 0.024]} />
               </mesh>
@@ -1911,6 +1984,23 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                   </mesh>
                   <mesh position={[0.42, -0.014, 0]} material={mats.boltSteel}>
                     <cylinderGeometry args={[0.016, 0.016, 0.01, 10]} />
+                  </mesh>
+                  {/* 350 mm High Insulated Attic-Hatch Collar Frame Box & Folded Timber Loft Ladder (Loftslukekarm gjennom 350 mm isolasjon, Byggforsk 525.101!) */}
+                  <mesh position={[0, 0.2, 0.29]} material={mats.spruceWood}>
+                    <boxGeometry args={[1.16, 0.38, 0.028]} />
+                  </mesh>
+                  <mesh position={[0, 0.2, -0.29]} material={mats.spruceWood}>
+                    <boxGeometry args={[1.16, 0.38, 0.028]} />
+                  </mesh>
+                  <mesh position={[-0.566, 0.2, 0]} material={mats.spruceWood}>
+                    <boxGeometry args={[0.028, 0.38, 0.56]} />
+                  </mesh>
+                  <mesh position={[0.566, 0.2, 0]} material={mats.spruceWood}>
+                    <boxGeometry args={[0.028, 0.38, 0.56]} />
+                  </mesh>
+                  {/* Folded 3-section timber attic ladder resting neatly on top of insulated hatch lid */}
+                  <mesh position={[0, 0.14, 0]} material={mats.oakStair} castShadow>
+                    <boxGeometry args={[0.92, 0.14, 0.38]} />
                   </mesh>
                 </group>
                 </WorkerBuiltElement>
@@ -2387,12 +2477,15 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <boxGeometry args={[0.64, 0.032, 0.64]} />
                   </mesh>
                 </group>
-                {/* 1st-Floor & 2nd-Floor Chimney Sweep/Inspection Hatches (Feieluke / Sotluke, Byggforsk 552.135) */}
+                {/* 1st-Floor & 2nd-Floor Chimney Sweep/Inspection Hatches (Feieluke / Sotluke, Byggforsk 552.135) + Non-Combustible 2nd-Floor Hearth Guard Plate! */}
                 <mesh position={[0, 0.35, 0.226]} material={mats.stoveIron}>
                   <boxGeometry args={[0.18, 0.24, 0.02]} />
                 </mesh>
                 <mesh position={[0, 3.22, 0.226]} material={mats.stoveIron}>
                   <boxGeometry args={[0.18, 0.24, 0.02]} />
+                </mesh>
+                <mesh position={[0, 2.826, 0.36]} material={mats.roofMetal}>
+                  <boxGeometry args={[0.4, 0.008, 0.36]} />
                 </mesh>
                 <mesh position={[0.42, 0.55, 0]} material={mats.stoveIron} castShadow>
                   <boxGeometry args={[0.48, 1.05, 0.44]} />
@@ -2682,8 +2775,16 @@ export const SystemsAndInteriorSteps: React.FC<Props> = ({
                     <mesh position={[0.04, 0.055, 0]} geometry={SHARED_INTERIOR_GEOMS.columnShoeArm} material={mats.galvanizedSteel} />
                   </group>
                 ))}
-                {/* Crisp Brushed Anthracite House Number Plaque («17») beside entrance */}
+                {/* Crisp Brushed Anthracite House Number Plaque («17») beside entrance + Ground-Mounted Rubber Wind Doorstop (Byggforsk 523.721) */}
                 <HouseNumberPlaque position={[0.88, 1.65, -0.76]} mats={mats} />
+                <group name="entrance-wind-doorstop" position={[0.56, 0.032, -0.48]}>
+                  <mesh material={mats.boltSteel} castShadow>
+                    <cylinderGeometry args={[0.024, 0.028, 0.064, 12]} />
+                  </mesh>
+                  <mesh position={[0, 0.015, 0]} material={mats.windowFrame}>
+                    <cylinderGeometry args={[0.029, 0.029, 0.024, 12]} />
+                  </mesh>
+                </group>
               </group>
             </WorkerBuiltElement>
             {/* 16.1B Sunny East Timber Terrace (Sub-frame -> 20 Decking Boards -> Railing & Balusters -> Patio Set & Veranda Steps) -> Lars (0.00..0.22)! */}

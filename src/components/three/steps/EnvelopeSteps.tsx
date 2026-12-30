@@ -945,6 +945,20 @@ export const EnvelopeSteps: React.FC<Props> = ({
                     <cylinderGeometry args={[0.014, 0.014, 1.08, 8]} />
                   </mesh>
                 </group>
+                {/* Galvanized Roof-Ladder Ridge Anchor Bracket (Mønebøyle) & Twin Red EN 795 Fall-Arrest Anchor Loops near Ridge (Byggforsk 544.103 / Arbeidstilsynet!) */}
+                <mesh position={[0, ridgeY + 0.25, 0.05]} material={mats.galvanizedSteel} castShadow>
+                  <boxGeometry args={[0.44, 0.05, 0.36]} />
+                </mesh>
+                {[-3.4, 2.6].map((ax, ai) => (
+                  <group key={`en795-${ai}`} position={[ax - 1.85, ridgeY + 0.24, 0.16]}>
+                    <mesh material={mats.blowerDoorRed} castShadow>
+                      <torusGeometry args={[0.055, 0.014, 8, 16]} />
+                    </mesh>
+                    <mesh position={[0, -0.05, 0]} material={mats.galvanizedSteel}>
+                      <boxGeometry args={[0.09, 0.03, 0.09]} />
+                    </mesh>
+                  </group>
+                ))}
               </BuildPieceSequence>
             </group>
           </group>
@@ -1099,6 +1113,35 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </mesh>
               </BuildPieceSequence>
             </group>
+            {/* 4 Continuous Corner Wind-Barrier Acrylic Seal Tapes (Hjørnetape på vindsperre, Byggforsk 523.255 / TEK17 § 14-3!) */}
+            {(
+              [
+                [4.815, 2.12, 3.915],
+                [-4.815, 2.12, 3.915],
+                [4.815, 2.12, -3.915],
+                [-4.815, 2.12, -3.915],
+              ] as [number, number, number][]
+            ).map((pos, ci) => (
+              <BuildPieceSequence key={`wb-ctape-${ci}`} start={0.22} end={0.34} index={ci} total={4} active={anim10} dropY={0.04}>
+                <mesh position={pos} material={mats.tapeGreen}>
+                  <boxGeometry args={[0.065, 4.18, 0.065]} />
+                </mesh>
+              </BuildPieceSequence>
+            ))}
+            {/* 4 Sloped Gable-to-Underlayment Wind-Barrier Seal Tapes along East & West 34° Gable Rakes (Byggforsk 523.255 / 525.106!) */}
+            {([4.818, -4.828] as const).map((gx, gi) =>
+              ([1, -1] as const).map((side, si) => (
+                <BuildPieceSequence key={`wb-gtape-${gi}-${si}`} start={0.24} end={0.34} index={gi * 2 + si} total={4} active={anim10} dropY={0.03}>
+                  <mesh
+                    position={[gx, 5.51, side * 1.96]}
+                    rotation={[side * pitchRad, 0, 0]}
+                    material={mats.tapeGreen}
+                  >
+                    <boxGeometry args={[0.006, 0.065, 4.68]} />
+                  </mesh>
+                </BuildPieceSequence>
+              ))
+            )}
           </group>
         </StepGroup>
       )}
@@ -1339,6 +1382,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 <mesh position={[4.92, -0.24, 4.02 + 0.1]} rotation={[-0.9, 0, 0]} material={mats.roofMetal}>
                   <cylinderGeometry args={[0.044, 0.046, 0.26, 10]} />
                 </mesh>
+                {/* Downspout Leaf Diverter / Cleanout Trap (Løvutskiller på taknedløp, Byggforsk 544.106!) */}
+                <mesh position={[4.92, 0.28, 4.045]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.11, 0.18, 0.11]} />
+                </mesh>
               </group>
             </BuildPieceSequence>
             {/* Sloped 1,1 m Concrete Rainwater Splash Channel (Takvannsrenne, Byggforsk 514.221) carrying SE roof runoff away from ringmur! */}
@@ -1412,6 +1459,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </mesh>
                 <mesh position={[-4.92, -0.24, -4.02 - 0.1]} rotation={[0.9, 0, 0]} material={mats.roofMetal}>
                   <cylinderGeometry args={[0.044, 0.046, 0.26, 10]} />
+                </mesh>
+                {/* NW Downspout Leaf Diverter / Cleanout Trap (Løvutskiller på taknedløp, Byggforsk 544.106!) */}
+                <mesh position={[-4.92, 0.28, -4.045]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.11, 0.18, 0.11]} />
                 </mesh>
               </group>
             </BuildPieceSequence>

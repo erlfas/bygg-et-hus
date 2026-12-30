@@ -1140,16 +1140,11 @@ function getSharedProceduralTextures(): SharedProceduralTextures {
 
 export function createHouseMaterials(): HouseMaterialBank {
   const {
-    spruceTex,
     spruceBump,
-    oakTex,
     parquetMaps,
-    subfloorTex,
     concreteBump,
     soilTex,
     geotextileTex,
-    gravelTex,
-    backfillGravelTex,
     backfillGrassTex,
     epsMaps,
     radonMaps,
@@ -1162,42 +1157,48 @@ export function createHouseMaterials(): HouseMaterialBank {
     rollerBump,
     sofaMaps,
     rugMaps,
-    insulTex,
     claddingBump,
     roofBump,
     tileFloorMaps,
   } = getSharedProceduralTextures();
-  const impTex = loadTiledPhotoTexture('/textures/impregnated_wood.jpg', 3, 1);
-  const concreteTex = loadTiledPhotoTexture('/textures/concrete.jpg', 4, 4);
+  const impTex = loadTiledPhotoTexture('/textures/preferred/impregnated_wood.jpg', 3, 1);
+  const sprucePhotoTex = loadTiledPhotoTexture('/textures/preferred/spruce_wood.jpg', 1, 3);
+  const oakPhotoTex = loadTiledPhotoTexture('/textures/preferred/oak_parquet.jpg', 2, 2);
+  const subfloorPhotoTex = loadTiledPhotoTexture('/textures/preferred/subfloor_osb.jpg', 3, 3);
+  const gravelPhotoTex = loadTiledPhotoTexture('/textures/preferred/gravel_pukk.jpg', 6, 6);
+  const backfillGravelPhotoTex = loadTiledPhotoTexture('/textures/preferred/gravel_pukk.jpg', 5, 5);
+  const radonPhotoTex = loadTiledPhotoTexture('/textures/preferred/radon_membrane.jpg', 3, 3);
+  const mineralWoolPhotoTex = loadTiledPhotoTexture('/textures/preferred/mineral_wool.jpg', 3, 3);
+  const concreteTex = loadTiledPhotoTexture('/textures/preferred/concrete.jpg', 4, 4);
   const claddingMaps = {
     // ExtrudeGeometry uses world-meter UVs (~9.6m x 4.2m), so 0.52 repeat/m gives crisp ~15 cm Norwegian vertical boards!
-    color: loadTiledPhotoTexture('/textures/cladding.jpg', 0.52, 0.52),
+    color: loadTiledPhotoTexture('/textures/preferred/cladding.jpg', 0.52, 0.52),
     bump: claddingBump,
   };
   const roofMaps = {
-    color: loadTiledPhotoTexture('/textures/rooftile.jpg', 5, 4),
+    color: loadTiledPhotoTexture('/textures/preferred/rooftile.jpg', 5, 4),
     bump: roofBump,
   };
   const tileMaps = {
-    color: loadTiledPhotoTexture('/textures/bathtile.jpg', 2, 2),
+    color: loadTiledPhotoTexture('/textures/preferred/bathtile.jpg', 2, 2),
     ...tileFloorMaps,
   };
 
   const bank: Omit<HouseMaterialBank, 'all'> = {
     soil: new THREE.MeshStandardMaterial({ map: soilTex, bumpMap: concreteBump, bumpScale: 0.022, roughness: 0.96 }),
     geotextile: new THREE.MeshStandardMaterial({ map: geotextileTex, bumpMap: rollerBump, bumpScale: 0.006, roughness: 0.92, side: THREE.DoubleSide }),
-    gravel: new THREE.MeshStandardMaterial({ map: gravelTex, bumpMap: concreteBump, bumpScale: 0.032, roughness: 0.94 }),
+    gravel: new THREE.MeshStandardMaterial({ map: gravelPhotoTex, bumpMap: concreteBump, bumpScale: 0.032, roughness: 0.94 }),
     drainPipe: new THREE.MeshStandardMaterial({ color: '#1e293b', bumpMap: rebarBump, bumpScale: 0.008, roughness: 0.48, metalness: 0.08 }),
     epsFoam: new THREE.MeshStandardMaterial({ map: epsMaps.color, bumpMap: epsMaps.bump, bumpScale: 0.014, roughness: 0.88 }),
     ringmurFront: new THREE.MeshStandardMaterial({ map: ringmurTex, bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.84 }),
     radonMembrane: new THREE.MeshStandardMaterial({
-      map: radonMaps.color,
+      map: radonPhotoTex,
       bumpMap: radonMaps.bump,
       bumpScale: 0.012,
-      roughness: 0.46,
-      metalness: 0.06,
+      roughness: 0.48,
+      metalness: 0.05,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.97,
       side: THREE.DoubleSide,
     }),
     radonPipe: new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.42 }),
@@ -1215,9 +1216,9 @@ export function createHouseMaterials(): HouseMaterialBank {
     }),
     svillMembran: new THREE.MeshStandardMaterial({ color: '#1e242d', bumpMap: rollerBump, bumpScale: 0.006, roughness: 0.72 }),
     impregnatedWood: new THREE.MeshStandardMaterial({ map: impTex, bumpMap: spruceBump, bumpScale: 0.014, roughness: 0.78 }),
-    spruceWood: new THREE.MeshStandardMaterial({ map: spruceTex, bumpMap: spruceBump, bumpScale: 0.014, roughness: 0.74 }),
-    trussWood: new THREE.MeshStandardMaterial({ map: spruceTex, bumpMap: spruceBump, bumpScale: 0.012, color: '#e8bc7d', roughness: 0.72 }),
-    subfloorWood: new THREE.MeshStandardMaterial({ map: subfloorTex, bumpMap: concreteBump, bumpScale: 0.012, roughness: 0.8 }),
+    spruceWood: new THREE.MeshStandardMaterial({ map: sprucePhotoTex, bumpMap: spruceBump, bumpScale: 0.014, roughness: 0.74 }),
+    trussWood: new THREE.MeshStandardMaterial({ map: sprucePhotoTex, bumpMap: spruceBump, bumpScale: 0.012, color: '#f5dcb8', roughness: 0.72 }),
+    subfloorWood: new THREE.MeshStandardMaterial({ map: subfloorPhotoTex, bumpMap: concreteBump, bumpScale: 0.012, roughness: 0.8 }),
     steelBeam: new THREE.MeshStandardMaterial({ color: '#991b1b', bumpMap: rollerBump, bumpScale: 0.006, metalness: 0.62, roughness: 0.36, envMapIntensity: 1.3 }),
     galvanizedSteel: new THREE.MeshStandardMaterial({
       map: galvMaps.color,
@@ -1273,7 +1274,7 @@ export function createHouseMaterials(): HouseMaterialBank {
       envMapIntensity: 1.8,
     }),
     doorWood: new THREE.MeshStandardMaterial({ color: '#283546', bumpMap: spruceBump, bumpScale: 0.005, roughness: 0.44 }),
-    insulation: new THREE.MeshStandardMaterial({ map: insulTex, bumpMap: concreteBump, bumpScale: 0.018, roughness: 0.95 }),
+    insulation: new THREE.MeshStandardMaterial({ map: mineralWoolPhotoTex, bumpMap: concreteBump, bumpScale: 0.018, roughness: 0.95 }),
     vaporBarrier: new THREE.MeshStandardMaterial({
       color: '#38bdf8',
       transparent: true,
@@ -1313,17 +1314,17 @@ export function createHouseMaterials(): HouseMaterialBank {
     }),
     drywall: new THREE.MeshStandardMaterial({ color: '#f1f5f9', bumpMap: rollerBump, bumpScale: 0.004, roughness: 0.88 }),
     parquet: new THREE.MeshStandardMaterial({
-      map: parquetMaps.color,
+      map: oakPhotoTex,
       bumpMap: parquetMaps.bump,
       roughnessMap: parquetMaps.rough,
       bumpScale: 0.014,
-      roughness: 0.9,
+      roughness: 0.86,
       envMapIntensity: 1.2,
     }),
     chimney: new THREE.MeshStandardMaterial({ map: ringmurTex, color: '#6b7788', bumpMap: concreteBump, bumpScale: 0.018, roughness: 0.88 }),
     stoveIron: new THREE.MeshStandardMaterial({ color: '#181c22', bumpMap: concreteBump, bumpScale: 0.007, metalness: 0.74, roughness: 0.4, envMapIntensity: 1.3 }),
     fireGlow: new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 1.7 }),
-    oakStair: new THREE.MeshStandardMaterial({ map: oakTex, bumpMap: spruceBump, bumpScale: 0.01, roughness: 0.44 }),
+    oakStair: new THREE.MeshStandardMaterial({ map: oakPhotoTex, bumpMap: spruceBump, bumpScale: 0.01, roughness: 0.44 }),
     sofaFabric: new THREE.MeshStandardMaterial({ map: sofaMaps.color, bumpMap: sofaMaps.bump, bumpScale: 0.01, roughness: 0.92 }),
     rugFabric: new THREE.MeshStandardMaterial({ map: rugMaps.color, bumpMap: rugMaps.bump, bumpScale: 0.014, roughness: 0.96 }),
     plantLeaf: new THREE.MeshStandardMaterial({ color: '#3f704d', bumpMap: rollerBump, bumpScale: 0.01, roughness: 0.82 }),
@@ -1370,7 +1371,7 @@ export function createHouseMaterials(): HouseMaterialBank {
       side: THREE.DoubleSide,
     }),
     blowerDoorRed: new THREE.MeshStandardMaterial({ color: '#dc2626', bumpMap: sofaMaps.bump, bumpScale: 0.008, roughness: 0.58 }),
-    backfillGravel: new THREE.MeshStandardMaterial({ map: backfillGravelTex, bumpMap: concreteBump, bumpScale: 0.025, roughness: 0.94 }),
+    backfillGravel: new THREE.MeshStandardMaterial({ map: backfillGravelPhotoTex, color: '#cbd5e1', bumpMap: concreteBump, bumpScale: 0.025, roughness: 0.94 }),
     backfillGrass: new THREE.MeshStandardMaterial({ map: backfillGrassTex, bumpMap: rollerBump, bumpScale: 0.012, roughness: 0.95 }),
   };
 
