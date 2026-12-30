@@ -18,6 +18,10 @@ const SHARED_FOUNDATION_GEOMS = {
   riserCap: new THREE.CylinderGeometry(0.058, 0.058, 0.024, 12),
   footingBarX: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
   footingBarZ: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
+  pexRunLong: new THREE.BoxGeometry(0.024, 0.024, 6.2),
+  pexRunShort: new THREE.BoxGeometry(0.024, 0.024, 5.4),
+  pexTurnLong: new THREE.BoxGeometry(0.444, 0.024, 0.024),
+  pexTurnShort: new THREE.BoxGeometry(0.504, 0.024, 0.024),
 };
 
 interface Props {
@@ -48,12 +52,12 @@ export const FoundationSteps: React.FC<Props> = ({
   }, []);
 
   const pexLoops = useMemo(() => {
-    const segs: { pos: [number, number, number]; size: [number, number, number] }[] = [];
+    const segs: { pos: [number, number, number]; isLong: boolean; lenZ: number }[] = [];
     for (let x = 0.4; x <= 4.1; x += 0.42) {
-      segs.push({ pos: [x, -0.045, 0], size: [0.024, 0.024, 6.2] });
+      segs.push({ pos: [Number(x.toFixed(2)), -0.045, 0], isLong: true, lenZ: 6.2 });
     }
     for (let x = -4.1; x <= -0.4; x += 0.48) {
-      segs.push({ pos: [x, -0.045, 0.3], size: [0.024, 0.024, 5.4] });
+      segs.push({ pos: [Number(x.toFixed(2)), -0.045, 0.3], isLong: false, lenZ: 5.4 });
     }
     return segs;
   }, []);
@@ -341,14 +345,22 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 2 && layers.membranes && (
         <StepGroup stepId={2} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-2-radon">
-            {/* 2.3 Radonbrønn + Ø110 riser installed 1:1 by Håkon (0.58..0.78) */}
+            {/* 2.3 Radonbrønn + Ø110 riser installed 1:1 by Håkon (0.58..0.78).
+                Byggforsk 520.706 / TEK17 § 13-5: Once roof is built (step >= 9), Ø110 radon exhaust pipe
+                MUST pass continuously THROUGH the cold attic wrapped in 50 mm condensation insulation up to the roof cowl — NEVER terminate inside the attic! */}
             <WorkerBuiltElement start={0.58} end={0.78} active={anim2} seatOffset={[0, 0.12, 0]}>
               <mesh position={[-0.85, -0.35, -3.15]} material={mats.radonPipe} castShadow>
                 <cylinderGeometry args={[0.22, 0.28, 0.24, 16]} />
               </mesh>
-              <mesh position={[-0.85, step >= 8 ? 1.95 : 0.45, -3.15]} material={mats.radonPipe} castShadow>
-                <cylinderGeometry args={[0.055, 0.055, step >= 8 ? 4.55 : 1.5, 12]} />
+              <mesh position={[-0.85, step >= 9 ? 2.24 : step >= 8 ? 1.95 : 0.45, -3.15]} material={mats.radonPipe} castShadow>
+                <cylinderGeometry args={[0.055, 0.055, step >= 9 ? 5.14 : step >= 8 ? 4.55 : 1.5, 12]} />
               </mesh>
+              {/* 50 mm Mineral-Wool Condensation Insulation Sleeve around Radon Exhaust Stack through Cold Loft (Byggforsk 520.706) */}
+              {step >= 9 && (
+                <mesh position={[-0.85, 4.4, -3.15]} material={mats.insulation}>
+                  <cylinderGeometry args={[0.105, 0.105, 0.72, 12]} />
+                </mesh>
+              )}
             </WorkerBuiltElement>
 
             {/* 2.4 Blue Radon Membrane unrolled by Sindre (0.58..0.79) + 150 mm Perimeter Upstand inside L-Element Ringmur (Byggforsk 520.706!) + Seam Tape & Pipe Collars (0.79..1.00) */}
@@ -503,7 +515,7 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </WorkerBuiltElement>
 
-            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends by Håkon */}
+            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends by Håkon (shared GPU geoms!) */}
             <group name="pex-floor-heating">
               {pexLoops.map((seg, idx) => (
                 <BuildPieceSequence
@@ -515,23 +527,22 @@ export const FoundationSteps: React.FC<Props> = ({
                   active={anim3}
                   dropY={0.09}
                 >
-                  <mesh position={seg.pos} material={mats.pexRed}>
-                    <boxGeometry args={seg.size} />
-                  </mesh>
+                  <mesh
+                    position={seg.pos}
+                    geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexRunLong : SHARED_FOUNDATION_GEOMS.pexRunShort}
+                    material={mats.pexRed}
+                  />
                   {idx < pexLoops.length - 1 &&
                     Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) < 0.6 && (
                       <mesh
                         position={[
                           (seg.pos[0] + pexLoops[idx + 1].pos[0]) / 2,
                           seg.pos[1],
-                          seg.pos[2] + (idx % 2 === 0 ? seg.size[2] / 2 : -seg.size[2] / 2),
+                          seg.pos[2] + (idx % 2 === 0 ? seg.lenZ / 2 : -seg.lenZ / 2),
                         ]}
+                        geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexTurnLong : SHARED_FOUNDATION_GEOMS.pexTurnShort}
                         material={mats.pexRed}
-                      >
-                        <boxGeometry
-                          args={[Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) + 0.024, 0.024, 0.024]}
-                        />
-                      </mesh>
+                      />
                     )}
                 </BuildPieceSequence>
               ))}
@@ -581,10 +592,23 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </group>
 
-            {/* 3.4 Poured 100 mm Concrete Slab B30 + 250 mm Perimeter Edge Beams + Reinforced Center Column Footing Vot (Byggforsk 521.111) */}
+            {/* 3.4 Poured 100 mm Concrete Slab B30 + 8 mm Perimeter Foam Expansion Strip (Kantisolasjon, Byggforsk 522.111!) + 250 mm Perimeter Edge Beams + Reinforced Center Column Footing Vot */}
             {showSlab && (
               <BuildPhaseWindow start={0.78} end={1.0} active={anim3} style="rise" distance={0.12}>
                 <group name="concrete-slab">
+                  {/* Continuous 8 mm compressible perimeter expansion strip (Kantisolasjon) absorbing thermal expansion of heated B30 slab */}
+                  <mesh position={[0, -0.04, 3.842]} material={mats.epsFoam}>
+                    <boxGeometry args={[9.6, 0.115, 0.012]} />
+                  </mesh>
+                  <mesh position={[0, -0.04, -3.842]} material={mats.epsFoam}>
+                    <boxGeometry args={[9.6, 0.115, 0.012]} />
+                  </mesh>
+                  <mesh position={[4.792, -0.04, 0]} material={mats.epsFoam}>
+                    <boxGeometry args={[0.012, 0.115, 7.68]} />
+                  </mesh>
+                  <mesh position={[-4.792, -0.04, 0]} material={mats.epsFoam}>
+                    <boxGeometry args={[0.012, 0.115, 7.68]} />
+                  </mesh>
                   <mesh
                     position={[0, -0.05, 0]}
                     material={concreteOpacity < 1 ? mats.concreteTranslucent : mats.concrete}

@@ -1,5 +1,6 @@
-import React, { useMemo, useRef } from 'react';
+import React, { Suspense, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 
 // Shared module-level GPU geometries & materials for Nordic site environment
@@ -147,7 +148,7 @@ const ENV_MATS = {
   cloud: new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.95, transparent: true, opacity: 0.82 }),
 };
 
-const NordicSpruceTree: React.FC<{ position: [number, number, number]; scale?: number }> = ({
+const NordicSpruceFallback: React.FC<{ position: [number, number, number]; scale?: number }> = ({
   position,
   scale = 1,
 }) => (
@@ -160,7 +161,7 @@ const NordicSpruceTree: React.FC<{ position: [number, number, number]; scale?: n
   </group>
 );
 
-const NordicBirchTree: React.FC<{ position: [number, number, number]; scale?: number }> = ({
+const NordicBirchFallback: React.FC<{ position: [number, number, number]; scale?: number }> = ({
   position,
   scale = 1,
 }) => (
@@ -173,6 +174,54 @@ const NordicBirchTree: React.FC<{ position: [number, number, number]; scale?: nu
     <mesh position={[0.55, 3.15, 0.35]} geometry={ENV_GEOMS.birchCrown2} material={ENV_MATS.birchLeaf2} castShadow />
     <mesh position={[-0.5, 3.25, -0.3]} geometry={ENV_GEOMS.birchCrown2} material={ENV_MATS.birchLeaf3} castShadow />
   </group>
+);
+
+const BlenderTreeMesh: React.FC<{
+  url: string;
+  position: [number, number, number];
+  scale?: number;
+  rotY?: number;
+}> = ({ url, position, scale = 1, rotY = 0 }) => {
+  const { scene } = useGLTF(url);
+  const cloned = useMemo(() => {
+    const c = scene.clone(true);
+    c.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    return c;
+  }, [scene]);
+
+  return (
+    <group position={position} rotation={[0, rotY, 0]} scale={[scale, scale, scale]}>
+      <primitive object={cloned} />
+    </group>
+  );
+};
+
+useGLTF.preload('/models/nordic_spruce.glb');
+useGLTF.preload('/models/nordic_birch.glb');
+
+const NordicSpruceTree: React.FC<{ position: [number, number, number]; scale?: number; rotY?: number }> = ({
+  position,
+  scale = 1,
+  rotY = 0,
+}) => (
+  <Suspense fallback={<NordicSpruceFallback position={position} scale={scale} />}>
+    <BlenderTreeMesh url="/models/nordic_spruce.glb" position={position} scale={scale} rotY={rotY} />
+  </Suspense>
+);
+
+const NordicBirchTree: React.FC<{ position: [number, number, number]; scale?: number; rotY?: number }> = ({
+  position,
+  scale = 1,
+  rotY = 0,
+}) => (
+  <Suspense fallback={<NordicBirchFallback position={position} scale={scale} />}>
+    <BlenderTreeMesh url="/models/nordic_birch.glb" position={position} scale={scale} rotY={rotY} />
+  </Suspense>
 );
 
 const GraniteBoulder: React.FC<{
@@ -284,13 +333,13 @@ export const NordicSiteEnvironment: React.FC<{ daylight: boolean }> = React.memo
         </group>
       ))}
 
-      {/* Perimeter Nordic Spruce & Birch Trees + Granite Bedrock Outcrops */}
+      {/* Perimeter Blender-sculpted Nordic Spruce & Silver Birch Trees + Granite Bedrock Outcrops */}
       {trees.map((tr, idx) => (
-        <NordicSpruceTree key={idx} position={tr.pos} scale={tr.s} />
+        <NordicSpruceTree key={idx} position={tr.pos} scale={tr.s} rotY={idx * 1.37} />
       ))}
-      <NordicBirchTree position={[-9.8, -0.85, 5.4]} scale={1.08} />
-      <NordicBirchTree position={[10.4, -0.85, 7.6]} scale={0.96} />
-      <NordicBirchTree position={[12.8, -0.85, -4.8]} scale={1.12} />
+      <NordicBirchTree position={[-9.8, -0.85, 5.4]} scale={1.08} rotY={0.4} />
+      <NordicBirchTree position={[10.4, -0.85, 7.6]} scale={0.96} rotY={2.1} />
+      <NordicBirchTree position={[12.8, -0.85, -4.8]} scale={1.12} rotY={4.2} />
       <GraniteBoulder position={[-9.6, -0.78, -2.4]} scale={[1.4, 0.65, 1.1]} rotY={0.4} />
       <GraniteBoulder position={[9.4, -0.82, 5.4]} scale={[1.1, 0.48, 0.9]} rotY={1.2} />
       <GraniteBoulder position={[7.8, -0.82, -8.2]} scale={[1.8, 0.72, 1.2]} rotY={2.1} />

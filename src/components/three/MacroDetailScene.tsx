@@ -416,7 +416,7 @@ export const MacroDetailScene: React.FC<Props> = ({
             anchor={[1.06, -0.35, -0.01]}
             labelPos={[2.3, -0.32, -0.15]}
             code="5"
-            label="0,15 mm PE-dampsperre (ubrutt!)"
+            label="0,15 mm PE-dampsperre (≤ 1/3-regelen!)"
             show={showLabels}
           />
         </group>
@@ -887,16 +887,20 @@ export const MacroDetailScene: React.FC<Props> = ({
           />
         </group>
 
-        {/* STAGE 1: Interior Vapor Barrier Tape (-Z) */}
+        {/* STAGE 1: Interior Vapor Barrier Tape + Compressible PE Foam Backer Rod (-Z, Byggforsk 523.701) */}
         <group position={[0.1, -0.46 + e * 0.1, -0.32 - e * 0.65]}>
           <mesh material={mats.radonMembrane}>
             <boxGeometry args={[2.0, 0.22, 0.035]} />
+          </mesh>
+          {/* Compressible closed-cell PE foam backer rod (Bunnfyllingslist) backing airtight joint */}
+          <mesh position={[0, 0, 0.06]} rotation={[0, 0, Math.PI / 2]} material={mats.epsFoam}>
+            <cylinderGeometry args={[0.042, 0.042, 1.92, 12]} />
           </mesh>
           <LeaderCallout
             anchor={[0.9, 0, -0.02]}
             labelPos={[1.55, 0.02, -0.3]}
             code="3"
-            label="Trinn 1: Innvendig dampsperretape"
+            label="Trinn 1: Dampsperretape + bunnfyllingslist"
             show={showLabels}
           />
         </group>

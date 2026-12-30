@@ -510,16 +510,29 @@ export const FramingSteps: React.FC<Props> = ({
                 <boxGeometry args={[0.098, 0.048, 2.5]} />
               </mesh>
             </WorkerBuiltElement>
-            {/* South bath partition wall -> Henrik (0.88..1.00) */}
+            {/* South bath partition wall with authentic 90×210 cm doorway framed at X = -2.90 (X = -3.35..-2.45, Byggforsk 524.215!) -> Henrik (0.88..1.00) */}
             <WorkerBuiltElement start={0.88} end={1.0} active={anim5} seatOffset={[0, 0.1, 0]}>
-              {[-4.2, -3.6, -3.0, -2.4].map((x) => (
+              {/* Full studs left of doorway + door jamb studs (karmsidestendere) at X = -3.35 & X = -2.45 */}
+              {[-4.2, -3.6, -3.35, -2.45].map((x) => (
                 <mesh key={`iw-z-${x}`} position={[x, 1.25, -1.2]} material={mats.spruceWood}>
                   <boxGeometry args={[0.048, 2.4, 0.098]} />
                 </mesh>
               ))}
-              <mesh position={[-3.3, 0.025, -1.2]} material={mats.spruceWood}>
-                <boxGeometry args={[2.6, 0.048, 0.098]} />
+              {/* 48×98 door header (overdekning) & short cripple stud above bathroom doorway */}
+              <mesh position={[-2.9, 2.13, -1.2]} material={mats.spruceWood}>
+                <boxGeometry args={[0.92, 0.098, 0.098]} />
               </mesh>
+              <mesh position={[-2.9, 2.31, -1.2]} material={mats.spruceWood}>
+                <boxGeometry args={[0.048, 0.27, 0.098]} />
+              </mesh>
+              {/* Split bottom plate stopping cleanly at bathroom door opening (never running through doorway!) */}
+              <mesh position={[-3.975, 0.025, -1.2]} material={mats.spruceWood}>
+                <boxGeometry args={[1.25, 0.048, 0.098]} />
+              </mesh>
+              <mesh position={[-2.225, 0.025, -1.2]} material={mats.spruceWood}>
+                <boxGeometry args={[0.45, 0.048, 0.098]} />
+              </mesh>
+              {/* Continuous top plate */}
               <mesh position={[-3.3, 2.47, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[2.6, 0.048, 0.098]} />
               </mesh>

@@ -1,3 +1,5 @@
 {
-  "models": {}
+  "models": {
+    "default": "worker_rigged.glb"
+  }
 }

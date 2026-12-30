@@ -94,10 +94,10 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
         note: 'Bærende konstruksjon fylt helt ut uten glipper (kuldebrofri montering).',
       },
       {
-        name: '5. Dampsperre (0,15 mm PE-folie)',
-        spec: 'Aldringsbestandig PE · 150 mm klemt omlegg',
+        name: '5. Dampsperre (0,15 mm PE-folie — ≤ 1/3-regelen)',
+        spec: 'Aldringsbestandig PE · maks 1/3 isolasjon på varm side (50/250 mm)',
         color: '#0ea5e9',
-        note: 'Sikrer lekkasjetall ≤ 0,6 h⁻¹ ved 50 Pa og hindrer varm inneluft i å kondensere i veggen.',
+        note: 'Sikrer lekkasjetall ≤ 0,6 h⁻¹ ved 50 Pa (Byggforsk 523.255) og hindrer kondens ved at minst 2/3 av isolasjonen ligger på kald side.',
       },
       {
         name: '6. Installasjonssjikt (utlekting + 50 mm ull)',
@@ -220,10 +220,10 @@ export const MACRO_DETAILS: Record<MacroDetailId, MacroDetailMeta> = {
         note: 'Lar deg finjustere karmen i lodd uten kiler på sidene, og sikrer at vinduet aldri binder.',
       },
       {
-        name: '3. Trinn 1 — Innvendig dampsperretape',
-        spec: '60 mm klebetape / bunnfylling + elastisk fuge',
+        name: '3. Trinn 1 — Innvendig dampsperretape & bunnfyllingslist',
+        spec: '60 mm klebetape + PE bunnfyllingslist (Byggforsk 523.701)',
         color: '#0ea5e9',
-        note: 'Hindrer fuktig inneluft i å trenge ut i fugeisolasjonen og kondensere.',
+        note: 'Bunnfyllingslisten gir riktig fugeform og sikrer luft- og damptetting slik at fuktig inneluft aldri kondenserer i kald vindusfuge.',
       },
       {
         name: '4. Trinn 2 — Varmeisolerende fugefyll',
@@ -515,7 +515,7 @@ export const TEK17_STEPS: BuildStep[] = [
       { item: 'Ringmurselement (L-element)', dimension: 'Høyde 450 mm · 100 mm EPS + fiberarmert front', fastener: 'Kilelåser + plastspiker/skjøteklips', spacing: 'Kontinuerlig perimeter, hjørneelementer' },
       { item: 'Markisolasjon (gulv)', dimension: '2×125 mm = 250 mm EPS S80 (S150 under bærevegg)', fastener: 'Lagt i forband (forskutte skjøter)', spacing: 'Tett tilpasset uten glipper' },
       { item: 'Radonsperre (geomembran)', dimension: '0,40 mm LDPE/PP klasse B', fastener: 'Butylbånd + klemt skjøt / varmluftsveis', spacing: 'Min. 150 mm overlapp + mansjetter på alle rør' },
-      { item: 'Radonbrønn & avtrekksrør', dimension: 'Radonsug i pukklag + Ø110 mm PP-rør til tak', fastener: 'Gasstett gummimansjett gjennom membran', spacing: '1 stk sentralt plassert (dekker < 150 m²)' },
+      { item: 'Radonbrønn & avtrekksrør', dimension: 'Radonsug i pukklag + Ø110 mm PP-rør ført over tak (50 mm isol. i kaldt loft)', fastener: 'Gasstett gummimansjett + radonhatt over tak', spacing: '1 stk sentralt plassert (Byggforsk 520.706)' },
     ],
     commonMistakes: [
       'Glemme mansjetter og klembånd rundt bunnledninger (avløp/vann) gjennom radonsperren — minste sprekke slipper inn radongass.',
@@ -610,6 +610,7 @@ export const TEK17_STEPS: BuildStep[] = [
       { item: 'Punktfundament (midtvot)', dimension: '0,96×0,96×0,25 m B30 + 2×4 Ø12 + XPS 300', fastener: 'Tar punktlast fra HEB 200 midtsøyle', spacing: 'Under bærende stålsøyle (Byggforsk 521.111)' },
       { item: 'Gulvarmeringsnett', dimension: 'K131 (Ø5 mm, rute 150×150 mm)', fastener: 'Armeringsstoler 35 mm + bindetråd', spacing: 'Min. 2 ruter overlapp i skjøt' },
       { item: 'Vannbåren gulvvarme', dimension: 'Ø16×2,0 mm PEX-a med oksygensperre', fastener: 'Plaststrips til K131-nett', spacing: 'cc 200 mm (cc 150 mm ved vindu/bad)' },
+      { item: 'Kantisolasjon / dilatasjonsbånd', dimension: '8–10 mm PE-skumbånd langs hele ringmuren', fastener: 'Monteres før støp (Byggforsk 522.111)', spacing: 'Kontinuerlig langs gulvkant (tar termisk utvidelse)' },
       { item: 'Ferdigbetong', dimension: 'B30 M60 (v/c ≤ 0,60) · Dmax 16 mm', fastener: 'Stavvibrator + helikopter/stålglatting', spacing: '100 mm plate / 250 mm kantbjelke' },
     ],
     commonMistakes: [

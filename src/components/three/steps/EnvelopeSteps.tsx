@@ -611,6 +611,22 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   <boxGeometry args={[0.38, 0.18, 0.035]} />
                 </mesh>
               </group>
+              {/* Insulated Ø110 Radon Exhaust Roof Stack & Rain Cowl (Radonhatt + snøbryter, Byggforsk 520.706 / TEK17 § 13-5) aligned directly over Step 2 radon riser at X = -0.85, Z = -3.15! */}
+              <group name="radon-roof-cowl" position={[-0.85, ridgeY - 3.15 * Math.tan(pitchRad) + 0.18, -3.15]}>
+                <mesh rotation={[-pitchRad, 0, 0]} material={mats.roofMetal}>
+                  <boxGeometry args={[0.36, 0.025, 0.42]} />
+                </mesh>
+                <mesh position={[0, 0.28, 0]} material={mats.roofMetal} castShadow>
+                  <cylinderGeometry args={[0.075, 0.085, 0.52, 14]} />
+                </mesh>
+                <mesh position={[0, 0.56, 0]} material={mats.roofMetal} castShadow>
+                  <coneGeometry args={[0.16, 0.12, 14]} />
+                </mesh>
+                {/* Uphill snow-guard hood protecting radon roof stack from sliding North-slope snow */}
+                <mesh position={[0, 0.24, 0.32]} rotation={[-pitchRad, 0, 0]} material={mats.roofMetal} castShadow>
+                  <boxGeometry args={[0.32, 0.15, 0.03]} />
+                </mesh>
+              </group>
               <group position={[-2.9, ridgeY - 2.55 * Math.tan(pitchRad) + 0.22, 2.55]}>
                 <mesh rotation={[pitchRad, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.38, 0.025, 0.44]} />

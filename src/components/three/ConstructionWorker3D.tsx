@@ -591,7 +591,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         if (Math.hypot(lookDx, lookDz) > 0.03) {
           targetYaw = Math.atan2(lookDx, lookDz);
         }
-        currentPose = isIdle ? 'stand' : seg.pose;
+        currentPose = isStepFinished ? 'stand' : seg.pose;
         currentAction = seg.action;
         // Beat 2 (moveEnd..seatEnd): steady piece cleanly as it drops into slot before using hammer/drill!
         if (!isIdle && localT < 0.34 && seg.carry !== 'none') {
@@ -1210,8 +1210,19 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       {customGlbUrl ? (
         <GlbWorkerModel
           url={customGlbUrl}
+          trade={assignment.trade}
           isWalking={hudState.walking}
-          isKneeling={!hudState.walking && assignment.pose === 'kneel'}
+          isKneeling={!hudState.walking && hudState.activePose === 'kneel'}
+          isCarrying={hudState.carrying !== 'none'}
+          isPaused={hudState.pausedOrDone}
+          toolNode={
+            hudState.carrying === 'none' && !hudState.placing ? (
+              <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} />
+            ) : null
+          }
+          carriedNode={
+            hudState.carrying !== 'none' ? <CarriedMaterialProp type={hudState.carrying} /> : null
+          }
           fallback={proceduralBody}
         />
       ) : (

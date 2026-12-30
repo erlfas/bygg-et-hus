@@ -42,26 +42,30 @@ const SIM_MATS = {
 };
 
 /**
- * Creates a true geometrically sloped 3D PlaneGeometry (48×48 grid) matching h(x, z).
+ * Creates a true geometrically sloped 3D PlaneGeometry (48×48 grid) matching h(x, z),
+ * optionally centered at (centerX, centerZ) for the 10×10 cm shower mosaic dish (BVN 41.201).
  */
 function useSlopedFloorGeometry(
   size: number,
   visualScale: number,
-  simulateDefect: boolean
+  simulateDefect: boolean,
+  centerX = 0,
+  centerZ = 0,
+  segments = 48
 ): THREE.BufferGeometry {
   const geom = useMemo(() => {
-    const g = new THREE.PlaneGeometry(size, size, 48, 48);
+    const g = new THREE.PlaneGeometry(size, size, segments, segments);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vz = pos.getZ(i);
+      const vx = pos.getX(i) + centerX;
+      const vz = pos.getZ(i) + centerZ;
       const vy = getFloorSlopeY(vx, vz, visualScale, simulateDefect);
       pos.setY(i, vy);
     }
     g.computeVertexNormals();
     return g;
-  }, [size, visualScale, simulateDefect]);
+  }, [size, visualScale, simulateDefect, centerX, centerZ, segments]);
 
   useEffect(() => {
     return () => {
@@ -218,6 +222,28 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
         transparent: true,
         opacity: 1,
       }),
+      mosaic: (() => {
+        const mMap = mats.wetroomTile.map ? mats.wetroomTile.map.clone() : null;
+        if (mMap) {
+          mMap.repeat.set(2.25, 2.25);
+          mMap.needsUpdate = true;
+        }
+        const mBump = mats.wetroomTile.bumpMap ? mats.wetroomTile.bumpMap.clone() : null;
+        if (mBump) {
+          mBump.repeat.set(2.25, 2.25);
+          mBump.needsUpdate = true;
+        }
+        return new THREE.MeshStandardMaterial({
+          color: '#cbd5e1',
+          map: mMap,
+          bumpMap: mBump,
+          bumpScale: 0.02,
+          roughness: 0.24,
+          metalness: 0.08,
+          transparent: true,
+          opacity: 1,
+        });
+      })(),
     }),
     [mats]
   );
@@ -226,16 +252,20 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       dynamicMats.screed.dispose();
       dynamicMats.membrane.dispose();
       dynamicMats.tile.dispose();
+      dynamicMats.mosaic.map?.dispose();
+      dynamicMats.mosaic.bumpMap?.dispose();
+      dynamicMats.mosaic.dispose();
       disposeHouseMaterials(mats);
     },
     [mats, dynamicMats]
   );
   const visualScale = exaggeratedSlope ? 3.2 : 1.0;
 
-  // True sloped 3D meshes for screed, membrane, and finished tiles
+  // True sloped 3D meshes for screed, membrane, finished large tiles & 90×90 cm 10×10 cm shower mosaic dish (BVN 41.201!)
   const slopedScreedGeom = useSlopedFloorGeometry(2.3, visualScale, simulateDefect);
   const slopedMembraneGeom = useSlopedFloorGeometry(2.32, visualScale, simulateDefect);
   const slopedTileGeom = useSlopedFloorGeometry(2.28, visualScale, simulateDefect);
+  const slopedMosaicGeom = useSlopedFloorGeometry(0.92, visualScale, simulateDefect, DRAIN_X, DRAIN_Z, 24);
 
   // Continuous serpentine electric heating cable path (cc 100 mm, keeping >= 50 mm clear of drain!)
   const heatingCablePoints = useMemo<[number, number, number][]>(() => {
@@ -313,6 +343,7 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
   dynamicMats.membrane.color.set(membraneCoatP < 0.5 && stage === 10 ? '#38bdf8' : '#0284c7');
   dynamicMats.membrane.opacity = stage === 10 ? 0.4 + membraneCoatP * 0.58 : 0.98;
   dynamicMats.tile.opacity = stage === 11 ? 0.35 + tileP * 0.65 : 1;
+  dynamicMats.mosaic.opacity = stage === 11 ? 0.35 + tileP * 0.65 : 1;
 
   // Base Y of screed top surface at drain
   const screedBaseY = 0.048;
@@ -699,6 +730,10 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
               <mesh position={[-1.13, screedBaseY + 0.08, 0]} scale={[1, 1, Math.max(0.001, p(8))]} material={mats.radonMembrane}>
                 <boxGeometry args={[0.05, 0.06, 2.3]} />
               </mesh>
+              {/* Elastomer waterproofing band folded cleanly over the 25 mm door threshold curb (TEK17 § 13-15 / BVN 41.201!) */}
+              <mesh position={[0.25, screedBaseY + 0.135, 1.11]} scale={[Math.max(0.001, p(8)), 1, 1]} material={mats.radonMembrane}>
+                <boxGeometry args={[1.08, 0.05, 0.095]} />
+              </mesh>
             </>
           )}
 
@@ -726,30 +761,30 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
       {/* ================================================================= */}
       {stage >= 9 && (
         <group name="sim-stage-9-slukmansjett">
-          {/* 400×400 Self-adhesive Slukmansjett lowering smoothly into drain */}
+          {/* 400×400 Self-adhesive Slukmansjett bedded cleanly onto screed BEFORE Stage 10 liquid membrane (zero z-fight!) */}
           <mesh
-            position={[DRAIN_X, screedBaseY + 0.012 + (1 - Math.min(drainCollarP * 2, 1)) * 0.28, DRAIN_Z]}
+            position={[DRAIN_X, screedBaseY + 0.005 + (1 - Math.min(drainCollarP * 2, 1)) * 0.28, DRAIN_Z]}
             material={mats.radonMembrane}
           >
-            <boxGeometry args={[0.42, 0.008, 0.42]} />
+            <boxGeometry args={[0.42, 0.006, 0.42]} />
           </mesh>
-          {/* Stainless Steel Clamping Ring + 6 Stainless Fasteners descending AFTER mansjett lands! */}
+          {/* Stainless Steel Clamping Ring + 6 Stainless Fasteners clamping ON TOP of slukmansjett & membrane (concealed cleanly beneath Stage 11–12 tile grate, BVN 41.201!) */}
           <group
             position={[
               DRAIN_X,
-              screedBaseY + 0.02 + (1 - Math.max(0, (drainCollarP - 0.45) / 0.55)) * 0.34,
+              membraneBaseY + 0.002 + (1 - Math.max(0, (drainCollarP - 0.45) / 0.55)) * 0.34,
               DRAIN_Z,
             ]}
           >
             <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.boltSteel} castShadow>
-              <torusGeometry args={[0.095, 0.014, 12, 28]} />
+              <torusGeometry args={[0.095, 0.009, 12, 28]} />
             </mesh>
             {[0, 1, 2, 3, 4, 5].map((si) => {
               const ang = (si * Math.PI * 2) / 6;
               return (
                 <mesh
                   key={`scs-${si}`}
-                  position={[Math.cos(ang) * 0.095, 0.012, Math.sin(ang) * 0.095]}
+                  position={[Math.cos(ang) * 0.095, 0.006, Math.sin(ang) * 0.095]}
                   geometry={SHARED_SIM_GEOMS.clampingScrew}
                   material={mats.galvanizedSteel}
                 />
@@ -819,6 +854,8 @@ export const FloorPourSimulatorScene: React.FC<FloorPourSimulatorSceneProps> = R
         <group name="sim-stage-11-tiles-silicone">
           {/* Sloped Porcelain Floor Tiles conforming to exact 1:50 & 1:100 floor with PBR bump grout lines (pooled material!) */}
           <mesh position={[0, tileBaseY, 0]} geometry={slopedTileGeom} material={dynamicMats.tile} receiveShadow />
+          {/* Authentic 90×90 cm 10×10 cm Shower Mosaic Zone conforming to 1:50 conical dish around drain (BVN 41.201!) */}
+          <mesh position={[DRAIN_X, tileBaseY + 0.0022, DRAIN_Z]} geometry={slopedMosaicGeom} material={dynamicMats.mosaic} receiveShadow />
           {/* Slotted Stainless Drain Grate flush -1.5 mm at drain low point */}
           <group position={[DRAIN_X, tileBaseY + 0.004, DRAIN_Z]}>
             <mesh material={mats.boltSteel} castShadow>
