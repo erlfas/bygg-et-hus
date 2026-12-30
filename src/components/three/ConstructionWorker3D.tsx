@@ -361,12 +361,16 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
       );
     case 'roller':
       return (
-        <group position={[0, -0.05, 0.2]} rotation={[0.52, 0, 0]}>
-          <mesh position={[0, 0, 0.22]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
-            <cylinderGeometry args={[0.012, 0.012, 0.65, 8]} />
+        <group position={[0, -0.02, 0.1]} rotation={[0.18, 0, 0]}>
+          {/* Compact handheld paint/membrane roller grip & short wire shank (never a 65 cm broom!) */}
+          <mesh position={[0, 0, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.gripSlate}>
+            <cylinderGeometry args={[0.015, 0.015, 0.11, 8]} />
           </mesh>
-          <mesh position={[0, 0, 0.56]} rotation={[0, 0, Math.PI / 2]} material={TOOL_MATS.rollerBlue}>
-            <cylinderGeometry args={[0.04, 0.04, 0.23, 14]} />
+          <mesh position={[0, 0, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
+            <cylinderGeometry args={[0.008, 0.008, 0.16, 8]} />
+          </mesh>
+          <mesh position={[0, 0, 0.23]} rotation={[0, 0, Math.PI / 2]} material={TOOL_MATS.rollerBlue}>
+            <cylinderGeometry args={[0.032, 0.032, 0.18, 14]} />
           </mesh>
         </group>
       );

@@ -845,6 +845,23 @@ export const TEK17_STEPS: BuildStep[] = [
         ],
         tek17Code: 'TEK17 § 14-2',
       },
+      {
+        id: 'hs-5-toenail',
+        label: 'Skråspikring stenderfot',
+        shortCode: 'F1',
+        position: [-3.5, 0.09, 3.8],
+        cameraPos: [-2.75, 0.52, 4.95],
+        cameraTarget: [-3.5, 0.09, 3.8],
+        category: 'bolt',
+        title: 'Spikring av stender i bunnsvill & 1. toppsvill',
+        summary: 'Hver 48×198 stender festes i bunnsvillen med 3× 3,1×90 mm kamspiker skråspikret (45° — 2 på én side, 1 på motsatt side), og endespikres med 2× 3,1×90 mm rett ned gjennom 1. toppsvill.',
+        specs: [
+          { label: 'Bunn (skråspikring)', value: '3× 3,1×90 mm kamspiker i 45°' },
+          { label: 'Topp (endespikring)', value: '2× 3,1×90 mm rett ned i endeved' },
+          { label: '2. toppsvill', value: 'Parvis 3,1×90 mm cc 300–600 + spikerplate' },
+        ],
+        tek17Code: 'TEK17 § 10-2 · Byggforsk 523.251',
+      },
     ],
   },
 

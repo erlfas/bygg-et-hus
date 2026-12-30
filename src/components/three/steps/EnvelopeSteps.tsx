@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { liveBuildSync } from '../constructionSync';
 
 // Shared module-level GPU geometries for repeated roof/facade battens, gutter hooks, ladder rungs & window hardware
 const SHARED_ENVELOPE_GEOMS = {
@@ -14,6 +16,7 @@ const SHARED_ENVELOPE_GEOMS = {
   roofBatten: new THREE.BoxGeometry(10.52, 0.036, 0.048),
   counterBatten: new THREE.BoxGeometry(0.048, 0.036, 5.18),
   tileCourse: new THREE.BoxGeometry(10.6, 0.034, 0.415),
+  singleRoofTile: new THREE.BoxGeometry(0.514, 0.036, 0.395),
   ridgeCapTile: new THREE.CylinderGeometry(0.168, 0.174, 0.42, 12, 1, false, -Math.PI / 2, Math.PI),
   snowBracket: new THREE.BoxGeometry(0.025, 0.22, 0.06),
   downspoutClamp: new THREE.BoxGeometry(0.105, 0.032, 0.095),
@@ -27,6 +30,131 @@ const SHARED_ENVELOPE_GEOMS = {
   wbSeamTapeSide: new THREE.BoxGeometry(0.004, 4.1, 0.06),
 };
 const LADDER_RUNG_INDICES = Array.from({ length: 12 }, (_, i) => i);
+
+const ROOF_TILE_COLS = 20;
+
+/**
+ * Single-draw-call InstancedMesh laying 600 individual Norwegian concrete roof tiles (15 courses × 20 cols × 2 slopes)
+ * strictly ONE-BY-ONE from right-to-left, eaves-to-ridge, with realistic hooking tilt as Lars (South) & Eirik (North) place each tile!
+ */
+const TileByTileRoof: React.FC<{
+  battenOffsets: number[];
+  roofLengthX: number;
+  pitchRad: number;
+  ridgeY: number;
+  start: number;
+  end: number;
+  active: boolean;
+  material: THREE.Material;
+}> = ({ battenOffsets, roofLengthX, pitchRad, ridgeY, start, end, active, material }) => {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
+
+  const rows = battenOffsets.length;
+  const perSide = rows * ROOF_TILE_COLS;
+  const totalInstances = perSide * 2;
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const colStep = roofLengthX / ROOF_TILE_COLS;
+  const startX = roofLengthX / 2 - colStep / 2;
+
+  const writeAllSeated = () => {
+    const inst = meshRef.current;
+    if (!inst) return;
+    let id = 0;
+    for (let sIdx = 0; sIdx < 2; sIdx++) {
+      const side = sIdx === 0 ? 1 : -1;
+      for (let r = 0; r < rows; r++) {
+        const dist = battenOffsets[r];
+        const z = side * (dist * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.218);
+        const y = ridgeY - dist * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.218;
+        for (let c = 0; c < ROOF_TILE_COLS; c++) {
+          const x = startX - c * colStep;
+          dummy.position.set(x, y, z);
+          dummy.rotation.set(side * (pitchRad - 0.055), 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          inst.setMatrixAt(id++, dummy.matrix);
+        }
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true;
+  };
+
+  useEffect(() => {
+    writeAllSeated();
+  }, [battenOffsets, roofLengthX, pitchRad, ridgeY]);
+
+  useFrame(() => {
+    const inst = meshRef.current;
+    if (!inst) return;
+
+    if (!active) {
+      if (wasActiveRef.current) {
+        writeAllSeated();
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
+      return;
+    }
+
+    wasActiveRef.current = true;
+    const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
+    const uGlobal = THREE.MathUtils.clamp((p - start) / Math.max(0.001, end - start), 0, 1);
+    const exactTile = uGlobal * perSide;
+    const activeIdx = Math.floor(exactTile);
+    const activeFrac = exactTile - activeIdx;
+    const ease = 1 - Math.pow(1 - activeFrac, 3);
+
+    let id = 0;
+    for (let sIdx = 0; sIdx < 2; sIdx++) {
+      const side = sIdx === 0 ? 1 : -1;
+      const nY = Math.cos(pitchRad);
+      const nZ = side * Math.sin(pitchRad);
+      for (let r = 0; r < rows; r++) {
+        const dist = battenOffsets[r];
+        const baseZ = side * (dist * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.218);
+        const baseY = ridgeY - dist * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.218;
+        for (let c = 0; c < ROOF_TILE_COLS; c++) {
+          const tileOrd = r * ROOF_TILE_COLS + c;
+          if (tileOrd < activeIdx || uGlobal >= 1) {
+            const x = startX - c * colStep;
+            dummy.position.set(x, baseY, baseZ);
+            dummy.rotation.set(side * (pitchRad - 0.055), 0, 0);
+            dummy.scale.set(1, 1, 1);
+          } else if (tileOrd === activeIdx && p > start) {
+            // Active tile being hooked over the 36×48 batten by the roofer!
+            const x = startX - c * colStep;
+            const lift = (1 - ease) * 0.24;
+            const hookTilt = (1 - ease) * 0.22 * side;
+            dummy.position.set(x, baseY + nY * lift, baseZ + nZ * lift);
+            dummy.rotation.set(side * (pitchRad - 0.055) - hookTilt, 0, 0);
+            dummy.scale.set(1, 1, 1);
+          } else {
+            dummy.position.set(0, -50, 0);
+            dummy.scale.set(0, 0, 0);
+          }
+          dummy.updateMatrix();
+          inst.setMatrixAt(id++, dummy.matrix);
+        }
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[SHARED_ENVELOPE_GEOMS.singleRoofTile, material, totalInstances]}
+      castShadow
+      receiveShadow
+      frustumCulled={false}
+    />
+  );
+};
 
 interface Props {
   step: number;
@@ -489,7 +617,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
       {step >= 9 && layers.roof && (
         <StepGroup stepId={9} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-9-roofing">
-            {/* 9.1 Diffusjonsåpent forenklet undertak laid in 3 overlapping courses from eaves UP to ridge (6 courses total, 0.00..0.11) + 4 green seam tapes one-by-one (0.11..0.22) */}
+            {/* 9.1 Diffusjonsåpent forenklet undertak laid in 3 overlapping courses from eaves UP to ridge (0.00..0.08) + 4 green seam tapes one-by-one (0.08..0.14) */}
             {([1, -1] as const).map((side, sideIdx) =>
               [
                 { dStart: 3.34, dEnd: rafterLen, nOff: 0.109 },
@@ -504,7 +632,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                   <BuildPieceSequence
                     key={`ut-${side}-${ci}`}
                     start={0.0}
-                    end={0.11}
+                    end={0.08}
                     index={sideIdx * 3 + ci}
                     total={6}
                     active={anim9}
@@ -524,8 +652,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 return (
                   <BuildPieceSequence
                     key={`utape-${side}-${ti}`}
-                    start={0.11}
-                    end={0.22}
+                    start={0.08}
+                    end={0.14}
                     index={sideIdx * 2 + ti}
                     total={4}
                     active={anim9}
@@ -539,12 +667,12 @@ export const EnvelopeSteps: React.FC<Props> = ({
               })
             )}
 
-            {/* 9.2 Sløyfer 36×48 nailed piece-by-piece (0.22..0.34), Forkantbord/Takfotbeslag/Fuglebånd (0.22..0.38 Eirik) & Mønelekt (0.44..0.52 Lars) */}
+            {/* 9.2 Sløyfer 36×48 nailed piece-by-piece (0.14..0.24), Forkantbord/Takfotbeslag/Fuglebånd (0.14..0.26) & Mønelekt (0.30..0.36) */}
             {counterBattenXs.map((rx, idx) => (
               <BuildPieceSequence
                 key={`sl-seq-${rx}`}
-                start={0.22}
-                end={0.34}
+                start={0.14}
+                end={0.24}
                 index={idx}
                 total={counterBattenXs.length}
                 active={anim9}
@@ -564,7 +692,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 })}
               </BuildPieceSequence>
             ))}
-            <WorkerBuiltElement start={0.22} end={0.38} active={anim9} seatOffset={[0, 0.08, 0]}>
+            <WorkerBuiltElement start={0.14} end={0.26} active={anim9} seatOffset={[0, 0.08, 0]}>
               {([1, -1] as const).map((side) => (
                 <group key={`eaves-trim-${side}`}>
                   <mesh position={[0, eavesTipY - 0.01, side * (totalRun + 0.03)]} material={mats.trimWhite} castShadow>
@@ -589,7 +717,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </group>
               ))}
             </WorkerBuiltElement>
-            <WorkerBuiltElement start={0.44} end={0.52} active={anim9} seatOffset={[0, 0.09, 0]}>
+            <WorkerBuiltElement start={0.3} end={0.36} active={anim9} seatOffset={[0, 0.09, 0]}>
               <mesh position={[0, ridgeY + 0.18, 0]} material={mats.spruceWood}>
                 <boxGeometry args={[roofLengthX, 0.048, 0.055]} />
               </mesh>
@@ -598,8 +726,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
             {battenOffsets.map((dist, idx) => (
               <BuildPieceSequence
                 key={`tl-row-${idx}`}
-                start={0.32}
-                end={0.52}
+                start={0.22}
+                end={0.36}
                 index={idx}
                 total={battenOffsets.length}
                 active={anim9}
@@ -621,42 +749,25 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
 
-            {/* 9.3A Overlapping 3D Concrete Roof Tile Courses laid COURSE-BY-COURSE from eaves UP to ridge! */}
-            {battenOffsets.map((dist, idx) => (
-              <BuildPieceSequence
-                key={`tile-course-${idx}`}
-                start={0.52}
-                end={0.76}
-                index={idx}
-                total={battenOffsets.length}
-                active={anim9}
-                dropY={0.11}
-              >
-                {([1, -1] as const).map((side) => {
-                  const z = side * (dist * Math.cos(pitchRad) + Math.sin(pitchRad) * 0.218);
-                  const y = ridgeY - dist * Math.sin(pitchRad) + Math.cos(pitchRad) * 0.218;
-                  return (
-                    <mesh
-                      key={`rt-${side}-${idx}`}
-                      position={[0, y, z]}
-                      rotation={[side * (pitchRad - 0.055), 0, 0]}
-                      geometry={SHARED_ENVELOPE_GEOMS.tileCourse}
-                      material={mats.roofTile}
-                      castShadow
-                      receiveShadow
-                    />
-                  );
-                })}
-              </BuildPieceSequence>
-            ))}
+            {/* 9.3A Individual Concrete Roof Tiles laid SLOWLY ONE-BY-ONE (right-to-left, eaves-to-ridge) directly by Lars (South) & Eirik (North)! */}
+            <TileByTileRoof
+              battenOffsets={battenOffsets}
+              roofLengthX={roofLengthX}
+              pitchRad={pitchRad}
+              ridgeY={ridgeY}
+              start={0.36}
+              end={0.78}
+              active={anim9}
+              material={mats.roofTile}
+            />
 
-            {/* 9.3B Rain Gutters & Hoppers mounted sequentially: 18 gutter hooks (0.52..0.64) -> 2 gutters + end caps (0.64..0.72) -> 2 hoppers (0.72..0.76) */}
+            {/* 9.3B Rain Gutters & Hoppers mounted sequentially after eaves tiles (0.78..0.86) */}
             {([1, -1] as const).map((side, sideIdx) =>
               [-4.8, -3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6, 4.8].map((hx, hi) => (
                 <BuildPieceSequence
                   key={`gh-${side}-${hx}`}
-                  start={0.52}
-                  end={0.64}
+                  start={0.78}
+                  end={0.82}
                   index={sideIdx * 9 + hi}
                   total={18}
                   active={anim9}
@@ -673,8 +784,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
             {([1, -1] as const).map((side, sideIdx) => (
               <BuildPieceSequence
                 key={`gut-${side}`}
-                start={0.64}
-                end={0.72}
+                start={0.82}
+                end={0.85}
                 index={sideIdx}
                 total={2}
                 active={anim9}
@@ -698,8 +809,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
             ].map((d, idx) => (
               <BuildPieceSequence
                 key={`hopper-${idx}`}
-                start={0.72}
-                end={0.76}
+                start={0.84}
+                end={0.86}
                 index={idx}
                 total={2}
                 active={anim9}
@@ -711,8 +822,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
 
-            {/* 9.3B Ridge Roll + 26 Ridge Cap Tiles tile-by-tile (0.72..0.80) + Roof Vent Cowls & 4 Bargeboards sequentially (0.80..0.84) */}
-            <WorkerBuiltElement start={0.72} end={0.745} active={anim9} unrollAxis="x" origin={[-roofLengthX / 2 - 0.01, ridgeY + 0.215, 0]}>
+            {/* 9.3C Ridge Roll + 26 Ridge Cap Tiles tile-by-tile (0.78..0.84) + Roof Vent Cowls & 4 Bargeboards sequentially (0.84..0.88) */}
+            <WorkerBuiltElement start={0.78} end={0.8} active={anim9} unrollAxis="x" origin={[-roofLengthX / 2 - 0.01, ridgeY + 0.215, 0]}>
               <mesh position={[0, ridgeY + 0.215, 0]} material={mats.roofMetal}>
                 <boxGeometry args={[roofLengthX + 0.02, 0.03, 0.28]} />
               </mesh>
@@ -720,8 +831,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
             {ridgeCapXs.map((rx, ri) => (
               <BuildPieceSequence
                 key={`rcap-${ri}`}
-                start={0.72}
-                end={0.8}
+                start={0.79}
+                end={0.85}
                 index={ri}
                 total={ridgeCapXs.length}
                 active={anim9}
@@ -737,13 +848,13 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
             {[-roofLengthX / 2, roofLengthX / 2].map((ax, ai) => (
-              <BuildPieceSequence key={`apex-${ai}`} start={0.785} end={0.8} index={ai} total={2} active={anim9} dropY={0.06}>
+              <BuildPieceSequence key={`apex-${ai}`} start={0.845} end={0.86} index={ai} total={2} active={anim9} dropY={0.06}>
                 <mesh position={[ax, ridgeY + 0.24, 0]} material={mats.roofMetal} castShadow>
                   <boxGeometry args={[0.11, 0.24, 0.36]} />
                 </mesh>
               </BuildPieceSequence>
             ))}
-            <BuildPieceSequence start={0.8} end={0.84} index={0} total={8} active={anim9} dropY={0.08}>
+            <BuildPieceSequence start={0.84} end={0.88} index={0} total={8} active={anim9} dropY={0.08}>
               <group position={[-1.1, ridgeY - 1.65 * Math.tan(pitchRad) + 0.16, -1.65]}>
                 <mesh rotation={[-pitchRad, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.42, 0.025, 0.48]} />
@@ -760,7 +871,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </group>
             </BuildPieceSequence>
             {/* Insulated Ø110 Radon Exhaust Roof Stack & Rain Cowl (Radonhatt + snøbryter, Byggforsk 520.706 / TEK17 § 13-5) aligned directly over Step 2 radon riser at X = -0.85, Z = -3.15! */}
-            <BuildPieceSequence start={0.8} end={0.84} index={1} total={8} active={anim9} dropY={0.08}>
+            <BuildPieceSequence start={0.84} end={0.88} index={1} total={8} active={anim9} dropY={0.08}>
               <group name="radon-roof-cowl" position={[-0.85, ridgeY - 3.15 * Math.tan(pitchRad) + 0.18, -3.15]}>
                 <mesh rotation={[-pitchRad, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.36, 0.025, 0.42]} />
@@ -777,7 +888,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 </mesh>
               </group>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.8} end={0.84} index={2} total={8} active={anim9} dropY={0.08}>
+            <BuildPieceSequence start={0.84} end={0.88} index={2} total={8} active={anim9} dropY={0.08}>
               <group position={[-2.9, ridgeY - 2.55 * Math.tan(pitchRad) + 0.22, 2.55]}>
                 <mesh rotation={[pitchRad, 0, 0]} material={mats.roofMetal}>
                   <boxGeometry args={[0.38, 0.025, 0.44]} />
@@ -798,7 +909,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
               </group>
             </BuildPieceSequence>
             {/* Uphill V-Shaped Steel Snow Splitter (Snøbryter foran pipe, Byggforsk 544.103 / 552.135) protecting chimney flashing from North-slope snow loads */}
-            <BuildPieceSequence start={0.8} end={0.84} index={3} total={8} active={anim9} dropY={0.08}>
+            <BuildPieceSequence start={0.84} end={0.88} index={3} total={8} active={anim9} dropY={0.08}>
               <group name="chimney-snow-splitter" position={[1.2, ridgeY - 0.24 * Math.tan(pitchRad) + 0.24, -0.24]}>
                 <mesh position={[-0.16, 0.06, 0]} rotation={[-pitchRad, -0.52, 0]} material={mats.roofMetal} castShadow>
                   <boxGeometry args={[0.38, 0.19, 0.03]} />
@@ -820,8 +931,8 @@ export const EnvelopeSteps: React.FC<Props> = ({
                 return (
                   <BuildPieceSequence
                     key={`vindski-${vx}-${side}`}
-                    start={0.8}
-                    end={0.84}
+                    start={0.84}
+                    end={0.88}
                     index={4 + vxi * 2 + si}
                     total={8}
                     active={anim9}
@@ -844,10 +955,10 @@ export const EnvelopeSteps: React.FC<Props> = ({
               })
             )}
 
-            {/* 9.4 Full-Width Front Snow Guards: 7 brackets + 2 rails piece-by-piece (0.84..0.92) & Roof Ladder: 2 rails + 12 rungs + chimney bridge (0.92..1.00) */}
+            {/* 9.4 Full-Width Front Snow Guards: 7 brackets + 2 rails piece-by-piece (0.88..0.94) & Roof Ladder: 2 rails + 12 rungs + chimney bridge (0.94..1.00) */}
             <group name="snow-guards">
               {[-3.9, -2.7, -1.5, -0.3, 0.9, 2.1, 3.3].map((bx, bi) => (
-                <BuildPieceSequence key={`sgb-${bx}`} start={0.84} end={0.895} index={bi} total={7} active={anim9} dropY={0.06}>
+                <BuildPieceSequence key={`sgb-${bx}`} start={0.88} end={0.92} index={bi} total={7} active={anim9} dropY={0.06}>
                   <mesh
                     position={[bx, eavesTipY + 0.62, totalRun - 0.56]}
                     rotation={[pitchRad, 0, 0]}
@@ -870,7 +981,7 @@ export const EnvelopeSteps: React.FC<Props> = ({
               ))}
               {/* North-Slope Snow Guard protecting Exterior NEK 399 Utility Cabinet & Rear Walkway (Byggforsk 544.103 / TEK17 § 10-3) */}
               {[-1.2, 0.2, 1.6, 3.0].map((bx, idx) => (
-                <BuildPieceSequence key={`sgbn-${bx}`} start={0.84} end={0.895} index={idx} total={4} active={anim9} dropY={0.06}>
+                <BuildPieceSequence key={`sgbn-${bx}`} start={0.88} end={0.92} index={idx} total={4} active={anim9} dropY={0.06}>
                   <mesh
                     position={[bx, eavesTipY + 0.62, -(totalRun - 0.56)]}
                     rotation={[-pitchRad, 0, 0]}

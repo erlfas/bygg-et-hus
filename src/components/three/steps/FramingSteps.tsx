@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
-import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { BuildPhaseWindow, BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 
 // Shared module-level GPU BufferGeometries for repeated fasteners (eliminates ~450 duplicate BufferGeometry allocations!)
 const SHARED_FASTENER_GEOMS = {
@@ -39,6 +39,10 @@ const SHARED_FASTENER_GEOMS = {
   trussRafter: new THREE.BoxGeometry(0.048, 0.198, (3.9 + 0.55) / Math.cos((34 * Math.PI) / 180) - 0.34),
   colPlate: new THREE.BoxGeometry(0.22, 0.024, 0.22),
   colBoltM16: new THREE.CylinderGeometry(0.011, 0.011, 0.02, 6),
+  // Step 5 framing fastener geometries (3.1×90 toe-nails, 5×90 & 6×120 structural screws)
+  nailHead: new THREE.CylinderGeometry(0.008, 0.008, 0.004, 8),
+  toeNailShaft: new THREE.CylinderGeometry(0.0032, 0.0032, 0.042, 6),
+  screwHead: new THREE.CylinderGeometry(0.0085, 0.0085, 0.005, 6),
 };
 
 interface Props {
@@ -95,6 +99,62 @@ const JoistHanger: React.FC<{
     <mesh position={[0.028, -0.02, 0.03]} geometry={SHARED_FASTENER_GEOMS.jhSide} material={mats.galvanizedSteel} />
     <mesh position={[-0.048, -0.015, 0]} geometry={SHARED_FASTENER_GEOMS.jhFlange} material={mats.galvanizedSteel} />
     <mesh position={[0.048, -0.015, 0]} geometry={SHARED_FASTENER_GEOMS.jhFlange} material={mats.galvanizedSteel} />
+  </group>
+);
+
+/**
+ * Visible Byggforsk 523.251 stud-to-plate fasteners:
+ * - Bottom: 3× 3,1×90 mm kamspiker toe-nailed (45°) into bunnsvill (2 on one side, 1 on opposite)
+ * - Top: 2× 3,1×90 mm end-nails driven down through 1st top plate into stud end
+ */
+const StudFastenersX: React.FC<{
+  x: number;
+  z: number;
+  mats: HouseMaterialBank;
+  showTop?: boolean;
+}> = ({ x, z, mats, showTop = true }) => (
+  <group>
+    {/* 2 toe-nails on -X side of stud foot into bottom plate */}
+    {[-0.048, 0.048].map((dz, i) => (
+      <group key={`tn-l-${i}`} position={[x - 0.032, 0.068, z + dz]} rotation={[0, 0, -0.78]}>
+        <mesh geometry={SHARED_FASTENER_GEOMS.toeNailShaft} material={mats.boltSteel} />
+        <mesh position={[0, 0.021, 0]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+      </group>
+    ))}
+    {/* 1 toe-nail on +X side of stud foot */}
+    <group position={[x + 0.032, 0.068, z]} rotation={[0, 0, 0.78]}>
+      <mesh geometry={SHARED_FASTENER_GEOMS.toeNailShaft} material={mats.boltSteel} />
+      <mesh position={[0, 0.021, 0]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+    </group>
+    {/* 2 end-nail heads driven down through 1st top plate (Y = 2.502) */}
+    {showTop &&
+      [-0.048, 0.048].map((dz, i) => (
+        <mesh key={`tn-t-${i}`} position={[x, 2.502, z + dz]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+      ))}
+  </group>
+);
+
+const StudFastenersZ: React.FC<{
+  x: number;
+  z: number;
+  mats: HouseMaterialBank;
+  showTop?: boolean;
+}> = ({ x, z, mats, showTop = true }) => (
+  <group>
+    {[-0.048, 0.048].map((dx, i) => (
+      <group key={`tnz-l-${i}`} position={[x + dx, 0.068, z - 0.032]} rotation={[0.78, 0, 0]}>
+        <mesh geometry={SHARED_FASTENER_GEOMS.toeNailShaft} material={mats.boltSteel} />
+        <mesh position={[0, 0.021, 0]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+      </group>
+    ))}
+    <group position={[x, 0.068, z + 0.032]} rotation={[-0.78, 0, 0]}>
+      <mesh geometry={SHARED_FASTENER_GEOMS.toeNailShaft} material={mats.boltSteel} />
+      <mesh position={[0, 0.021, 0]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+    </group>
+    {showTop &&
+      [-0.048, 0.048].map((dx, i) => (
+        <mesh key={`tnz-t-${i}`} position={[x + dx, 2.502, z]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+      ))}
   </group>
 );
 
@@ -302,13 +362,82 @@ export const FramingSteps: React.FC<Props> = ({
       )}
 
       {/* ================================================================= */}
-      {/* STEG 5: Stendere cc 600 -> Overdekninger -> Toppsvill -> Innerv.  */}
+      {/* STEG 5: Ekte Byggforsk 523.251-rekkefølge:                        */}
+      {/*   5.1 L-hjørner m/skråstøtter -> 5.2 1. toppsvill & fullstendere  */}
+      {/*   -> 5.3 Utvekslinger, overstumper & 2. toppsvill -> 5.4 Innerv.  */}
       {/* ================================================================= */}
       {step >= 5 && layers.framing && (
         <StepGroup stepId={5} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-5-first-floor-framing">
-            {/* 5.1 Front (Lars), Back (Henrik), East (Eirik) & West (Oskar) Studs raised 1:1 stud-by-stud with zero ghost drops! */}
+            {/* 5.1 FIRST: 4 Thermal-Bridge-Free L-Corners (hjørnestender + 48×98 spikerstender) + Temporary Diagonal Plumb Props (skråstøtter, removed at Step 10!) — NO unsupported floating studs! */}
+            {(
+              [
+                { cx: 4.7, cz: 3.8, ix: 4.576, iz: 3.65, sx: -1, sz: -1 },
+                { cx: -4.7, cz: 3.8, ix: -4.576, iz: 3.65, sx: 1, sz: -1 },
+                { cx: 4.7, cz: -3.8, ix: 4.576, iz: -3.65, sx: -1, sz: 1 },
+                { cx: -4.7, cz: -3.8, ix: -4.576, iz: -3.65, sx: 1, sz: 1 },
+              ] as const
+            ).map((c, ci) => (
+              <BuildPieceSequence key={`lcorner-brace-${ci}`} start={0.0} end={0.14} index={ci} total={4} active={anim5} dropY={0.1}>
+                {/* Outer corner stud + inner L-corner nailer stud (Byggforsk 523.251!) */}
+                <mesh position={[c.cx, 1.25, c.cz]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+                <mesh position={[c.ix, 1.25, c.iz]} geometry={SHARED_FASTENER_GEOMS.cornerStudInner} material={mats.spruceWood} castShadow />
+                {/* Visible 5×90 mm screws cc 400 mm fastening inner L-corner nailer stud to outer corner stud + base toe-nails */}
+                {layers.fasteners && (
+                  <>
+                    {[0.3, 0.78, 1.25, 1.72, 2.2].map((sy, si) => (
+                      <mesh
+                        key={`lc-sc-${si}`}
+                        position={[c.ix + c.sx * 0.026, sy, c.iz]}
+                        rotation={[0, 0, Math.PI / 2]}
+                        geometry={SHARED_FASTENER_GEOMS.screwHead}
+                        material={mats.boltSteel}
+                      />
+                    ))}
+                    <StudFastenersX x={c.cx} z={c.cz} mats={mats} showTop={false} />
+                  </>
+                )}
+                {/* Temporary diagonal corner plumb props anchoring each L-corner solidly to the slab before wall framing begins (Steps 5–9) */}
+                {step < 10 && (
+                  <>
+                    <mesh
+                      position={[c.cx + c.sx * 0.72, 0.92, c.cz + c.sz * 0.14]}
+                      rotation={[0, 0, c.sx * 0.62]}
+                      material={mats.spruceWood}
+                    >
+                      <boxGeometry args={[0.036, 2.2, 0.072]} />
+                    </mesh>
+                    <mesh
+                      position={[c.cx + c.sx * 0.14, 0.92, c.cz + c.sz * 0.72]}
+                      rotation={[-c.sz * 0.62, 0, 0]}
+                      material={mats.spruceWood}
+                    >
+                      <boxGeometry args={[0.072, 2.2, 0.036]} />
+                    </mesh>
+                  </>
+                )}
+              </BuildPieceSequence>
+            ))}
+
+            {/* 5.2A First Top Plate (1. toppsvill 48×198 at Y = 2.476) spanning across the braced L-corners so studs nail into a true frame! */}
+            {(
+              [
+                { pos: [0, 2.476, 3.8] as [number, number, number], size: [9.6, 0.048, 0.198] as [number, number, number] },
+                { pos: [0, 2.476, -3.8] as [number, number, number], size: [9.6, 0.048, 0.198] as [number, number, number] },
+                { pos: [4.7, 2.476, 0] as [number, number, number], size: [0.198, 0.048, 7.4] as [number, number, number] },
+                { pos: [-4.7, 2.476, 0] as [number, number, number], size: [0.198, 0.048, 7.4] as [number, number, number] },
+              ]
+            ).map((tp1, ti) => (
+              <BuildPieceSequence key={`tp1-${ti}`} start={0.14} end={0.22} index={ti} total={4} active={anim5} dropY={0.1}>
+                <mesh position={tp1.pos} material={mats.spruceWood} castShadow>
+                  <boxGeometry args={tp1.size} />
+                </mesh>
+              </BuildPieceSequence>
+            ))}
+
+            {/* 5.2B Full-Height Exterior Studs cc 600 nailed between bottom plate & 1st top plate (0.22..0.54) — NO floating window cripples! */}
             {studXs.map((x, idx) => {
+              const isCorner = Math.abs(x) >= 4.65;
               const inDoor = x > -1.68 && x < -0.72;
               const inWin1 = x > 0.92 && x < 2.28;
               const inWin2 = x > 2.72 && x < 4.08;
@@ -316,50 +445,62 @@ export const FramingSteps: React.FC<Props> = ({
               const inBWin = x > -3.48 && x < -2.72;
               return (
                 <React.Fragment key={`stx-${x}`}>
-                  {/* Front stud -> built 1:1 by Lars (worker 0) */}
-                  <BuildPieceSequence start={0.0} end={0.48} index={idx} total={studXs.length} active={anim5} dropY={0.14}>
-                    {inDoor ? (
-                      <mesh position={[x, 2.34, 3.8]} material={mats.spruceWood} castShadow>
-                        <boxGeometry args={[0.048, 0.22, 0.198]} />
-                      </mesh>
-                    ) : inWin1 || inWin2 ? (
-                      <>
-                        <mesh position={[x, 0.44, 3.8]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.048, 0.78, 0.198]} />
-                        </mesh>
+                  {/* Front full stud (0.22..0.58) OR window/door cripple AFTER headers (0.68..0.72) */}
+                  {!isCorner && !inDoor && !inWin1 && !inWin2 && (
+                    <BuildPieceSequence start={0.22} end={0.58} index={idx} total={studXs.length} active={anim5} dropY={0.1}>
+                      <mesh position={[x, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
+                      {layers.fasteners && <StudFastenersX x={x} z={3.8} mats={mats} />}
+                    </BuildPieceSequence>
+                  )}
+                  {(inDoor || inWin1 || inWin2) && (
+                    <BuildPieceSequence start={0.68} end={0.72} index={idx} total={studXs.length} active={anim5} dropY={0.06}>
+                      {inDoor ? (
                         <mesh position={[x, 2.34, 3.8]} material={mats.spruceWood} castShadow>
                           <boxGeometry args={[0.048, 0.22, 0.198]} />
                         </mesh>
-                      </>
-                    ) : (
-                      <mesh position={[x, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
-                    )}
-                  </BuildPieceSequence>
+                      ) : (
+                        <>
+                          <mesh position={[x, 0.44, 3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 0.78, 0.198]} />
+                          </mesh>
+                          <mesh position={[x, 2.34, 3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 0.22, 0.198]} />
+                          </mesh>
+                        </>
+                      )}
+                    </BuildPieceSequence>
+                  )}
 
-                  {/* Back stud -> built 1:1 by Henrik (worker 2) */}
-                  <BuildPieceSequence start={0.0} end={0.48} index={idx} total={studXs.length} active={anim5} dropY={0.14}>
-                    {inKWin ? (
-                      <>
-                        <mesh position={[x, 0.51, -3.8]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.048, 0.92, 0.198]} />
-                        </mesh>
-                        <mesh position={[x, 2.34, -3.8]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.048, 0.22, 0.198]} />
-                        </mesh>
-                      </>
-                    ) : inBWin ? (
-                      <>
-                        <mesh position={[x, 0.66, -3.8]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.048, 1.22, 0.198]} />
-                        </mesh>
-                        <mesh position={[x, 2.34, -3.8]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.048, 0.22, 0.198]} />
-                        </mesh>
-                      </>
-                    ) : (
+                  {/* Back full stud (0.22..0.58) OR window cripples AFTER headers (0.68..0.72) */}
+                  {!isCorner && !inKWin && !inBWin && (
+                    <BuildPieceSequence start={0.22} end={0.58} index={idx} total={studXs.length} active={anim5} dropY={0.1}>
                       <mesh position={[x, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
-                    )}
-                  </BuildPieceSequence>
+                      {layers.fasteners && <StudFastenersX x={x} z={-3.8} mats={mats} />}
+                    </BuildPieceSequence>
+                  )}
+                  {(inKWin || inBWin) && (
+                    <BuildPieceSequence start={0.68} end={0.72} index={idx} total={studXs.length} active={anim5} dropY={0.06}>
+                      {inKWin ? (
+                        <>
+                          <mesh position={[x, 0.51, -3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 0.92, 0.198]} />
+                          </mesh>
+                          <mesh position={[x, 2.34, -3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 0.22, 0.198]} />
+                          </mesh>
+                        </>
+                      ) : (
+                        <>
+                          <mesh position={[x, 0.66, -3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 1.22, 0.198]} />
+                          </mesh>
+                          <mesh position={[x, 2.34, -3.8]} material={mats.spruceWood} castShadow>
+                            <boxGeometry args={[0.048, 0.22, 0.198]} />
+                          </mesh>
+                        </>
+                      )}
+                    </BuildPieceSequence>
+                  )}
                 </React.Fragment>
               );
             })}
@@ -368,49 +509,31 @@ export const FramingSteps: React.FC<Props> = ({
               const inEastWin = z > -0.78 && z < 0.78;
               return (
                 <React.Fragment key={`stz-${z}`}>
-                  {/* East stud -> built 1:1 by Eirik (worker 1) */}
-                  <BuildPieceSequence start={0.0} end={0.48} index={idx} total={studZs.length} active={anim5} dropY={0.14}>
-                    {inEastWin ? (
-                      <>
-                        <mesh position={[4.7, 0.44, z]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.198, 0.78, 0.048]} />
-                        </mesh>
-                        <mesh position={[4.7, 2.34, z]} material={mats.spruceWood} castShadow>
-                          <boxGeometry args={[0.198, 0.22, 0.048]} />
-                        </mesh>
-                      </>
-                    ) : (
+                  {!inEastWin ? (
+                    <BuildPieceSequence start={0.22} end={0.58} index={idx} total={studZs.length} active={anim5} dropY={0.1}>
                       <mesh position={[4.7, 1.25, z]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
-                    )}
-                  </BuildPieceSequence>
-                  {/* West stud -> built 1:1 by Oskar (worker 3) */}
-                  <BuildPieceSequence start={0.0} end={0.48} index={idx} total={studZs.length} active={anim5} dropY={0.14}>
+                      {layers.fasteners && <StudFastenersZ x={4.7} z={z} mats={mats} />}
+                    </BuildPieceSequence>
+                  ) : (
+                    <BuildPieceSequence start={0.68} end={0.72} index={idx} total={studZs.length} active={anim5} dropY={0.06}>
+                      <mesh position={[4.7, 0.44, z]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.198, 0.78, 0.048]} />
+                      </mesh>
+                      <mesh position={[4.7, 2.34, z]} material={mats.spruceWood} castShadow>
+                        <boxGeometry args={[0.198, 0.22, 0.048]} />
+                      </mesh>
+                    </BuildPieceSequence>
+                  )}
+                  <BuildPieceSequence start={0.22} end={0.58} index={idx} total={studZs.length} active={anim5} dropY={0.1}>
                     <mesh position={[-4.7, 1.25, z]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
+                    {layers.fasteners && <StudFastenersZ x={-4.7} z={z} mats={mats} />}
                   </BuildPieceSequence>
                 </React.Fragment>
               );
             })}
-            {/* 5.1B Thermal-Bridge-Free Norwegian L-Corner Interior Nailer Studs (48×98 spikerstender, Byggforsk 523.251!) */}
-            <WorkerBuiltElement start={0.38} end={0.48} active={anim5} seatOffset={[0, 0.1, 0]}>
-              {[
-                [4.576, 3.65],
-                [-4.576, 3.65],
-                [4.576, -3.65],
-                [-4.576, -3.65],
-              ].map(([cx, cz], ci) => (
-                <mesh
-                  key={`lcorner-${ci}`}
-                  position={[cx, 1.25, cz]}
-                  geometry={SHARED_FASTENER_GEOMS.cornerStudInner}
-                  material={mats.spruceWood}
-                  castShadow
-                />
-              ))}
-            </WorkerBuiltElement>
 
-            {/* 5.2 Window/Door King Studs, Shortened Load-Bearing Jack Studs (Opplagsstendere stopping cleanly under header, Byggforsk 523.251!), Sills & 2×48×198 Headers! */}
-            {/* Front Door header, king studs & jack studs -> Lars (0.48..0.56) */}
-            <WorkerBuiltElement start={0.48} end={0.56} active={anim5} seatOffset={[0, 0.12, 0]}>
+            {/* 5.3A Window/Door King Studs, Shortened Load-Bearing Jack Studs (Opplagsstendere), Sills & 2×48×198 Headers (0.58..0.68 — BEFORE cripples!) */}
+            <WorkerBuiltElement start={0.58} end={0.63} active={anim5} seatOffset={[0, 0.1, 0]}>
               <mesh position={[-1.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
               <mesh position={[-1.676, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[-0.676, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
@@ -418,13 +541,29 @@ export const FramingSteps: React.FC<Props> = ({
               <mesh position={[-1.2, 2.18, 3.8]} material={mats.spruceWood} castShadow>
                 <boxGeometry args={[1.0, 0.198, 0.198]} />
               </mesh>
+              {/* Visible 5×90 jack-to-king screws (cc 400) + 6×120 header lamination screws */}
+              {layers.fasteners && (
+                <>
+                  {[0.4, 0.9, 1.4, 1.9].map((sy, si) => (
+                    <React.Fragment key={`door-js-${si}`}>
+                      <mesh position={[-1.65, sy, 3.8]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                      <mesh position={[-0.75, sy, 3.8]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                    </React.Fragment>
+                  ))}
+                  {[-1.5, -1.2, -0.9].map((hx, hi) => (
+                    <React.Fragment key={`door-hs-${hi}`}>
+                      <mesh position={[hx, 2.22, 3.902]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                      <mesh position={[hx, 2.13, 3.902]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                    </React.Fragment>
+                  ))}
+                </>
+              )}
             </WorkerBuiltElement>
-            {/* Front Living Room Window #1 -> Lars (0.56..0.64) & Window #2 -> Lars (0.64..0.72) */}
             {[
-              { cx: 1.6, start: 0.56, end: 0.64 },
-              { cx: 3.4, start: 0.64, end: 0.72 },
+              { cx: 1.6, start: 0.61, end: 0.65 },
+              { cx: 3.4, start: 0.64, end: 0.68 },
             ].map(({ cx, start, end }) => (
-              <WorkerBuiltElement key={`fw-${cx}`} start={start} end={end} active={anim5} seatOffset={[0, 0.12, 0]}>
+              <WorkerBuiltElement key={`fw-${cx}`} start={start} end={end} active={anim5} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[cx - 0.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
                 <mesh position={[cx - 0.676, 1.065, 3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
                 <mesh position={[cx + 0.724, 1.25, 3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
@@ -435,10 +574,25 @@ export const FramingSteps: React.FC<Props> = ({
                 <mesh position={[cx, 0.83, 3.8]} material={mats.spruceWood} castShadow>
                   <boxGeometry args={[1.31, 0.048, 0.198]} />
                 </mesh>
+                {layers.fasteners && (
+                  <>
+                    {[0.4, 0.9, 1.4, 1.9].map((sy, si) => (
+                      <React.Fragment key={`fw-js-${si}`}>
+                        <mesh position={[cx - 0.65, sy, 3.8]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                        <mesh position={[cx + 0.65, sy, 3.8]} rotation={[0, 0, Math.PI / 2]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                      </React.Fragment>
+                    ))}
+                    {[-0.45, 0, 0.45].map((dx, hi) => (
+                      <React.Fragment key={`fw-hs-${hi}`}>
+                        <mesh position={[cx + dx, 2.22, 3.902]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                        <mesh position={[cx + dx, 2.13, 3.902]} rotation={[Math.PI / 2, 0, 0]} geometry={SHARED_FASTENER_GEOMS.screwHead} material={mats.boltSteel} />
+                      </React.Fragment>
+                    ))}
+                  </>
+                )}
               </WorkerBuiltElement>
             ))}
-            {/* Kitchen back window (X = 2.0) -> Henrik (0.48..0.60) */}
-            <WorkerBuiltElement start={0.48} end={0.6} active={anim5} seatOffset={[0, 0.12, 0]}>
+            <WorkerBuiltElement start={0.58} end={0.64} active={anim5} seatOffset={[0, 0.1, 0]}>
               <mesh position={[1.176, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
               <mesh position={[1.224, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[2.824, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
@@ -450,8 +604,7 @@ export const FramingSteps: React.FC<Props> = ({
                 <boxGeometry args={[1.51, 0.048, 0.198]} />
               </mesh>
             </WorkerBuiltElement>
-            {/* Bathroom back window (X = -3.1) -> Henrik (0.60..0.72) */}
-            <WorkerBuiltElement start={0.6} end={0.72} active={anim5} seatOffset={[0, 0.12, 0]}>
+            <WorkerBuiltElement start={0.64} end={0.68} active={anim5} seatOffset={[0, 0.1, 0]}>
               <mesh position={[-3.524, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
               <mesh position={[-3.476, 1.065, -3.8]} geometry={SHARED_FASTENER_GEOMS.jackStud} material={mats.spruceWood} castShadow />
               <mesh position={[-2.676, 1.25, -3.8]} geometry={SHARED_FASTENER_GEOMS.studFull} material={mats.spruceWood} castShadow />
@@ -463,8 +616,7 @@ export const FramingSteps: React.FC<Props> = ({
                 <boxGeometry args={[0.71, 0.048, 0.198]} />
               </mesh>
             </WorkerBuiltElement>
-            {/* East window header, king studs & shortened jack studs -> Eirik (0.48..0.72) */}
-            <WorkerBuiltElement start={0.48} end={0.72} active={anim5} seatOffset={[0, 0.12, 0]}>
+            <WorkerBuiltElement start={0.58} end={0.68} active={anim5} seatOffset={[0, 0.1, 0]}>
               <mesh position={[4.7, 1.25, -0.824]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
               <mesh position={[4.7, 1.065, -0.776]} geometry={SHARED_FASTENER_GEOMS.jackStudZ} material={mats.spruceWood} castShadow />
               <mesh position={[4.7, 1.25, 0.824]} geometry={SHARED_FASTENER_GEOMS.studFullZ} material={mats.spruceWood} castShadow />
@@ -477,49 +629,63 @@ export const FramingSteps: React.FC<Props> = ({
               </mesh>
             </WorkerBuiltElement>
 
-            {/* 5.3 Double Top Plate (each wall nailed 1:1 by its own carpenter on trestle: Front=Lars, East=Eirik, Back=Henrik, West=Oskar!) */}
-            <WorkerBuiltElement start={0.72} end={0.8} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[-2.4, 2.5, 3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[4.8, 0.096, 0.198]} />
+            {/* 5.3B Second Top Plate (2. toppsvill 48×198 at Y = 2.524 with corner lap joints, 3,1×90 top nails cc 600 & galvanized nail plates, Byggforsk 523.251!) */}
+            <WorkerBuiltElement start={0.72} end={0.77} active={anim5} seatOffset={[0, 0.1, 0]}>
+              <mesh position={[-2.4, 2.524, 3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[4.8, 0.048, 0.198]} />
               </mesh>
               <mesh position={[-4.7, 2.552, 3.8]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[0.22, 0.008, 0.22]} />
               </mesh>
+              {layers.fasteners &&
+                [-4.2, -3.6, -3.0, -2.4, -1.8, -1.2, -0.6].map((nx, ni) => (
+                  <React.Fragment key={`tp2-fl-${ni}`}>
+                    <mesh position={[nx, 2.55, 3.75]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+                    <mesh position={[nx, 2.55, 3.85]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+                  </React.Fragment>
+                ))}
             </WorkerBuiltElement>
-            <WorkerBuiltElement start={0.8} end={0.88} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[2.4, 2.5, 3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[4.8, 0.096, 0.198]} />
+            <WorkerBuiltElement start={0.77} end={0.82} active={anim5} seatOffset={[0, 0.1, 0]}>
+              <mesh position={[2.4, 2.524, 3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[4.8, 0.048, 0.198]} />
               </mesh>
               <mesh position={[4.7, 2.552, 3.8]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[0.22, 0.008, 0.22]} />
               </mesh>
+              {layers.fasteners &&
+                [0.6, 1.2, 1.8, 2.4, 3.0, 3.6, 4.2].map((nx, ni) => (
+                  <React.Fragment key={`tp2-fr-${ni}`}>
+                    <mesh position={[nx, 2.55, 3.75]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+                    <mesh position={[nx, 2.55, 3.85]} geometry={SHARED_FASTENER_GEOMS.nailHead} material={mats.galvanizedSteel} />
+                  </React.Fragment>
+                ))}
             </WorkerBuiltElement>
-            <WorkerBuiltElement start={0.72} end={0.88} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[0, 2.5, -3.8]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[9.6, 0.096, 0.198]} />
+            <WorkerBuiltElement start={0.72} end={0.82} active={anim5} seatOffset={[0, 0.1, 0]}>
+              <mesh position={[0, 2.524, -3.8]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[9.6, 0.048, 0.198]} />
               </mesh>
               <mesh position={[4.7, 2.552, -3.8]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[0.22, 0.008, 0.22]} />
               </mesh>
             </WorkerBuiltElement>
-            <WorkerBuiltElement start={0.72} end={0.88} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[4.7, 2.5, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 0.096, 7.4]} />
+            <WorkerBuiltElement start={0.72} end={0.82} active={anim5} seatOffset={[0, 0.1, 0]}>
+              <mesh position={[4.7, 2.524, 0]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.198, 0.048, 7.4]} />
               </mesh>
             </WorkerBuiltElement>
-            <WorkerBuiltElement start={0.72} end={0.88} active={anim5} seatOffset={[0, 0.12, 0]}>
-              <mesh position={[-4.7, 2.5, 0]} material={mats.spruceWood} castShadow>
-                <boxGeometry args={[0.198, 0.096, 7.4]} />
+            <WorkerBuiltElement start={0.72} end={0.82} active={anim5} seatOffset={[0, 0.1, 0]}>
+              <mesh position={[-4.7, 2.524, 0]} material={mats.spruceWood} castShadow>
+                <boxGeometry args={[0.198, 0.048, 7.4]} />
               </mesh>
               <mesh position={[-4.7, 2.552, -3.8]} material={mats.galvanizedSteel}>
                 <boxGeometry args={[0.22, 0.008, 0.22]} />
               </mesh>
             </WorkerBuiltElement>
 
-            {/* 5.4 Interior Partition Walls & Temporary Diagonal Bracing — stud-by-stud & plate-by-plate (0.88..1.00)!
+            {/* 5.4 Interior Partition Walls & Temporary Diagonal Bracing — stud-by-stud & plate-by-plate (0.82..1.00)!
                 Order: bottom plates -> 8 individual partition studs -> door header & cripple -> top plates -> diagonal bracing */}
             {/* Bottom plates (indices 0..2) with acoustic & capillary-breaking EPDM sill gasket (Lyd- og fuktpakning, Byggforsk 524.215 / NS 8175!) */}
-            <BuildPieceSequence start={0.88} end={1.0} index={0} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={0} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-2.0, 0.0025, -2.45]} material={mats.svillMembran}>
                 <boxGeometry args={[0.106, 0.005, 2.5]} />
               </mesh>
@@ -527,7 +693,7 @@ export const FramingSteps: React.FC<Props> = ({
                 <boxGeometry args={[0.098, 0.048, 2.5]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.88} end={1.0} index={1} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={1} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-3.975, 0.0025, -1.2]} material={mats.svillMembran}>
                 <boxGeometry args={[1.25, 0.005, 0.106]} />
               </mesh>
@@ -535,7 +701,7 @@ export const FramingSteps: React.FC<Props> = ({
                 <boxGeometry args={[1.25, 0.048, 0.098]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.88} end={1.0} index={2} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={2} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-2.225, 0.0025, -1.2]} material={mats.svillMembran}>
                 <boxGeometry args={[0.45, 0.005, 0.106]} />
               </mesh>
@@ -545,7 +711,7 @@ export const FramingSteps: React.FC<Props> = ({
             </BuildPieceSequence>
             {/* 4 East partition studs (indices 3..6) */}
             {[-3.4, -2.8, -2.2, -1.6].map((z, si) => (
-              <BuildPieceSequence key={`iw-x-${z}`} start={0.88} end={1.0} index={3 + si} total={17} active={anim5} dropY={0.1}>
+              <BuildPieceSequence key={`iw-x-${z}`} start={0.82} end={1.0} index={3 + si} total={17} active={anim5} dropY={0.1}>
                 <mesh position={[-2.0, 1.25, z]} material={mats.spruceWood}>
                   <boxGeometry args={[0.098, 2.4, 0.048]} />
                 </mesh>
@@ -553,30 +719,30 @@ export const FramingSteps: React.FC<Props> = ({
             ))}
             {/* 4 South partition studs including door jamb studs at X = -3.35 & X = -2.45 (indices 7..10) */}
             {[-4.2, -3.6, -3.35, -2.45].map((x, si) => (
-              <BuildPieceSequence key={`iw-z-${x}`} start={0.88} end={1.0} index={7 + si} total={17} active={anim5} dropY={0.1}>
+              <BuildPieceSequence key={`iw-z-${x}`} start={0.82} end={1.0} index={7 + si} total={17} active={anim5} dropY={0.1}>
                 <mesh position={[x, 1.25, -1.2]} material={mats.spruceWood}>
                   <boxGeometry args={[0.048, 2.4, 0.098]} />
                 </mesh>
               </BuildPieceSequence>
             ))}
             {/* 48×98 door header (overdekning) & short cripple stud above bathroom doorway (indices 11..12) */}
-            <BuildPieceSequence start={0.88} end={1.0} index={11} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={11} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-2.9, 2.13, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[0.92, 0.098, 0.098]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.88} end={1.0} index={12} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={12} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-2.9, 2.31, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[0.048, 0.27, 0.098]} />
               </mesh>
             </BuildPieceSequence>
             {/* Top plates (indices 13..14) */}
-            <BuildPieceSequence start={0.88} end={1.0} index={13} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={13} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-2.0, 2.47, -2.45]} material={mats.spruceWood}>
                 <boxGeometry args={[0.098, 0.048, 2.5]} />
               </mesh>
             </BuildPieceSequence>
-            <BuildPieceSequence start={0.88} end={1.0} index={14} total={17} active={anim5} dropY={0.1}>
+            <BuildPieceSequence start={0.82} end={1.0} index={14} total={17} active={anim5} dropY={0.1}>
               <mesh position={[-3.3, 2.47, -1.2]} material={mats.spruceWood}>
                 <boxGeometry args={[2.6, 0.048, 0.098]} />
               </mesh>
@@ -584,12 +750,12 @@ export const FramingSteps: React.FC<Props> = ({
             {/* Front & West temporary diagonal bracing (indices 15..16) */}
             {step < 10 && (
               <>
-                <BuildPieceSequence start={0.88} end={1.0} index={15} total={17} active={anim5} dropY={0.1}>
+                <BuildPieceSequence start={0.82} end={1.0} index={15} total={17} active={anim5} dropY={0.1}>
                   <mesh position={[-3.2, 1.25, 3.68]} rotation={[0, 0, 0.72]} material={mats.spruceWood}>
                     <boxGeometry args={[2.85, 0.098, 0.023]} />
                   </mesh>
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.88} end={1.0} index={16} total={17} active={anim5} dropY={0.1}>
+                <BuildPieceSequence start={0.82} end={1.0} index={16} total={17} active={anim5} dropY={0.1}>
                   <mesh position={[-4.58, 1.25, 1.6]} rotation={[0.72, 0, 0]} material={mats.spruceWood}>
                     <boxGeometry args={[0.023, 0.098, 2.85]} />
                   </mesh>
@@ -602,7 +768,7 @@ export const FramingSteps: React.FC<Props> = ({
               { pos: [-3.75, 1.12, -3.73] as [number, number, number], size: [0.65, 0.148, 0.036] as [number, number, number] },
               { pos: [-4.63, 1.38, -2.18] as [number, number, number], size: [0.036, 0.148, 0.85] as [number, number, number] },
             ].map((spk, si) => (
-              <BuildPieceSequence key={`bath-spk-${si}`} start={0.9} end={1.0} index={si} total={3} active={anim5} dropY={0.08}>
+              <BuildPieceSequence key={`bath-spk-${si}`} start={0.88} end={1.0} index={si} total={3} active={anim5} dropY={0.08}>
                 <mesh position={spk.pos} material={mats.spruceWood} castShadow>
                   <boxGeometry args={spk.size} />
                 </mesh>
@@ -1173,15 +1339,17 @@ export const FramingSteps: React.FC<Props> = ({
                 Byggforsk 552.135 / TEK17 § 11-8 Chimney Roof-Truss Trimming (flanking trimmer box at X=0.86 & X=1.54 keeping >= 100 mm fire clearance)! */}
             {trussXs.map((tx, idx) => {
               const isChimneyTruss = Math.abs(tx - 1.2) < 0.05;
+              // Exact seamless handoff with MobileCraneInner: truss appears at the exact millimeter the crane seats it (u = 0.57..0.58 of its slice)!
+              const slice = 0.68 / trussXs.length;
+              const seatAt = idx * slice + slice * 0.57;
               return (
-                <BuildPieceSequence
+                <BuildPhaseWindow
                   key={`truss-${tx}`}
-                  start={0.0}
-                  end={0.68}
-                  index={idx}
-                  total={trussXs.length}
+                  start={seatAt}
+                  end={seatAt + 0.004}
                   active={anim8}
-                  dropY={0.38}
+                  style="drop"
+                  distance={0.015}
                 >
                   {isChimneyTruss ? (
                     <group position={[tx, 0, 0]}>
@@ -1263,7 +1431,7 @@ export const FramingSteps: React.FC<Props> = ({
                       )}
                     </group>
                   )}
-                </BuildPieceSequence>
+                </BuildPhaseWindow>
               );
             })}
 

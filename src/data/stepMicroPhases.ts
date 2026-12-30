@@ -34,10 +34,10 @@ export const HOUSE_STEP_MICRO_PHASES: Record<number, StepMicroPhase[]> = {
     { label: '3. M12×180 bolter + 50×50 skive', trade: 'Tømrer', start: 0.48, end: 1.0 },
   ],
   5: [
-    { label: '1. Ytterveggstendere cc 600', trade: 'Tømrer', start: 0.0, end: 0.48 },
-    { label: '2. Losholter & overdekninger', trade: 'Tømrer', start: 0.48, end: 0.72 },
-    { label: '3. Dobbel toppsvill 2×48×198', trade: 'Tømrer', start: 0.72, end: 0.88 },
-    { label: '4. Innervegger (bad/teknisk)', trade: 'Tømrer', start: 0.88, end: 1.0 },
+    { label: '1. L-hjørner & skråstøtter', trade: 'Tømrer', start: 0.0, end: 0.14 },
+    { label: '2. 1. toppsvill & stendere cc 600', trade: 'Tømrer', start: 0.14, end: 0.58 },
+    { label: '3. Utvekslinger & 2. toppsvill', trade: 'Tømrer', start: 0.58, end: 0.82 },
+    { label: '4. Innervegger & spikerslag', trade: 'Tømrer', start: 0.82, end: 1.0 },
   ],
   6: [
     { label: '1. Stålsøyler & HEB 200 bjelke', trade: 'Tømrer', start: 0.0, end: 0.24 },
@@ -56,10 +56,10 @@ export const HOUSE_STEP_MICRO_PHASES: Record<number, StepMicroPhase[]> = {
     { label: '3. Vindavstivning (diagonalbånd)', trade: 'Tømrer', start: 0.88, end: 1.0 },
   ],
   9: [
-    { label: '1. Diffusjonsåpent undertak & tape', trade: 'Tømrer', start: 0.0, end: 0.22 },
-    { label: '2. Sløyfer, takfotbeslag, fuglebånd & lekter', trade: 'Tømrer', start: 0.22, end: 0.52 },
-    { label: '3. Takstein (rad for rad), mønebånd & renner', trade: 'Tømrer', start: 0.52, end: 0.84 },
-    { label: '4. Snøfangere (§ 10-3), takstige & feiebro', trade: 'Snekker', start: 0.84, end: 1.0 },
+    { label: '1. Diffusjonsåpent undertak & tape', trade: 'Tømrer', start: 0.0, end: 0.14 },
+    { label: '2. Sløyfer, takfotbeslag & lekter', trade: 'Tømrer', start: 0.14, end: 0.36 },
+    { label: '3. Takstein (stein for stein) & møne', trade: 'Tømrer', start: 0.36, end: 0.88 },
+    { label: '4. Snøfangere (§ 10-3), takstige & feiebro', trade: 'Snekker', start: 0.88, end: 1.0 },
   ],
   10: [
     { label: '1. 9 mm GU-X vindsperre & tape', trade: 'Tømrer', start: 0.0, end: 0.34 },

@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
 import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
+import { liveBuildSync } from '../constructionSync';
 
 // Shared GPU geometries for repeated foundation blocks, boards, strips, rebar mesh, spacer chairs, Ø8 stirrups & batter boards
 const SHARED_FOUNDATION_GEOMS = {
@@ -126,6 +128,98 @@ interface Props {
   highlightNewOnly: boolean;
   workersEnabled?: boolean;
 }
+
+const WET_SLAB_WAVE_MAT = new THREE.MeshStandardMaterial({
+  color: '#646d78',
+  roughness: 0.2,
+  metalness: 0.1,
+  transparent: true,
+  opacity: 0.88,
+});
+
+/**
+ * Continuous Flowing Wet B30 Concrete Pour Front (Back Z=-3.87 -> Front Z=+3.87) synced 1:1 with the Concrete Pump Truck!
+ */
+const ContinuousConcreteSlabPour: React.FC<{
+  active: boolean;
+  slabMat: THREE.Material;
+  mats: HouseMaterialBank;
+}> = ({ active, slabMat, mats }) => {
+  const slabGroupRef = useRef<THREE.Group | null>(null);
+  const waveRef = useRef<THREE.Mesh | null>(null);
+
+  useFrame(() => {
+    const g = slabGroupRef.current;
+    if (!g) return;
+    if (!active) {
+      g.visible = true;
+      g.scale.set(1, 1, 1);
+      if (waveRef.current) waveRef.current.visible = false;
+      return;
+    }
+    const p = liveBuildSync.stepProgress;
+    if (p <= 0.78) {
+      g.visible = false;
+      if (waveRef.current) waveRef.current.visible = false;
+      return;
+    }
+    g.visible = true;
+    const t = Math.min(1, (p - 0.78) / 0.21);
+    const smooth = t * t * (3 - 2 * t);
+    g.scale.set(1, 1, Math.max(0.015, smooth));
+    if (waveRef.current) {
+      waveRef.current.visible = t < 0.985;
+      waveRef.current.position.z = -3.87 + smooth * 7.74;
+    }
+  });
+
+  return (
+    <group name="concrete-slab">
+      {/* Unrolls continuously from North/Back edge (Z = -3.87) toward South/Front edge (Z = +3.87) */}
+      <group ref={slabGroupRef} position={[0, 0, -3.87]}>
+        <group position={[0, 0, 3.87]}>
+          <mesh position={[0, -0.05, 0]} material={slabMat} castShadow receiveShadow>
+            <boxGeometry args={[9.64, 0.1, 7.74]} />
+          </mesh>
+          {/* Continuous 8 mm compressible perimeter expansion strip (Kantisolasjon, Byggforsk 522.111!) */}
+          <mesh position={[0, -0.04, -3.842]} material={mats.epsFoam}>
+            <boxGeometry args={[9.6, 0.115, 0.012]} />
+          </mesh>
+          <mesh position={[0, -0.04, 3.842]} material={mats.epsFoam}>
+            <boxGeometry args={[9.6, 0.115, 0.012]} />
+          </mesh>
+          <mesh position={[4.792, -0.04, 0]} material={mats.epsFoam}>
+            <boxGeometry args={[0.012, 0.115, 7.68]} />
+          </mesh>
+          <mesh position={[-4.792, -0.04, 0]} material={mats.epsFoam}>
+            <boxGeometry args={[0.012, 0.115, 7.68]} />
+          </mesh>
+          {/* 250 mm Perimeter Edge Beams */}
+          <mesh position={[0, -0.22, -3.68]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[9.58, 0.25, 0.34]} />
+          </mesh>
+          <mesh position={[0, -0.22, 3.68]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[9.58, 0.25, 0.34]} />
+          </mesh>
+          <mesh position={[4.62, -0.22, 0]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[0.34, 0.25, 7.05]} />
+          </mesh>
+          <mesh position={[-4.62, -0.22, 0]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[0.34, 0.25, 7.05]} />
+          </mesh>
+          {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column */}
+          <mesh position={[-0.2, -0.175, 0]} material={slabMat} receiveShadow>
+            <boxGeometry args={[0.96, 0.15, 0.96]} />
+          </mesh>
+        </group>
+      </group>
+      {/* Glossy wet advancing concrete wave front rolling over rebar & PEX pipes during active pour */}
+      <mesh ref={waveRef} position={[0, -0.025, -3.87]} rotation={[0, 0, Math.PI / 2]} material={WET_SLAB_WAVE_MAT} visible={false}>
+        <cylinderGeometry args={[0.055, 0.055, 9.56, 12]} />
+      </mesh>
+    </group>
+  );
+};
 
 export const FoundationSteps: React.FC<Props> = ({
   step,
@@ -780,53 +874,13 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </group>
 
-            {/* 3.4 Poured 100 mm Concrete Slab B30 poured & troweled in 6 sequential strips (Back Z=-3.87 -> Front Z=+3.87) + Kantisolasjon + Edge Beams + Center Footing Vot */}
+            {/* 3.4 Poured 100 mm Concrete Slab B30 flowing continuously from Back (Z=-3.87) to Front (Z=+3.87) synced with Concrete Pump Truck! */}
             {showSlab && (
-              <group name="concrete-slab">
-                {Array.from({ length: 6 }, (_, i) => {
-                  const sz = Number((-3.87 + (i + 0.5) * 1.29).toFixed(4));
-                  const ez = Number((-3.525 + (i + 0.5) * 1.175).toFixed(4));
-                  const slabMat = concreteOpacity < 1 ? mats.concreteTranslucent : mats.concrete;
-                  return (
-                    <BuildPieceSequence key={`slab-pour-${i}`} start={0.78} end={1.0} index={i} total={6} active={anim3} dropY={0.04}>
-                      {/* Main B30 slab pour strip */}
-                      <mesh position={[0, -0.05, sz]} geometry={SHARED_FOUNDATION_GEOMS.slabPourStrip} material={slabMat} castShadow receiveShadow />
-                      {/* Continuous 8 mm compressible perimeter expansion strip (Kantisolasjon, Byggforsk 522.111!) */}
-                      {i === 0 && (
-                        <mesh position={[0, -0.04, -3.842]} material={mats.epsFoam}>
-                          <boxGeometry args={[9.6, 0.115, 0.012]} />
-                        </mesh>
-                      )}
-                      {i === 5 && (
-                        <mesh position={[0, -0.04, 3.842]} material={mats.epsFoam}>
-                          <boxGeometry args={[9.6, 0.115, 0.012]} />
-                        </mesh>
-                      )}
-                      <mesh position={[4.792, -0.04, sz]} geometry={SHARED_FOUNDATION_GEOMS.slabKantisolasjonEW} material={mats.epsFoam} />
-                      <mesh position={[-4.792, -0.04, sz]} geometry={SHARED_FOUNDATION_GEOMS.slabKantisolasjonEW} material={mats.epsFoam} />
-                      {/* 250 mm Perimeter Edge Beams */}
-                      {i === 0 && (
-                        <mesh position={[0, -0.22, -3.68]} material={mats.concrete} receiveShadow>
-                          <boxGeometry args={[9.58, 0.25, 0.34]} />
-                        </mesh>
-                      )}
-                      {i === 5 && (
-                        <mesh position={[0, -0.22, 3.68]} material={mats.concrete} receiveShadow>
-                          <boxGeometry args={[9.58, 0.25, 0.34]} />
-                        </mesh>
-                      )}
-                      <mesh position={[4.62, -0.22, ez]} geometry={SHARED_FOUNDATION_GEOMS.edgeBeamEW} material={mats.concrete} receiveShadow />
-                      <mesh position={[-4.62, -0.22, ez]} geometry={SHARED_FOUNDATION_GEOMS.edgeBeamEW} material={mats.concrete} receiveShadow />
-                      {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column at X = -0.2, Z = 0 */}
-                      {i === 3 && (
-                        <mesh position={[-0.2, -0.175, 0]} material={slabMat} receiveShadow>
-                          <boxGeometry args={[0.96, 0.15, 0.96]} />
-                        </mesh>
-                      )}
-                    </BuildPieceSequence>
-                  );
-                })}
-              </group>
+              <ContinuousConcreteSlabPour
+                active={anim3}
+                slabMat={concreteOpacity < 1 ? mats.concreteTranslucent : mats.concrete}
+                mats={mats}
+              />
             )}
           </group>
         </StepGroup>
