@@ -298,7 +298,7 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
   const bitRef = useRef<THREE.Mesh | null>(null);
   useFrame((_, dt) => {
     if (bitRef.current && activeSpin) {
-      bitRef.current.rotation.y += dt * 32;
+      bitRef.current.rotation.y += Math.min(dt, 0.05) * 32;
     }
   });
 
@@ -464,6 +464,11 @@ const WorkParticles3D: React.FC<{
   useFrame((state) => {
     const inst = instRef.current;
     if (!inst) return;
+    if (!shouldEmit) {
+      if (inst.visible) inst.visible = false;
+      return;
+    }
+    if (!inst.visible) inst.visible = true;
     const tBase = state.clock.elapsedTime;
     const cp = contactLocalRef.current;
     const hasContact = cp.lengthSq() > 0.001;
@@ -472,19 +477,15 @@ const WorkParticles3D: React.FC<{
     const originZ = hasContact ? cp.z : 0.46;
 
     for (let i = 0; i < COUNT; i++) {
-      if (!shouldEmit) {
-        dummy.scale.set(0, 0, 0);
-      } else {
-        const s = seeds[i];
-        const age = (tBase * 1.45 + s.phase) % 0.8;
-        const px = originX + s.vx * age * 0.65;
-        const py = originY + s.vy * age * 0.7 - 1.9 * age * age;
-        const pz = originZ + s.vz * age * 0.5;
-        const fade = Math.max(0, 1 - age / 0.8);
-        dummy.position.set(px, Math.max(0.03, py), pz);
-        dummy.scale.setScalar(0.022 * fade);
-        dummy.rotation.set(age * 6, age * 8, 0);
-      }
+      const s = seeds[i];
+      const age = (tBase * 1.45 + s.phase) % 0.8;
+      const px = originX + s.vx * age * 0.65;
+      const py = originY + s.vy * age * 0.7 - 1.9 * age * age;
+      const pz = originZ + s.vz * age * 0.5;
+      const fade = Math.max(0, 1 - age / 0.8);
+      dummy.position.set(px, Math.max(0.03, py), pz);
+      dummy.scale.setScalar(0.022 * fade);
+      dummy.rotation.set(age * 6, age * 8, 0);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
     }
@@ -514,6 +515,10 @@ const _vNext = new THREE.Vector3();
 const _vTarget = new THREE.Vector3();
 const _vGoal = new THREE.Vector3();
 const _vDelta = new THREE.Vector3();
+
+// Global live worker registry so NO two workers can EVER clip or walk through each other in ANY step!
+const LIVE_WORKER_POSITIONS = new Map<string, THREE.Vector3>();
+const WORKER_MIN_SEPARATION = 0.78; // 78 cm shoulder-to-shoulder personal space
 
 export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   assignment,
@@ -547,6 +552,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   const rightKneeRef = useRef<THREE.Group | null>(null);
   const plumbobRef = useRef<THREE.Mesh | null>(null);
   const contactRingRef = useRef<THREE.Mesh | null>(null);
+  const trestleRef = useRef<THREE.Group | null>(null);
   const contactLocalRef = useRef<THREE.Vector3>(new THREE.Vector3());
 
   const houseTrack = useMemo(
@@ -567,6 +573,15 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
     lastProgressUi: 0,
     popTimer: 0,
   });
+
+  const workerRegistryKey = `${assignment.id}-${indexOffset}`;
+  useEffect(() => {
+    const pos = wpState.current.pos.clone();
+    LIVE_WORKER_POSITIONS.set(workerRegistryKey, pos);
+    return () => {
+      LIVE_WORKER_POSITIONS.delete(workerRegistryKey);
+    };
+  }, [workerRegistryKey]);
 
   const [hudState, setHudState] = useState({
     taskIdx: 0,
@@ -604,6 +619,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       liveBuildSync.installedCount = 0;
       liveBuildSync.activePieceProgress = 0;
     }
+    LIVE_WORKER_POSITIONS.get(workerRegistryKey)?.copy(wpState.current.pos);
   }
 
   const workDuration = 2.6; // snappy, realistic Sims pacing per piece!
@@ -678,12 +694,23 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks,
       // and NEVER cut straight through interior or exterior walls!
       const activeStep = houseStep ?? 1;
+      const isTrestleSeg = seg.standPos[1] > 0.35 && seg.standPos[1] < 1.35;
+      const prevIsTrestle = prevSeg.standPos[1] > 0.35 && prevSeg.standPos[1] < 1.35;
+      const floorStartPos: [number, number, number] = prevIsTrestle
+        ? [prevSeg.standPos[0], 0.0, prevSeg.standPos[2]]
+        : prevSeg.standPos;
+      const floorEndPos: [number, number, number] = isTrestleSeg
+        ? [seg.standPos[0], 0.0, seg.standPos[2]]
+        : seg.standPos;
 
       if (seg.carry !== 'none' && !isElevationChange) {
-        const pickupPos = getMaterialPickupPos(activeStep, seg.carry, seg.standPos);
+        const rawPickup = getMaterialPickupPos(activeStep, seg.carry, floorEndPos);
+        const pickupPos: [number, number, number] = isTrestleSeg
+          ? [rawPickup[0], 0.0, rawPickup[2]]
+          : rawPickup;
         const distPrevToPickup = Math.hypot(
-          prevSeg.standPos[0] - pickupPos[0],
-          prevSeg.standPos[2] - pickupPos[2]
+          floorStartPos[0] - pickupPos[0],
+          floorStartPos[2] - pickupPos[2]
         );
         const skipBeat0 = distPrevToPickup <= 0.4;
         const fetchEnd = skipBeat0 ? 0 : 0.18;
@@ -691,13 +718,17 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         const placeEnd = 0.58;
 
         if (!isIdle && !skipBeat0 && localT < fetchEnd) {
-          // Beat 0 (0..18%): walk empty-handed to material stack/pallet
+          // Beat 0 (0..18%): step DOWN off trestle onto floor (Y = 0) & walk empty-handed to material stack!
           isWalking = true;
           isFetching = true;
           const walkFrac = Math.min(1, localT / fetchEnd);
           const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(prevSeg.standPos, pickupPos, activeStep);
+          const safePath = computeWallSafePath(floorStartPos, pickupPos, activeStep);
           const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (prevIsTrestle && walkFrac < 0.18) {
+            const stepDown = walkFrac / 0.18;
+            _vTarget.y = prevSeg.standPos[1] * (1 - stepDown);
+          }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
           }
@@ -705,13 +736,16 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           currentAction = seg.action;
           currentCarry = 'none';
         } else if (!isIdle && localT < carryEnd) {
-          // Beat 1 (18..44%): carry 3D material in both hands from stack to build slot
+          // Beat 1 (18..44%): carry 3D material ON THE FLOOR (Y = 0) from stack to base of stationary trestle, then step UP!
           isWalking = true;
           const carrySpan = Math.max(0.01, carryEnd - fetchEnd);
           const walkFrac = Math.min(1, Math.max(0, (localT - fetchEnd) / carrySpan));
           const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(pickupPos, seg.standPos, activeStep);
+          const safePath = computeWallSafePath(pickupPos, floorEndPos, activeStep);
           const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (isTrestleSeg) {
+            _vTarget.y = walkFrac > 0.84 ? seg.standPos[1] * ((walkFrac - 0.84) / 0.16) : 0.0;
+          }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
           }
@@ -729,11 +763,9 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           currentPose = isStepFinished ? 'stand' : seg.pose;
           currentAction = seg.action;
           if (!isIdle && localT < placeEnd) {
-            // Beat 2 (44..58%): place & steady piece into its exact slot
             isPlacing = true;
             currentCarry = localT < 0.49 ? seg.carry : 'none';
           } else {
-            // Beat 3 (58..100%): piece 100% seated -> actively drill/hammer/trowel/roll!
             isPlacing = false;
             currentCarry = 'none';
           }
@@ -744,8 +776,11 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           isWalking = true;
           const walkFrac = Math.min(1, localT / directMoveEnd);
           const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(prevSeg.standPos, seg.standPos, activeStep);
+          const safePath = computeWallSafePath(floorStartPos, floorEndPos, activeStep);
           const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
+          if (isTrestleSeg) {
+            _vTarget.y = walkFrac > 0.84 ? seg.standPos[1] * ((walkFrac - 0.84) / 0.16) : 0.0;
+          }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
           }
@@ -769,6 +804,17 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
             isPlacing = false;
             currentCarry = 'none';
           }
+        }
+      }
+
+      // Park the aluminum carpenter work trestle STATIONARY on the floor (Y = 0) at seg.standPos (NEVER moving with the worker!)
+      if (trestleRef.current) {
+        trestleRef.current.visible = isTrestleSeg;
+        if (isTrestleSeg) {
+          trestleRef.current.position.set(seg.standPos[0], 0, seg.standPos[2]);
+          const tdx = seg.workPos[0] - seg.standPos[0];
+          const tdz = seg.workPos[2] - seg.standPos[2];
+          trestleRef.current.rotation.y = Math.hypot(tdx, tdz) > 0.03 ? Math.atan2(tdx, tdz) : 0;
         }
       }
 
@@ -834,8 +880,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         : seg.label;
       const pct = isStepFinished ? 100 : Math.round(localT * 100);
 
-      const trestleH =
-        st.pos.y > 0.35 && st.pos.y < 1.35 ? Number(st.pos.y.toFixed(2)) : 0;
+      const trestleH = isTrestleSeg ? Number(seg.standPos[1].toFixed(2)) : 0;
       const curHud = hudRef.current;
 
       if (
@@ -866,6 +911,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         }));
       }
     } else if (isStepFinished || isPaused) {
+      if (trestleRef.current) trestleRef.current.visible = false;
       const overrideMsg = isStepFinished
         ? '✓ Steg ferdig — klar for kontroll'
         : `⏸ Pauset · ${activePhase?.label ?? ''}`;
@@ -962,6 +1008,39 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         st.yaw += diff * Math.min(1, dt * 10);
       }
     }
+
+    // Global worker-to-worker collision avoidance: smoothly sidestep if within 0.78 m of any other worker on the same floor!
+    let sepX = 0;
+    let sepZ = 0;
+    LIVE_WORKER_POSITIONS.forEach((otherPos, otherKey) => {
+      if (otherKey === workerRegistryKey) return;
+      if (Math.abs(otherPos.y - st.pos.y) > 1.25) return;
+      const dx = st.pos.x - otherPos.x;
+      const dz = st.pos.z - otherPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < WORKER_MIN_SEPARATION) {
+        const overlap = WORKER_MIN_SEPARATION - d;
+        if (d > 0.005) {
+          sepX += (dx / d) * overlap * 0.65;
+          sepZ += (dz / d) * overlap * 0.65;
+        } else {
+          // Deterministic tie-breaker if two workers overlap identically
+          const ang = indexOffset * 2.094 + 0.4;
+          sepX += Math.cos(ang) * overlap * 0.65;
+          sepZ += Math.sin(ang) * overlap * 0.65;
+        }
+      }
+    });
+    if (sepX !== 0 || sepZ !== 0) {
+      st.pos.x += sepX;
+      st.pos.z += sepZ;
+      // Re-clamp against active walls so worker-to-worker separation can NEVER push a worker into a wall!
+      if (typeof houseStep === 'number') {
+        clampOutOfWalls(st.pos, houseStep);
+      }
+    }
+    const regPos = LIVE_WORKER_POSITIONS.get(workerRegistryKey);
+    if (regPos) regPos.copy(st.pos);
 
     rootRef.current.position.copy(st.pos);
     rootRef.current.rotation.y = st.yaw;
@@ -1397,31 +1476,6 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         proceduralBody
       )}
 
-      {/* Mobile Norwegian Aluminum Carpenter Work Trestle (Arbeidsbukk) whenever working at 0.78–0.96 m height! */}
-      {hudState.trestleHeight > 0.3 && (
-        <group name="carpenter-work-trestle" position={[0, -hudState.trestleHeight, 0]}>
-          {/* Anti-slip wooden/alu work platform directly under boots */}
-          <mesh position={[0, hudState.trestleHeight - 0.025, 0]} material={TOOL_MATS.trestleDeck} castShadow receiveShadow>
-            <boxGeometry args={[0.92, 0.05, 0.44]} />
-          </mesh>
-          {/* Yellow HMS edge stripe */}
-          <mesh position={[0, hudState.trestleHeight - 0.025, 0.224]} material={TOOL_MATS.trestleStripe}>
-            <boxGeometry args={[0.92, 0.036, 0.01]} />
-          </mesh>
-          {/* 4 splayed aluminum trestle legs reaching cleanly down to concrete floor (Y=0) */}
-          {[
-            [-0.42, -0.18],
-            [0.42, -0.18],
-            [-0.42, 0.18],
-            [0.42, 0.18],
-          ].map(([lx, lz], i) => (
-            <mesh key={i} position={[lx, hudState.trestleHeight / 2 - 0.02, lz]} material={TOOL_MATS.trestleLeg} castShadow>
-              <boxGeometry args={[0.035, hudState.trestleHeight, 0.035]} />
-            </mesh>
-          ))}
-        </group>
-      )}
-
       {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets (ONLY emits at exact joint contact point during Beat 3!) */}
       <WorkParticles3D
         action={hudState.activeAction}
@@ -1482,6 +1536,30 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           </div>
         </Html>
       )}
+      </group>
+
+      {/* Stationary World-Space Aluminum Carpenter Work Trestle (Arbeidsbukk) parked solidly on floor at seg.standPos — NEVER rides around with the worker! */}
+      <group ref={trestleRef} name="carpenter-work-trestle" visible={false}>
+        {hudState.trestleHeight > 0.3 && (
+          <>
+            <mesh position={[0, hudState.trestleHeight - 0.025, 0]} material={TOOL_MATS.trestleDeck} castShadow receiveShadow>
+              <boxGeometry args={[0.92, 0.05, 0.44]} />
+            </mesh>
+            <mesh position={[0, hudState.trestleHeight - 0.025, 0.224]} material={TOOL_MATS.trestleStripe}>
+              <boxGeometry args={[0.92, 0.036, 0.01]} />
+            </mesh>
+            {[
+              [-0.42, -0.18],
+              [0.42, -0.18],
+              [-0.42, 0.18],
+              [0.42, 0.18],
+            ].map(([lx, lz], i) => (
+              <mesh key={i} position={[lx, hudState.trestleHeight / 2 - 0.02, lz]} material={TOOL_MATS.trestleLeg} castShadow>
+                <boxGeometry args={[0.035, hudState.trestleHeight, 0.035]} />
+              </mesh>
+            ))}
+          </>
+        )}
       </group>
     </>
   );

@@ -19,22 +19,24 @@ const SHARED_FOUNDATION_GEOMS = {
   drainCornerElbow: new THREE.SphereGeometry(0.068, 10, 10),
   riserCap: new THREE.CylinderGeometry(0.058, 0.058, 0.024, 12),
   pukkStrip: new THREE.BoxGeometry(1.8, 0.2, 9.0),
-  // Step 2: 28 L-element ringmur blocks, 12 EPS boards, 12 XPS frost boards, 3 radon strips + tapes + collars
+  // Step 2: 28 L-element ringmur blocks, 100 mm bunnisolasjon, 2-layer EPS (200 mm + 50 mm), 12 XPS frost boards, 3 radon strips + tapes + collars
   ringmurBlockFB: new THREE.BoxGeometry(1.227, 0.45, 0.14),
   ringmurBlockEW: new THREE.BoxGeometry(0.14, 0.45, 1.275),
-  epsBoard: new THREE.BoxGeometry(2.2775, 0.24, 2.3733),
+  epsBottomBoard: new THREE.BoxGeometry(2.22, 0.1, 2.33),
+  epsLayer1Board: new THREE.BoxGeometry(2.22, 0.2, 2.33),
+  epsLayer2Board: new THREE.BoxGeometry(2.22, 0.047, 2.33),
   frostWingFB: new THREE.BoxGeometry(4.94, 0.06, 0.72),
   frostWingEW: new THREE.BoxGeometry(0.72, 0.06, 3.98),
   frostCornerPad: new THREE.BoxGeometry(1.08, 0.095, 1.08),
   radonStrip: new THREE.PlaneGeometry(3.32, 7.64),
-  radonUpstandFB: new THREE.PlaneGeometry(3.32, 0.13),
-  radonUpstandEW: new THREE.PlaneGeometry(7.68, 0.13),
+  radonUpstandFB: new THREE.PlaneGeometry(3.32, 0.14),
+  radonUpstandEW: new THREE.PlaneGeometry(7.68, 0.14),
   radonTape: new THREE.BoxGeometry(0.07, 0.004, 7.22),
   radonCollar: new THREE.CylinderGeometry(0.12, 0.145, 0.016, 14),
   // Step 3: Perimeter rebar stirrups, point-footing bars, K131 mesh mats, chairs, PEX runs, B30 pour strips
   k131MatX: new THREE.BoxGeometry(0.01, 0.01, 3.7),
   k131MatZ: new THREE.BoxGeometry(3.2, 0.01, 0.01),
-  rebarChair: new THREE.CylinderGeometry(0.018, 0.032, 0.065, 8),
+  rebarChair: new THREE.CylinderGeometry(0.018, 0.032, 0.04, 8),
   stirrupV: new THREE.BoxGeometry(0.01, 0.17, 0.01),
   stirrupH: new THREE.BoxGeometry(0.01, 0.01, 0.16),
   footingBarX: new THREE.CylinderGeometry(0.012, 0.012, 0.86, 8),
@@ -72,22 +74,35 @@ const RINGMUR_BLOCKS: { pos: [number, number, number]; isEW: boolean }[] = [
   })),
 ];
 
-// Precomputed 12 staggered EPS Markisolasjon boards (4 × 3 grid with 10 mm visible joints)
-const EPS_BOARDS: [number, number, number][] = (() => {
+// Precomputed 12 staggered EPS Markisolasjon boards (4 × 3 grid inside edge beams, 0 mm air gaps!)
+// Layer 0 (100 mm bunnisolasjon, Y = -0.45..-0.35), Layer 1 (200 mm EPS, Y = -0.35..-0.15), Layer 2 (50 mm EPS over radon, Y = -0.147..-0.10)
+const buildEpsGrid = (y: number, staggerOffset: boolean): [number, number, number][] => {
   const boards: [number, number, number][] = [];
-  const pitchX = 9.15 / 4;
-  const pitchZ = 7.15 / 3;
+  const pitchX = 8.92 / 4;
+  const pitchZ = 7.02 / 3;
   for (let r = 0; r < 3; r++) {
-    const z = Number((-7.15 / 2 + (r + 0.5) * pitchZ).toFixed(4));
+    const z = Number((-7.02 / 2 + (r + 0.5) * pitchZ).toFixed(4));
     for (let c = 0; c < 4; c++) {
-      // Serpentine order across rows for natural staggered worker placement
-      const col = r % 2 === 0 ? c : 3 - c;
-      const x = Number((-9.15 / 2 + (col + 0.5) * pitchX).toFixed(4));
-      boards.push([x, -0.26, z]);
+      // Serpentine order across rows; staggerOffset reverses serpentine phase for authentic forband
+      const reverse = staggerOffset ? r % 2 === 0 : r % 2 === 1;
+      const col = reverse ? 3 - c : c;
+      const x = Number((-8.92 / 2 + (col + 0.5) * pitchX).toFixed(4));
+      boards.push([x, y, z]);
     }
   }
   return boards;
-})();
+};
+const EPS_BOTTOM_BOARDS = buildEpsGrid(-0.4, false);
+const EPS_LAYER1_BOARDS = buildEpsGrid(-0.25, true);
+const EPS_LAYER2_BOARDS = buildEpsGrid(-0.1235, false);
+
+// 100 mm Perimeter Bunnisolasjon directly under kantbjelken (Y = -0.45..-0.35, resting flush on pukk!)
+const EDGE_BEAM_BUNNISOLASJON: { pos: [number, number, number]; size: [number, number, number] }[] = [
+  { pos: [0, -0.4, -3.68], size: [9.6, 0.1, 0.34] },
+  { pos: [0, -0.4, 3.68], size: [9.6, 0.1, 0.34] },
+  { pos: [4.62, -0.4, 0], size: [0.34, 0.1, 7.02] },
+  { pos: [-4.62, -0.4, 0], size: [0.34, 0.1, 7.02] },
+];
 
 // Precomputed 12 XPS frost protection boards (8 perimeter wing boards + 4 double-thickness corner pads)
 const FROST_BOARDS: { pos: [number, number, number]; kind: 'fb' | 'ew' | 'corner' }[] = [
@@ -120,6 +135,332 @@ const K131_MAT_WIRE_Z = [-1.575, -1.125, -0.675, -0.225, 0.225, 0.675, 1.125, 1.
 const GEO_STRIP_CENTERS = [-4.12, -1.373, 1.373, 4.12];
 const PUKK_STRIP_CENTERS = [-4.5, -2.7, -0.9, 0.9, 2.7, 4.5];
 const RADON_STRIP_CENTERS = [-3.12, 0, 3.12];
+
+const CARDBOARD_CORE_MAT = new THREE.MeshStandardMaterial({ color: '#9c7853', roughness: 0.88 });
+
+/**
+ * Physically realistic Geotextile / Fiberduk (klasse N2/N3, Byggforsk 514.221) unrolling:
+ * 4 overlapping 2.96 m strips unrolled slowly ONE-BY-ONE from North (Z = -4.7) -> South (Z = +4.7),
+ * with a live rotating 3D cylindrical fabric roll that physically shrinks in diameter down to its cardboard core
+ * as it rolls across the dirt bed, followed by folding up the 220 mm perimeter side-wall upstands!
+ */
+const RealisticGeotextileUnroll: React.FC<{
+  start: number;
+  end: number;
+  active: boolean;
+  mats: HouseMaterialBank;
+}> = ({ start, end, active, mats }) => {
+  const sheetRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const upstandRefs = useRef<(THREE.Group | null)[]>([]);
+  const rollGroupRef = useRef<THREE.Group | null>(null);
+  const rollFabricRef = useRef<THREE.Mesh | null>(null);
+  const rollCoreRef = useRef<THREE.Mesh | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
+
+  const stripLen = 9.4;
+  const startZ = -stripLen / 2;
+
+  useFrame(() => {
+    if (!active) {
+      if (wasActiveRef.current) {
+        GEO_STRIP_CENTERS.forEach((gx, i) => {
+          const sh = sheetRefs.current[i];
+          if (sh) {
+            sh.visible = true;
+            sh.position.set(gx, -0.655 + i * 0.0015, 0);
+            sh.scale.set(1, 1, 1);
+          }
+          const up = upstandRefs.current[i];
+          if (up) up.visible = true;
+        });
+        if (rollGroupRef.current) rollGroupRef.current.visible = false;
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
+      return;
+    }
+
+    wasActiveRef.current = true;
+    const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
+    const span = Math.max(0.01, end - start);
+    const perStrip = span / GEO_STRIP_CENTERS.length;
+    let activeRollShown = false;
+
+    for (let i = 0; i < GEO_STRIP_CENTERS.length; i++) {
+      const gx = GEO_STRIP_CENTERS[i];
+      const sStart = start + i * perStrip;
+      const f = THREE.MathUtils.clamp((p - sStart) / perStrip, 0, 1);
+      const sh = sheetRefs.current[i];
+      const up = upstandRefs.current[i];
+
+      if (sh) {
+        if (f <= 0.002) {
+          sh.visible = false;
+        } else {
+          sh.visible = true;
+          const lenNow = Math.max(0.02, f * stripLen);
+          sh.position.set(gx, -0.655 + i * 0.0015, startZ + lenNow / 2);
+          // PlaneGeometry(2.96, 9.4) rotated -PI/2 around X -> local Y maps to world -Z!
+          sh.scale.set(1, Math.max(0.002, f), 1);
+        }
+      }
+      if (up) {
+        up.visible = f >= 0.96;
+      }
+
+      if (f > 0.005 && f < 0.992 && rollGroupRef.current && rollFabricRef.current && rollCoreRef.current) {
+        activeRollShown = true;
+        const radius = 0.045 + (1 - f) * 0.115; // Shrinks from Ø 32 cm full roll -> Ø 9 cm core!
+        const rollZ = startZ + f * stripLen;
+        const spinAngle = (f * stripLen) / 0.11;
+        rollGroupRef.current.visible = true;
+        rollGroupRef.current.position.set(gx, -0.655 + i * 0.0015 + radius, rollZ);
+        rollGroupRef.current.rotation.set(spinAngle, 0, 0);
+        const fabricScale = radius / 0.16;
+        rollFabricRef.current.scale.set(fabricScale, 1, fabricScale);
+      }
+    }
+
+    if (!activeRollShown && rollGroupRef.current) {
+      rollGroupRef.current.visible = false;
+    }
+  });
+
+  return (
+    <group name="realistic-geotextile-unroll">
+      {GEO_STRIP_CENTERS.map((gx, i) => (
+        <React.Fragment key={`geo-strip-${i}`}>
+          <mesh
+            ref={(el) => {
+              sheetRefs.current[i] = el;
+            }}
+            position={[gx, -0.655 + i * 0.0015, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={SHARED_FOUNDATION_GEOMS.geoStrip}
+            material={mats.geotextile}
+            visible={!active}
+            receiveShadow
+          />
+          <group
+            ref={(el) => {
+              upstandRefs.current[i] = el;
+            }}
+            visible={!active}
+          >
+            <mesh position={[gx, -0.545, 4.68]} geometry={SHARED_FOUNDATION_GEOMS.geoUpstandFB} material={mats.geotextile} />
+            <mesh position={[gx, -0.545, -4.68]} geometry={SHARED_FOUNDATION_GEOMS.geoUpstandFB} material={mats.geotextile} />
+            {i === 0 && (
+              <mesh
+                position={[-5.58, -0.545, 0]}
+                rotation={[0, Math.PI / 2, 0]}
+                geometry={SHARED_FOUNDATION_GEOMS.geoUpstandEW}
+                material={mats.geotextile}
+              />
+            )}
+            {i === 3 && (
+              <mesh
+                position={[5.58, -0.545, 0]}
+                rotation={[0, Math.PI / 2, 0]}
+                geometry={SHARED_FOUNDATION_GEOMS.geoUpstandEW}
+                material={mats.geotextile}
+              />
+            )}
+          </group>
+        </React.Fragment>
+      ))}
+      {/* Live Rotating & Shrinking 3D Geotextile Cylinder Roll + Cardboard Core */}
+      <group ref={rollGroupRef} visible={false}>
+        <mesh ref={rollFabricRef} rotation={[0, 0, Math.PI / 2]} material={mats.geotextile} castShadow>
+          <cylinderGeometry args={[0.16, 0.16, 2.96, 18]} />
+        </mesh>
+        <mesh ref={rollCoreRef} rotation={[0, 0, Math.PI / 2]} material={CARDBOARD_CORE_MAT}>
+          <cylinderGeometry args={[0.042, 0.042, 3.08, 12]} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
+
+const PEX_TIE_MAT = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.65 });
+const PEX_TIE_GEOM = new THREE.BoxGeometry(0.044, 0.03, 0.016);
+
+/**
+ * Physically realistic hydronic PEX-a floor heating uncoiling (Byggforsk 552.104 / TEK17 § 14-4):
+ * - Slowly uncoils each serpentine PEX run continuously along Z (alternating North->South & South->North!)
+ * - Clicks black plastic cable ties (plaststrips) onto the K131 mesh every ~0.9 m as the pipe advances
+ * - Displays a live rotating red PEX coil on a decoiler stand (avhaspler) right beside the plumber while laying!
+ */
+const RealisticPexLoopInstaller: React.FC<{
+  pexLoops: { pos: [number, number, number]; lenZ: number; isLong: boolean }[];
+  start: number;
+  end: number;
+  active: boolean;
+  mats: HouseMaterialBank;
+}> = ({ pexLoops, start, end, active, mats }) => {
+  const runRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const turnRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const tiesRef = useRef<THREE.InstancedMesh | null>(null);
+  const decoilerRef = useRef<THREE.Group | null>(null);
+  const coilRef = useRef<THREE.Mesh | null>(null);
+  const wasActiveRef = useRef(true);
+  const lastProgressRef = useRef(-1);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  const tiesPerRun = 6;
+  const totalTies = pexLoops.length * tiesPerRun;
+
+  useFrame(() => {
+    const tiesInst = tiesRef.current;
+    if (!active) {
+      if (wasActiveRef.current) {
+        pexLoops.forEach((seg, idx) => {
+          const r = runRefs.current[idx];
+          if (r) {
+            r.visible = true;
+            r.position.set(seg.pos[0], seg.pos[1], seg.pos[2]);
+            r.scale.set(1, 1, 1);
+          }
+          const tr = turnRefs.current[idx];
+          if (tr) tr.visible = true;
+        });
+        if (tiesInst) {
+          let tid = 0;
+          pexLoops.forEach((seg, idx) => {
+            const dir = idx % 2 === 0 ? 1 : -1;
+            const zStart = seg.pos[2] - (dir * seg.lenZ) / 2;
+            for (let k = 0; k < tiesPerRun; k++) {
+              const frac = (k + 0.5) / tiesPerRun;
+              dummy.position.set(seg.pos[0], seg.pos[1], zStart + dir * frac * seg.lenZ);
+              dummy.rotation.set(0, 0, 0);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              tiesInst.setMatrixAt(tid++, dummy.matrix);
+            }
+          });
+          tiesInst.instanceMatrix.needsUpdate = true;
+        }
+        if (decoilerRef.current) decoilerRef.current.visible = false;
+        wasActiveRef.current = false;
+        lastProgressRef.current = -1;
+      }
+      return;
+    }
+
+    wasActiveRef.current = true;
+    const p = liveBuildSync.stepProgress;
+    if (p === lastProgressRef.current) return;
+    lastProgressRef.current = p;
+
+    const span = Math.max(0.01, end - start);
+    const perRun = span / Math.max(1, pexLoops.length);
+    const isLaying = p > start && p < end;
+
+    if (decoilerRef.current) {
+      decoilerRef.current.visible = isLaying;
+      if (isLaying && coilRef.current) {
+        coilRef.current.rotation.y = ((p - start) / span) * Math.PI * 24;
+      }
+    }
+
+    let tid = 0;
+    for (let idx = 0; idx < pexLoops.length; idx++) {
+      const seg = pexLoops[idx];
+      const rStart = start + idx * perRun;
+      const f = THREE.MathUtils.clamp((p - rStart) / perRun, 0, 1);
+      const dir = idx % 2 === 0 ? 1 : -1; // Alternating serpentine direction!
+      const zOrigin = seg.pos[2] - (dir * seg.lenZ) / 2;
+      const r = runRefs.current[idx];
+      const tr = turnRefs.current[idx];
+
+      if (r) {
+        if (f <= 0.002) {
+          r.visible = false;
+        } else {
+          r.visible = true;
+          const runFrac = Math.min(1, f / 0.88);
+          const curLen = Math.max(0.02, runFrac * seg.lenZ);
+          r.position.set(seg.pos[0], seg.pos[1], zOrigin + (dir * curLen) / 2);
+          r.scale.set(1, 1, Math.max(0.003, runFrac));
+        }
+      }
+      if (tr) {
+        tr.visible = f >= 0.88;
+      }
+
+      if (tiesInst) {
+        const runFrac = Math.min(1, f / 0.88);
+        for (let k = 0; k < tiesPerRun; k++) {
+          const tieFrac = (k + 0.5) / tiesPerRun;
+          if (f > 0.002 && runFrac >= tieFrac) {
+            dummy.position.set(seg.pos[0], seg.pos[1], zOrigin + dir * tieFrac * seg.lenZ);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+          } else {
+            dummy.position.set(0, -50, 0);
+            dummy.scale.set(0, 0, 0);
+          }
+          dummy.updateMatrix();
+          tiesInst.setMatrixAt(tid++, dummy.matrix);
+        }
+      }
+    }
+    if (tiesInst) tiesInst.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group name="realistic-pex-loops">
+      {pexLoops.map((seg, idx) => (
+        <React.Fragment key={`pex-${idx}`}>
+          <mesh
+            ref={(el) => {
+              runRefs.current[idx] = el;
+            }}
+            position={seg.pos}
+            geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexRunLong : SHARED_FOUNDATION_GEOMS.pexRunShort}
+            material={mats.pexRed}
+            visible={!active}
+          />
+          {idx < pexLoops.length - 1 && Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) < 0.6 && (
+            <mesh
+              ref={(el) => {
+                turnRefs.current[idx] = el;
+              }}
+              position={[
+                (seg.pos[0] + pexLoops[idx + 1].pos[0]) / 2,
+                seg.pos[1],
+                seg.pos[2] + (idx % 2 === 0 ? seg.lenZ / 2 : -seg.lenZ / 2),
+              ]}
+              geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexTurnLong : SHARED_FOUNDATION_GEOMS.pexTurnShort}
+              material={mats.pexRed}
+              visible={!active}
+            />
+          )}
+        </React.Fragment>
+      ))}
+      {/* Black plastic cable ties (plaststrips) fastening Ø16/20 PEX to K131 mesh */}
+      <instancedMesh ref={tiesRef} args={[PEX_TIE_GEOM, PEX_TIE_MAT, totalTies]} frustumCulled={false} />
+      {/* Live Rotating PEX Pipe Decoiler Stand (Avhaspler med rød PEX-rørkveile) */}
+      <group ref={decoilerRef} position={[-1.4, -0.04, -2.5]} visible={false}>
+        <mesh position={[0, 0.04, 0]} material={mats.boltSteel}>
+          <boxGeometry args={[0.72, 0.04, 0.06]} />
+        </mesh>
+        <mesh position={[0, 0.04, 0]} rotation={[0, Math.PI / 2, 0]} material={mats.boltSteel}>
+          <boxGeometry args={[0.72, 0.04, 0.06]} />
+        </mesh>
+        <mesh position={[0, 0.42, 0]} material={mats.boltSteel}>
+          <cylinderGeometry args={[0.022, 0.022, 0.76, 10]} />
+        </mesh>
+        <mesh ref={coilRef} position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexRed} castShadow>
+          <torusGeometry args={[0.32, 0.075, 10, 22]} />
+        </mesh>
+      </group>
+    </group>
+  );
+};
 
 interface Props {
   step: number;
@@ -181,31 +522,18 @@ const ContinuousConcreteSlabPour: React.FC<{
           <mesh position={[0, -0.05, 0]} material={slabMat} castShadow receiveShadow>
             <boxGeometry args={[9.64, 0.1, 7.74]} />
           </mesh>
-          {/* Continuous 8 mm compressible perimeter expansion strip (Kantisolasjon, Byggforsk 522.111!) */}
-          <mesh position={[0, -0.04, -3.842]} material={mats.epsFoam}>
-            <boxGeometry args={[9.6, 0.115, 0.012]} />
-          </mesh>
-          <mesh position={[0, -0.04, 3.842]} material={mats.epsFoam}>
-            <boxGeometry args={[9.6, 0.115, 0.012]} />
-          </mesh>
-          <mesh position={[4.792, -0.04, 0]} material={mats.epsFoam}>
-            <boxGeometry args={[0.012, 0.115, 7.68]} />
-          </mesh>
-          <mesh position={[-4.792, -0.04, 0]} material={mats.epsFoam}>
-            <boxGeometry args={[0.012, 0.115, 7.68]} />
-          </mesh>
-          {/* 250 mm Perimeter Edge Beams */}
-          <mesh position={[0, -0.22, -3.68]} material={mats.concrete} receiveShadow>
+          {/* 250 mm Perimeter Edge Beams (Y = -0.35..-0.10, resting directly on 100 mm bunnisolasjon!) */}
+          <mesh position={[0, -0.225, -3.68]} material={mats.concrete} receiveShadow>
             <boxGeometry args={[9.58, 0.25, 0.34]} />
           </mesh>
-          <mesh position={[0, -0.22, 3.68]} material={mats.concrete} receiveShadow>
+          <mesh position={[0, -0.225, 3.68]} material={mats.concrete} receiveShadow>
             <boxGeometry args={[9.58, 0.25, 0.34]} />
           </mesh>
-          <mesh position={[4.62, -0.22, 0]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[0.34, 0.25, 7.05]} />
+          <mesh position={[4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[0.34, 0.25, 7.02]} />
           </mesh>
-          <mesh position={[-4.62, -0.22, 0]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[0.34, 0.25, 7.05]} />
+          <mesh position={[-4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
+            <boxGeometry args={[0.34, 0.25, 7.02]} />
           </mesh>
           {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column */}
           <mesh position={[-0.2, -0.175, 0]} material={slabMat} receiveShadow>
@@ -276,22 +604,22 @@ export const FoundationSteps: React.FC<Props> = ({
                   </BuildPieceSequence>
                 ))}
                 {/* Taut orange mason's string lines showing exact ringmur footprint — stretched one-by-one */}
-                <BuildPieceSequence start={0.14} end={0.2} index={0} total={4} active={anim1} dropY={0.05}>
+                <BuildPieceSequence start={0.09} end={0.14} index={0} total={4} active={anim1} dropY={0.05}>
                   <mesh position={[0, 0.06, 3.92]} material={mats.radonPipe}>
                     <boxGeometry args={[11.5, 0.008, 0.008]} />
                   </mesh>
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.14} end={0.2} index={1} total={4} active={anim1} dropY={0.05}>
+                <BuildPieceSequence start={0.09} end={0.14} index={1} total={4} active={anim1} dropY={0.05}>
                   <mesh position={[0, 0.06, -3.92]} material={mats.radonPipe}>
                     <boxGeometry args={[11.5, 0.008, 0.008]} />
                   </mesh>
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.14} end={0.2} index={2} total={4} active={anim1} dropY={0.05}>
+                <BuildPieceSequence start={0.09} end={0.14} index={2} total={4} active={anim1} dropY={0.05}>
                   <mesh position={[4.87, 0.06, 0]} material={mats.radonPipe}>
                     <boxGeometry args={[0.008, 0.008, 9.5]} />
                   </mesh>
                 </BuildPieceSequence>
-                <BuildPieceSequence start={0.14} end={0.2} index={3} total={4} active={anim1} dropY={0.05}>
+                <BuildPieceSequence start={0.09} end={0.14} index={3} total={4} active={anim1} dropY={0.05}>
                   <mesh position={[-4.87, 0.06, 0]} material={mats.radonPipe}>
                     <boxGeometry args={[0.008, 0.008, 9.5]} />
                   </mesh>
@@ -299,47 +627,19 @@ export const FoundationSteps: React.FC<Props> = ({
               </group>
             )}
 
-            {/* 1.2 Geotextile / Fiberduk (klasse N2/N3) laid in 4 overlapping strips West -> East + 220 mm perimeter side-wall upstands (Byggforsk 514.221!) */}
-            {GEO_STRIP_CENTERS.map((gx, i) => (
-              <BuildPieceSequence key={`geo-strip-${i}`} start={0.2} end={0.45} index={i} total={4} active={anim1} dropY={0.04}>
-                <mesh
-                  position={[gx, -0.655 + i * 0.0015, 0]}
-                  rotation={[-Math.PI / 2, 0, 0]}
-                  geometry={SHARED_FOUNDATION_GEOMS.geoStrip}
-                  material={mats.geotextile}
-                  receiveShadow
-                />
-                <mesh position={[gx, -0.545, 4.68]} geometry={SHARED_FOUNDATION_GEOMS.geoUpstandFB} material={mats.geotextile} />
-                <mesh position={[gx, -0.545, -4.68]} geometry={SHARED_FOUNDATION_GEOMS.geoUpstandFB} material={mats.geotextile} />
-                {i === 0 && (
-                  <mesh
-                    position={[-5.58, -0.545, 0]}
-                    rotation={[0, Math.PI / 2, 0]}
-                    geometry={SHARED_FOUNDATION_GEOMS.geoUpstandEW}
-                    material={mats.geotextile}
-                  />
-                )}
-                {i === 3 && (
-                  <mesh
-                    position={[5.58, -0.545, 0]}
-                    rotation={[0, Math.PI / 2, 0]}
-                    geometry={SHARED_FOUNDATION_GEOMS.geoUpstandEW}
-                    material={mats.geotextile}
-                  />
-                )}
-              </BuildPieceSequence>
-            ))}
+            {/* 1.2 Geotextile / Fiberduk (klasse N2/N3) unrolled SLOWLY strip-by-strip (0.14..0.54) with a live rotating 3D roll (Byggforsk 514.221!) */}
+            <RealisticGeotextileUnroll start={0.14} end={0.54} active={anim1} mats={mats} />
 
-            {/* 1.3 Perimeter Drainage & Copper Ring Earth in 8 sequential pieces (Sindre 0.45..0.72) + Utility/Under-Slab Waste Risers (Jonas 0.45..0.72) */}
+            {/* 1.3 Perimeter Drainage & Copper Ring Earth in 8 sequential pieces (Sindre 0.54..0.76) + Utility/Under-Slab Waste Risers (Jonas 0.54..0.76) */}
             <group name="drainage-pipes">
               {/* Piece 0: Front Ø110 drainage pipe */}
-              <BuildPieceSequence start={0.45} end={0.72} index={0} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={0} total={8} active={anim1} dropY={0.08}>
                 <mesh position={[0, -0.55, 4.28]} rotation={[0, 0, Math.PI / 2]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 10.4, 12]} />
                 </mesh>
               </BuildPieceSequence>
               {/* Piece 1: East Ø110 drainage pipe + NE corner elbow */}
-              <BuildPieceSequence start={0.45} end={0.72} index={1} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={1} total={8} active={anim1} dropY={0.08}>
                 <mesh position={[5.18, -0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 8.6, 12]} />
                 </mesh>
@@ -351,13 +651,13 @@ export const FoundationSteps: React.FC<Props> = ({
                 />
               </BuildPieceSequence>
               {/* Piece 2: Back Ø110 drainage pipe */}
-              <BuildPieceSequence start={0.45} end={0.72} index={2} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={2} total={8} active={anim1} dropY={0.08}>
                 <mesh position={[0, -0.55, -4.28]} rotation={[0, 0, Math.PI / 2]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 10.4, 12]} />
                 </mesh>
               </BuildPieceSequence>
               {/* Piece 3: West Ø110 drainage pipe + SW corner elbow */}
-              <BuildPieceSequence start={0.45} end={0.72} index={3} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={3} total={8} active={anim1} dropY={0.08}>
                 <mesh position={[-5.18, -0.55, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.drainPipe} castShadow>
                   <cylinderGeometry args={[0.055, 0.055, 8.6, 12]} />
                 </mesh>
@@ -369,7 +669,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 />
               </BuildPieceSequence>
               {/* Piece 4: Spylekum #1 (SE) */}
-              <BuildPieceSequence start={0.45} end={0.72} index={4} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={4} total={8} active={anim1} dropY={0.08}>
                 <group position={[5.18, -0.34, 4.28]}>
                   <mesh material={mats.drainPipe} castShadow>
                     <cylinderGeometry args={[0.1, 0.1, 0.48, 14]} />
@@ -380,7 +680,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 </group>
               </BuildPieceSequence>
               {/* Piece 5: Spylekum #2 (NW) */}
-              <BuildPieceSequence start={0.45} end={0.72} index={5} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={5} total={8} active={anim1} dropY={0.08}>
                 <group position={[-5.18, -0.34, -4.28]}>
                   <mesh material={mats.drainPipe} castShadow>
                     <cylinderGeometry args={[0.1, 0.1, 0.48, 14]} />
@@ -391,7 +691,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 </group>
               </BuildPieceSequence>
               {/* Piece 6: Main Ø400 mm Sandfangkum / Drenskum (Catch Basin & Silt Trap, Byggforsk 514.221 / TEK17 § 13-11!) */}
-              <BuildPieceSequence start={0.45} end={0.72} index={6} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={6} total={8} active={anim1} dropY={0.08}>
                 <group name="sandfangkum-400" position={[5.58, -0.38, 4.68]}>
                   {/* Corrugated Ø400 mm silt-trap riser barrel */}
                   <mesh material={mats.drainPipe} castShadow>
@@ -412,7 +712,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 </group>
               </BuildPieceSequence>
               {/* Piece 7: NEK 400 Copper Ring Earth */}
-              <BuildPieceSequence start={0.45} end={0.72} index={7} total={8} active={anim1} dropY={0.08}>
+              <BuildPieceSequence start={0.54} end={0.76} index={7} total={8} active={anim1} dropY={0.08}>
                 <group name="nek400-copper-ring-earth">
                   <mesh position={[0, -0.56, 4.02]} material={mats.brass}>
                     <boxGeometry args={[9.92, 0.012, 0.012]} />
@@ -432,8 +732,8 @@ export const FoundationSteps: React.FC<Props> = ({
                 </group>
               </BuildPieceSequence>
 
-              {/* Water Intake Ø32 PEL + Exterior Main Stop-Valve Spindle (Bakkekran m/støpejernslokk, Byggforsk 514.221!) + NEK 400 Underground Power Intake Ø50 & Fiber Duct Ø32 -> Jonas (0.45..0.585) */}
-              <WorkerBuiltElement start={0.45} end={0.585} active={anim1} seatOffset={[0, 0.1, 0]}>
+              {/* Water Intake Ø32 PEL + Exterior Main Stop-Valve Spindle (Bakkekran m/støpejernslokk, Byggforsk 514.221!) + NEK 400 Underground Power Intake Ø50 & Fiber Duct Ø32 -> Jonas (0.54..0.65) */}
+              <WorkerBuiltElement start={0.54} end={0.65} active={anim1} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[-2.2, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.pexBlue}>
                   <cylinderGeometry args={[0.025, 0.025, 4.0, 8]} />
                 </mesh>
@@ -462,8 +762,8 @@ export const FoundationSteps: React.FC<Props> = ({
                 </mesh>
               </WorkerBuiltElement>
 
-              {/* Waste Main Ø110, Under-slab Branch Pipes & Capped Risers -> Jonas (0.585..0.72) */}
-              <WorkerBuiltElement start={0.585} end={0.72} active={anim1} seatOffset={[0, 0.1, 0]}>
+              {/* Waste Main Ø110, Under-slab Branch Pipes & Capped Risers -> Jonas (0.65..0.76) */}
+              <WorkerBuiltElement start={0.65} end={0.76} active={anim1} seatOffset={[0, 0.1, 0]}>
                 <mesh position={[-2.6, -0.46, -2.5]} rotation={[Math.PI / 2, 0, 0]} material={mats.radonPipe}>
                   <cylinderGeometry args={[0.055, 0.055, 4.0, 10]} />
                 </mesh>
@@ -495,7 +795,7 @@ export const FoundationSteps: React.FC<Props> = ({
 
             {/* 1.4 Capillary-breaking 200 mm Pukk 16–22 mm spread & leveled in 6 sequential strips along X */}
             {PUKK_STRIP_CENTERS.map((px, i) => (
-              <BuildPieceSequence key={`pukk-strip-${i}`} start={0.72} end={1.0} index={i} total={6} active={anim1} dropY={0.06}>
+              <BuildPieceSequence key={`pukk-strip-${i}`} start={0.76} end={1.0} index={i} total={6} active={anim1} dropY={0.06}>
                 <mesh
                   position={[px, -0.55, 0]}
                   geometry={SHARED_FOUNDATION_GEOMS.pukkStrip}
@@ -517,7 +817,7 @@ export const FoundationSteps: React.FC<Props> = ({
           <group name="step-2-ringmur-eps">
             {/* 2.1 Outer L-element Ringmur placed block-by-block (28 ~1.20 m blocks with 8 mm visible joints) */}
             {RINGMUR_BLOCKS.map((blk, i) => (
-              <BuildPieceSequence key={`rm-blk-${i}`} start={0.0} end={0.3} index={i} total={28} active={anim2} dropY={0.1}>
+              <BuildPieceSequence key={`rm-blk-${i}`} start={0.0} end={0.22} index={i} total={28} active={anim2} dropY={0.1}>
                 <mesh
                   position={blk.pos}
                   geometry={blk.isEW ? SHARED_FOUNDATION_GEOMS.ringmurBlockEW : SHARED_FOUNDATION_GEOMS.ringmurBlockFB}
@@ -528,16 +828,37 @@ export const FoundationSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
 
-            {/* 2.2 250 mm EPS Markisolasjon laid board-by-board (12 staggered boards, 4×3 grid with 10 mm joints) */}
-            {EPS_BOARDS.map((pos, i) => (
-              <BuildPieceSequence key={`eps-brd-${i}`} start={0.3} end={0.44} index={i} total={12} active={anim2} dropY={0.08}>
-                <mesh position={pos} geometry={SHARED_FOUNDATION_GEOMS.epsBoard} material={mats.epsFoam} receiveShadow />
+            {/* 2.2A 100 mm Bunnisolasjon under kantbjelken & gulv (Y = -0.45..-0.35, resting directly on compacted pukk — 0 mm gap!) */}
+            {EDGE_BEAM_BUNNISOLASJON.map((eb, i) => (
+              <BuildPieceSequence key={`eps-edge-${i}`} start={0.22} end={0.27} index={i} total={4} active={anim2} dropY={0.08}>
+                <mesh position={eb.pos} material={mats.epsFoam} receiveShadow>
+                  <boxGeometry args={eb.size} />
+                </mesh>
+              </BuildPieceSequence>
+            ))}
+            {EPS_BOTTOM_BOARDS.map((pos, i) => (
+              <BuildPieceSequence key={`eps-bot-${i}`} start={0.27} end={0.41} index={i} total={12} active={anim2} dropY={0.08}>
+                <mesh position={pos} geometry={SHARED_FOUNDATION_GEOMS.epsBottomBoard} material={mats.epsFoam} receiveShadow />
+              </BuildPieceSequence>
+            ))}
+
+            {/* 2.2B 1. lag EPS Markisolasjon (200 mm i forband, Y = -0.35..-0.15, laid calmly board-by-board!) */}
+            {EPS_LAYER1_BOARDS.map((pos, i) => (
+              <BuildPieceSequence key={`eps-l1-${i}`} start={0.41} end={0.56} index={i} total={12} active={anim2} dropY={0.08}>
+                <mesh position={pos} geometry={SHARED_FOUNDATION_GEOMS.epsLayer1Board} material={mats.epsFoam} receiveShadow />
+              </BuildPieceSequence>
+            ))}
+
+            {/* 2.2C 2. lag EPS Beskyttelseslag (50 mm i forband OVER radonsperren, Y = -0.147..-0.10, supporting concrete slab directly with 0 mm gap!) */}
+            {EPS_LAYER2_BOARDS.map((pos, i) => (
+              <BuildPieceSequence key={`eps-l2-${i}`} start={0.9} end={1.0} index={i} total={12} active={anim2} dropY={0.06}>
+                <mesh position={pos} geometry={SHARED_FOUNDATION_GEOMS.epsLayer2Board} material={mats.epsFoam} receiveShadow />
               </BuildPieceSequence>
             ))}
 
             {/* Perimeter Frost Protection Wings (60 mm XPS) & Enlarged Double-Thickness 100 mm Corner Pads (Byggforsk 521.111!) — 12 individual XPS boards */}
             {FROST_BOARDS.map((fb, i) => (
-              <BuildPieceSequence key={`frost-brd-${i}`} start={0.44} end={0.58} index={i} total={12} active={anim2} dropY={0.06}>
+              <BuildPieceSequence key={`frost-brd-${i}`} start={0.56} end={0.68} index={i} total={12} active={anim2} dropY={0.06}>
                 <mesh
                   position={fb.pos}
                   geometry={
@@ -562,7 +883,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 { pos: [-4.948, -0.235, 0] as [number, number, number], size: [0.014, 0.42, 7.98] as [number, number, number], capPos: [-4.956, -0.02, 0] as [number, number, number], capSize: [0.028, 0.022, 8.0] as [number, number, number] },
               ]
             ).map((kp, ki) => (
-              <BuildPieceSequence key={`knotteplast-${ki}`} start={0.28} end={0.38} index={ki} total={4} active={anim2} dropY={0.05}>
+              <BuildPieceSequence key={`knotteplast-${ki}`} start={0.18} end={0.24} index={ki} total={4} active={anim2} dropY={0.05}>
                 <mesh position={kp.pos} material={mats.drainPipe} receiveShadow>
                   <boxGeometry args={kp.size} />
                 </mesh>
@@ -578,10 +899,8 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 2 && layers.membranes && (
         <StepGroup stepId={2} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-2-radon">
-            {/* 2.3 Radonbrønn + Ø110 riser installed 1:1 by Håkon (0.58..0.78).
-                Byggforsk 520.706 / TEK17 § 13-5: Once roof is built (step >= 9), Ø110 radon exhaust pipe
-                MUST pass continuously THROUGH the cold attic wrapped in 50 mm condensation insulation up to the roof cowl — NEVER terminate inside the attic! */}
-            <WorkerBuiltElement start={0.58} end={0.78} active={anim2} seatOffset={[0, 0.12, 0]}>
+            {/* 2.3 Radonbrønn + Ø110 riser installed 1:1 by Håkon (0.68..0.78). */}
+            <WorkerBuiltElement start={0.68} end={0.78} active={anim2} seatOffset={[0, 0.12, 0]}>
               <mesh position={[-0.85, -0.35, -3.15]} material={mats.radonPipe} castShadow>
                 <cylinderGeometry args={[0.22, 0.28, 0.24, 16]} />
               </mesh>
@@ -596,21 +915,21 @@ export const FoundationSteps: React.FC<Props> = ({
               )}
             </WorkerBuiltElement>
 
-            {/* 2.4 Blue Radon Membrane laid in 3 overlapping strips along X + 150 mm Perimeter Upstand (Byggforsk 520.706 / TEK17 § 13-5!) */}
+            {/* 2.4 Blue Radon Membrane protected BETWEEN EPS layers at Y = -0.15 (50 mm EPS above!) + 140 mm Perimeter Upstand (Byggforsk 520.706 / TEK17 § 13-5!) */}
             {RADON_STRIP_CENTERS.map((rx, i) => (
-              <BuildPieceSequence key={`radon-strip-${i}`} start={0.58} end={0.79} index={i} total={3} active={anim2} dropY={0.03}>
+              <BuildPieceSequence key={`radon-strip-${i}`} start={0.78} end={0.86} index={i} total={3} active={anim2} dropY={0.03}>
                 <mesh
-                  position={[rx, -0.132 + i * 0.0012, 0]}
+                  position={[rx, -0.1495 + i * 0.0005, 0]}
                   rotation={[-Math.PI / 2, 0, 0]}
                   geometry={SHARED_FOUNDATION_GEOMS.radonStrip}
                   material={mats.radonMembrane}
                 />
-                {/* Continuous 150 mm vertical radon membrane fold-up sealing slab-to-ringmur shrinkage joint */}
-                <mesh position={[rx, -0.067, 3.84]} geometry={SHARED_FOUNDATION_GEOMS.radonUpstandFB} material={mats.radonMembrane} />
-                <mesh position={[rx, -0.067, -3.84]} geometry={SHARED_FOUNDATION_GEOMS.radonUpstandFB} material={mats.radonMembrane} />
+                {/* Continuous 140 mm vertical radon membrane fold-up sealing slab-to-ringmur shrinkage joint */}
+                <mesh position={[rx, -0.08, 3.84]} geometry={SHARED_FOUNDATION_GEOMS.radonUpstandFB} material={mats.radonMembrane} />
+                <mesh position={[rx, -0.08, -3.84]} geometry={SHARED_FOUNDATION_GEOMS.radonUpstandFB} material={mats.radonMembrane} />
                 {i === 0 && (
                   <mesh
-                    position={[-4.79, -0.067, 0]}
+                    position={[-4.79, -0.08, 0]}
                     rotation={[0, Math.PI / 2, 0]}
                     geometry={SHARED_FOUNDATION_GEOMS.radonUpstandEW}
                     material={mats.radonMembrane}
@@ -618,7 +937,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 )}
                 {i === 2 && (
                   <mesh
-                    position={[4.79, -0.067, 0]}
+                    position={[4.79, -0.08, 0]}
                     rotation={[0, Math.PI / 2, 0]}
                     geometry={SHARED_FOUNDATION_GEOMS.radonUpstandEW}
                     material={mats.radonMembrane}
@@ -627,14 +946,14 @@ export const FoundationSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             ))}
 
-            {/* 3 Green Seam Tapes + 8 Pipe Collars installed individually (11 sequential pieces, 0.79..1.00) */}
+            {/* 3 Green Seam Tapes + 8 Pipe Collars installed individually on protected radon membrane (11 sequential pieces, 0.84..0.91) */}
             {[-2.4, 0, 2.4].map((tx, ti) => (
-              <BuildPieceSequence key={`rtape-${ti}`} start={0.79} end={1.0} index={ti} total={11} active={anim2} dropY={0.04}>
-                <mesh position={[tx, -0.128, 0]} geometry={SHARED_FOUNDATION_GEOMS.radonTape} material={mats.tapeGreen} />
+              <BuildPieceSequence key={`rtape-${ti}`} start={0.84} end={0.91} index={ti} total={11} active={anim2} dropY={0.04}>
+                <mesh position={[tx, -0.1475, 0]} geometry={SHARED_FOUNDATION_GEOMS.radonTape} material={mats.tapeGreen} />
               </BuildPieceSequence>
             ))}
-            <BuildPieceSequence start={0.79} end={1.0} index={3} total={11} active={anim2} dropY={0.04}>
-              <mesh position={[-0.85, -0.125, -3.15]} material={mats.tapeGreen}>
+            <BuildPieceSequence start={0.74} end={0.86} index={3} total={11} active={anim2} dropY={0.04}>
+              <mesh position={[-0.85, -0.144, -3.15]} material={mats.tapeGreen}>
                 <cylinderGeometry args={[0.16, 0.19, 0.018, 16]} />
               </mesh>
             </BuildPieceSequence>
@@ -647,8 +966,8 @@ export const FoundationSteps: React.FC<Props> = ({
               [-0.35, -3.53],
               [-0.25, -3.53],
             ].map(([cx, cz], ci) => (
-              <BuildPieceSequence key={`rcol-${ci}`} start={0.79} end={1.0} index={4 + ci} total={11} active={anim2} dropY={0.04}>
-                <mesh position={[cx, -0.126, cz]} geometry={SHARED_FOUNDATION_GEOMS.radonCollar} material={mats.tapeGreen} />
+              <BuildPieceSequence key={`rcol-${ci}`} start={0.74} end={0.86} index={4 + ci} total={11} active={anim2} dropY={0.04}>
+                <mesh position={[cx, -0.145, cz]} geometry={SHARED_FOUNDATION_GEOMS.radonCollar} material={mats.tapeGreen} />
               </BuildPieceSequence>
             ))}
           </group>
@@ -661,10 +980,10 @@ export const FoundationSteps: React.FC<Props> = ({
       {step >= 3 && layers.foundation && (
         <StepGroup stepId={3} currentStep={step} highlightNewOnly={highlightNewOnly}>
           <group name="step-3-rebar-pex-slab">
-            {/* 3.1 Perimeter Ringmur Rebar, Stirrups, L-Corner Bars & Center Point Footing in 8 sequential segments (0.00..0.28) */}
+            {/* 3.1 Perimeter Ringmur Rebar, Stirrups, L-Corner Bars & Center Point Footing in 8 sequential segments (0.00..0.20) */}
             <group name="perimeter-rebar">
               {/* Segment 0: Front Ø12 edge bars + Ø8 stirrups */}
-              <BuildPieceSequence start={0.0} end={0.28} index={0} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={0} total={8} active={anim3} dropY={0.08}>
                 {[-0.08, -0.22].map((ry, idx) => (
                   <mesh key={`fr-f-${idx}`} position={[0, ry, 3.68]} rotation={[0, 0, Math.PI / 2]} material={mats.rebar}>
                     <cylinderGeometry args={[0.012, 0.012, 9.3, 8]} />
@@ -680,7 +999,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 1: East Ø12 edge bars + Ø8 stirrups */}
-              <BuildPieceSequence start={0.0} end={0.28} index={1} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={1} total={8} active={anim3} dropY={0.08}>
                 {[-0.08, -0.22].map((ry, idx) => (
                   <mesh key={`sr-e-${idx}`} position={[4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
                     <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
@@ -696,7 +1015,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 2: Back Ø12 edge bars + Ø8 stirrups */}
-              <BuildPieceSequence start={0.0} end={0.28} index={2} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={2} total={8} active={anim3} dropY={0.08}>
                 {[-0.08, -0.22].map((ry, idx) => (
                   <mesh key={`fr-b-${idx}`} position={[0, ry, -3.68]} rotation={[0, 0, Math.PI / 2]} material={mats.rebar}>
                     <cylinderGeometry args={[0.012, 0.012, 9.3, 8]} />
@@ -712,7 +1031,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 3: West Ø12 edge bars + Ø8 stirrups */}
-              <BuildPieceSequence start={0.0} end={0.28} index={3} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={3} total={8} active={anim3} dropY={0.08}>
                 {[-0.08, -0.22].map((ry, idx) => (
                   <mesh key={`sr-w-${idx}`} position={[-4.62, ry, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rebar}>
                     <cylinderGeometry args={[0.012, 0.012, 7.4, 8]} />
@@ -728,7 +1047,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 4: Front L-corner bars (SE & SW) */}
-              <BuildPieceSequence start={0.0} end={0.28} index={4} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={4} total={8} active={anim3} dropY={0.08}>
                 {[
                   [4.62, 3.68, -1, -1],
                   [-4.62, 3.68, 1, -1],
@@ -744,7 +1063,7 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 5: Back L-corner bars (NE & NW) */}
-              <BuildPieceSequence start={0.0} end={0.28} index={5} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={5} total={8} active={anim3} dropY={0.08}>
                 {[
                   [4.62, -3.68, -1, 1],
                   [-4.62, -3.68, 1, 1],
@@ -760,13 +1079,13 @@ export const FoundationSteps: React.FC<Props> = ({
                 ))}
               </BuildPieceSequence>
               {/* Segment 6: High-density blue XPS 300 load-bearing pad beneath center column footing (X = -0.2, Z = 0) */}
-              <BuildPieceSequence start={0.0} end={0.28} index={6} total={8} active={anim3} dropY={0.08}>
-                <mesh position={[-0.2, -0.285, 0]} material={mats.radonMembrane} receiveShadow>
+              <BuildPieceSequence start={0.0} end={0.2} index={6} total={8} active={anim3} dropY={0.08}>
+                <mesh position={[-0.2, -0.28, 0]} material={mats.radonMembrane} receiveShadow>
                   <boxGeometry args={[1.08, 0.06, 1.08]} />
                 </mesh>
               </BuildPieceSequence>
               {/* Segment 7: Reinforced Center Point Footing Rebar Cage (2×4 Ø12 B500NC under HEB 200 midtsøyle — Byggforsk 521.111 / Eurokode 2!) */}
-              <BuildPieceSequence start={0.0} end={0.28} index={7} total={8} active={anim3} dropY={0.08}>
+              <BuildPieceSequence start={0.0} end={0.2} index={7} total={8} active={anim3} dropY={0.08}>
                 <group name="center-column-point-footing-rebar" position={[-0.2, -0.19, 0]}>
                   {[-0.3, -0.1, 0.1, 0.3].map((off, fi) => (
                     <React.Fragment key={`pfr-${fi}`}>
@@ -778,9 +1097,9 @@ export const FoundationSteps: React.FC<Props> = ({
               </BuildPieceSequence>
             </group>
 
-            {/* 3.2 K131 Welded Rebar Mesh Grid laid mat-by-mat (6 overlapping mats, 3×2 grid, each with spacer chairs underneath) */}
+            {/* 3.2 K131 Welded Rebar Mesh Grid laid mat-by-mat (6 overlapping mats, 3×2 grid, each with spacer chairs underneath, 0.20..0.40) */}
             {K131_MATS.map((mat, mi) => (
-              <BuildPieceSequence key={`k131-mat-${mi}`} start={0.28} end={0.55} index={mi} total={6} active={anim3} dropY={0.08}>
+              <BuildPieceSequence key={`k131-mat-${mi}`} start={0.2} end={0.4} index={mi} total={6} active={anim3} dropY={0.08}>
                 <group position={[mat.cx, mi * 0.001, mat.cz]}>
                   {K131_MAT_WIRE_X.map((wx) => (
                     <mesh key={`mwx-${wx}`} position={[wx, -0.06, 0]} geometry={SHARED_FOUNDATION_GEOMS.k131MatX} material={mats.rebar} />
@@ -790,47 +1109,19 @@ export const FoundationSteps: React.FC<Props> = ({
                   ))}
                   {[-1.0, 1.0].map((cx) =>
                     [-1.1, 1.1].map((cz) => (
-                      <mesh key={`chair-${cx}-${cz}`} position={[cx, -0.095, cz]} geometry={SHARED_FOUNDATION_GEOMS.rebarChair} material={mats.drainPipe} />
+                      <mesh key={`chair-${cx}-${cz}`} position={[cx, -0.08, cz]} geometry={SHARED_FOUNDATION_GEOMS.rebarChair} material={mats.drainPipe} />
                     ))
                   )}
                 </group>
               </BuildPieceSequence>
             ))}
 
-            {/* 3.3 PEX Hydronic Floor Heating Loops laid strip-by-strip with U-turn bends by Håkon (shared GPU geoms!) */}
+            {/* 3.3 PEX Hydronic Floor Heating Loops uncoiled SLOWLY & CONTINUOUSLY from decoiler + cable-tied onto K131 mesh (0.40..0.74)! */}
             <group name="pex-floor-heating">
-              {pexLoops.map((seg, idx) => (
-                <BuildPieceSequence
-                  key={idx}
-                  start={0.55}
-                  end={0.78}
-                  index={idx}
-                  total={pexLoops.length}
-                  active={anim3}
-                  dropY={0.09}
-                >
-                  <mesh
-                    position={seg.pos}
-                    geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexRunLong : SHARED_FOUNDATION_GEOMS.pexRunShort}
-                    material={mats.pexRed}
-                  />
-                  {idx < pexLoops.length - 1 &&
-                    Math.abs(pexLoops[idx + 1].pos[0] - seg.pos[0]) < 0.6 && (
-                      <mesh
-                        position={[
-                          (seg.pos[0] + pexLoops[idx + 1].pos[0]) / 2,
-                          seg.pos[1],
-                          seg.pos[2] + (idx % 2 === 0 ? seg.lenZ / 2 : -seg.lenZ / 2),
-                        ]}
-                        geometry={seg.isLong ? SHARED_FOUNDATION_GEOMS.pexTurnLong : SHARED_FOUNDATION_GEOMS.pexTurnShort}
-                        material={mats.pexRed}
-                      />
-                    )}
-                </BuildPieceSequence>
-              ))}
+              <RealisticPexLoopInstaller pexLoops={pexLoops} start={0.4} end={0.74} active={anim3} mats={mats} />
               {/* Temporary Hydronic PEX Pressure-Test Manifold & 6-Bar Manometer on Wooden Stake (Step 3 only — TEK17 § 15-5!) */}
               {step === 3 && (
-                <WorkerBuiltElement start={0.72} end={0.78} active={anim3}>
+                <WorkerBuiltElement start={0.74} end={0.78} active={anim3}>
                   <group name="pex-pressure-test-rig" position={[-1.95, 0, -2.55]}>
                     {/* Vertical timber test stake */}
                     <mesh position={[0, 0.55, 0]} material={mats.spruceWood} castShadow>
@@ -873,6 +1164,22 @@ export const FoundationSteps: React.FC<Props> = ({
                 </WorkerBuiltElement>
               )}
             </group>
+
+            {/* 3.3B Continuous 8 mm compressible perimeter expansion strip (Kantisolasjon, Byggforsk 522.111!) placed BEFORE concrete pour (0.72..0.78) */}
+            {(
+              [
+                { pos: [0, -0.04, -3.842] as [number, number, number], size: [9.6, 0.115, 0.012] as [number, number, number] },
+                { pos: [4.792, -0.04, 0] as [number, number, number], size: [0.012, 0.115, 7.68] as [number, number, number] },
+                { pos: [0, -0.04, 3.842] as [number, number, number], size: [9.6, 0.115, 0.012] as [number, number, number] },
+                { pos: [-4.792, -0.04, 0] as [number, number, number], size: [0.012, 0.115, 7.68] as [number, number, number] },
+              ]
+            ).map((ki, idx) => (
+              <BuildPieceSequence key={`kantisolasjon-${idx}`} start={0.72} end={0.78} index={idx} total={4} active={anim3} dropY={0.06}>
+                <mesh position={ki.pos} material={mats.epsFoam}>
+                  <boxGeometry args={ki.size} />
+                </mesh>
+              </BuildPieceSequence>
+            ))}
 
             {/* 3.4 Poured 100 mm Concrete Slab B30 flowing continuously from Back (Z=-3.87) to Front (Z=+3.87) synced with Concrete Pump Truck! */}
             {showSlab && (

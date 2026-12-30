@@ -380,15 +380,21 @@ const ConcretePumpTruckInner: React.FC = () => {
   const rippleRef = useRef<THREE.Mesh | null>(null);
   const dropsRef = useRef<(THREE.Mesh | null)[]>([]);
 
-  useFrame((state) => {
+  const pourTimeRef = useRef(0);
+
+  useFrame((_, rawDelta) => {
     if (!turretRef.current) {
       turretRef.current = cloned.getObjectByName('PumpBoomTurret') ?? null;
     }
     const turret = turretRef.current;
+    const dt = Math.min(rawDelta, 0.05);
     const p = liveBuildSync.stepProgress;
     const isPouring = p >= 0.78 && p < 0.992;
     const pourFrac = THREE.MathUtils.clamp((p - 0.78) / 0.21, 0, 1);
-    const t = state.clock.elapsedTime;
+    if (liveBuildSync.playing) {
+      pourTimeRef.current += dt;
+    }
+    const t = pourTimeRef.current;
 
     if (turret) {
       // Sweep systematically from back/North (+0.34 rad) forward toward front/South (-0.26 rad) with pump zig-zag!
@@ -397,7 +403,7 @@ const ConcretePumpTruckInner: React.FC = () => {
         : p < 0.78
         ? 0.36
         : -0.22;
-      turret.rotation.y = THREE.MathUtils.lerp(turret.rotation.y, sweepYaw, 0.08);
+      turret.rotation.y = THREE.MathUtils.lerp(turret.rotation.y, sweepYaw, 1 - Math.exp(-5 * dt));
 
       // Position live wet concrete stream directly beneath the exact PouringHose nozzle!
       if (streamGroupRef.current) {

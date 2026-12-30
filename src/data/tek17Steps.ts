@@ -567,6 +567,23 @@ export const TEK17_STEPS: BuildStep[] = [
         tek17Code: 'TEK17 § 14-2',
         macroLink: 'bolt_joint',
       },
+      {
+        id: 'hs-2-eps',
+        label: 'EPS markisolasjon (250 mm)',
+        shortCode: 'E1',
+        position: [1.5, -0.18, 1.2],
+        cameraPos: [4.2, 2.2, 4.4],
+        cameraTarget: [1.2, -0.2, 1.0],
+        category: 'tek17',
+        title: 'EPS S80/S100 Markisolasjon («isopor») i 2 forbandte lag',
+        summary: 'Trykkfaste, hvite EPS-plater (ekspandert polystyren) som legges i forband rett på komprimert pukk under betongplaten for å hindre varmetap ned i grunnen og beskytte mot telehiv.',
+        specs: [
+          { label: 'Materiale', value: 'EPS S80/S100 (trykkfast celleplast)' },
+          { label: 'Oppbygging', value: '250–300 mm i forband + 50 mm over radonsperre' },
+          { label: 'U-verdi gulv', value: '≤ 0,10 W/m²K (TEK17 § 14-3)' },
+        ],
+        tek17Code: 'TEK17 § 14-3 · Byggforsk 521.111',
+      },
     ],
   },
 
