@@ -405,8 +405,8 @@ export function evaluatePondCaustics(
   const baseLens = Math.max(0.18, Math.min(1.35, 0.68 + crestConvergence * (0.35 + submergeDepth * 1.8)));
   const lensGain = baseLens * (0.55 + 0.58 * gustEnv);
 
-  // Optical depth envelope: rays converge smoothly across the 65 cm deep sandy U-bowl bed, zero harsh shallow flashes at shoreline
-  const focusEnvelope = smoothstep(0.035, 0.14, submergeDepth) * Math.exp(-submergeDepth * 0.72) * radialMask;
+  // Optical depth envelope: rays converge smoothly across the 1.05 m deep sandy U-bowl bed, zero harsh shallow flashes at shoreline
+  const focusEnvelope = smoothstep(0.035, 0.16, submergeDepth) * Math.exp(-submergeDepth * 0.48) * radialMask;
 
   const evalMono = (ox: number, oz: number) => {
     const sx = surfX + ox;
@@ -551,7 +551,7 @@ vec3 tek17Caust_evalDispersedRgb( vec3 worldPos ) {
   float baseLens = clamp( 0.68 + conv * ( 0.35 + subDepth * 1.8 ), 0.18, 1.35 );
   float lensGain = baseLens * ( 0.55 + 0.58 * gustEnv );
 
-  float focusEnv = smoothstep( 0.035, 0.14, subDepth ) * exp( -subDepth * 0.72 ) * radialMask;
+  float focusEnv = smoothstep( 0.035, 0.16, subDepth ) * exp( -subDepth * 0.48 ) * radialMask;
 
   // Water prism chromatic RGB dispersion along refracted solar ray
   vec2 disp = refrSun.xz * ( 0.014 + subDepth * 0.042 );
@@ -633,11 +633,11 @@ vTek17CausticWorldPos = ( modelMatrix * tek17CaustWp ).xyz;`
       '#include <color_fragment>',
       `#include <color_fragment>
 float tek17WetSub = uTek17PondWaterY - vTek17CausticWorldPos.y;
-// Gentle capillary wet sheen + crystal-clear Nordic spring-water aquamarine tint so bottom & caustics shine clearly through 65 cm depth!
+// Gentle capillary wet sheen + pure Nordic water red-selective Beer-Lambert blue tint down to 1.05 m bottom!
 float tek17WetMask = smoothstep( -0.026, 0.015, tek17WetSub );
-diffuseColor.rgb *= mix( 1.0, 0.84, tek17WetMask );
+diffuseColor.rgb *= mix( 1.0, 0.86, tek17WetMask );
 if ( tek17WetSub > 0.0 ) {
-  diffuseColor.rgb *= exp( -tek17WetSub * vec3( 0.48, 0.19, 0.14 ) );
+  diffuseColor.rgb *= exp( -tek17WetSub * vec3( 0.96, 0.38, 0.11 ) );
 }`
     )
     .replace(
@@ -735,8 +735,8 @@ void main() {
   vPondMetric = pm;
 
   float tIn = pondSmoothstep( 0.0, 1.0, clamp( pm, 0.0, 1.0 ) );
-  float uBowl = tIn * tIn;
-  vPondBedY = -0.92 + ( -0.616 * ( 1.0 - uBowl ) + 0.034 * uBowl );
+  float uBowl = pow( max( tIn, 0.0 ), 1.65 );
+  vPondBedY = -0.92 + ( -1.016 * ( 1.0 - uBowl ) + 0.034 * uBowl );
 
   float shoreDamp = 1.0 - pondSmoothstep( 0.68, 1.0, pm );
   float gustPhase = dot( xz, vec2( 0.38, 0.24 ) ) - uTek17WindTime * 1.75;
@@ -862,11 +862,19 @@ void main() {
   float fetchFactor = 0.78 + 0.34 * smoothstep( -0.9, 0.9, fetchCoord );
   float gain = shoreDamp * gustEnv * fetchFactor;
 
-  // Per-pixel analytical Gerstner partial derivatives + 3 fine wind-driven capillary micro-wavelets
-  const float angles[ 9 ] = float[ 9 ]( 0.0, 0.24, -0.29, 0.48, -0.56, 0.12, 0.09, -0.19, 0.35 );
-  const float wavelengths[ 9 ] = float[ 9 ]( 0.58, 0.42, 0.31, 0.22, 0.155, 0.108, 0.074, 0.053, 0.039 );
-  const float amps[ 9 ] = float[ 9 ]( 0.0090, 0.0070, 0.0052, 0.0037, 0.0026, 0.0018, 0.00072, 0.0005, 0.00034 );
-  const float steeps[ 9 ] = float[ 9 ]( 0.36, 0.34, 0.32, 0.29, 0.26, 0.23, 0.20, 0.18, 0.15 );
+  // Travelling downwind "cat's-paw" wind-gust patches sweeping visibly across the pond surface in the wind direction!
+  vec2 wOrtho = vec2( -wDir.y, wDir.x );
+  vec2 windFlowUv = vec2( dot( xz, wDir ) * 1.15 - uTek17WindTime * 1.55, dot( xz, wOrtho ) * 1.85 );
+  float catPawNoise =
+    pondNoise2( windFlowUv ) * 0.62 +
+    pondNoise2( windFlowUv * 2.35 - vec2( uTek17WindTime * 0.85, 0.0 ) ) * 0.38;
+  float catPawPatch = smoothstep( 0.36, 0.78, catPawNoise ) * shoreDamp;
+
+  // Per-pixel analytical Gerstner partial derivatives + wind-gust-amplified directional capillary ripple trains
+  const float angles[ 9 ] = float[ 9 ]( 0.0, 0.24, -0.29, 0.48, -0.56, 0.12, 0.08, -0.18, 0.29 );
+  const float wavelengths[ 9 ] = float[ 9 ]( 0.58, 0.42, 0.31, 0.22, 0.155, 0.108, 0.082, 0.058, 0.041 );
+  const float amps[ 9 ] = float[ 9 ]( 0.0090, 0.0070, 0.0052, 0.0037, 0.0026, 0.0018, 0.00125, 0.00088, 0.00058 );
+  const float steeps[ 9 ] = float[ 9 ]( 0.36, 0.34, 0.32, 0.29, 0.26, 0.23, 0.24, 0.20, 0.16 );
 
   vec3 dPdx = vec3( 1.0, 0.0, 0.0 );
   vec3 dPdz = vec3( 0.0, 0.0, 1.0 );
@@ -875,7 +883,7 @@ void main() {
     vec2 d = rot2dFrag( wDir, angles[ i ] );
     float k = 6.2831853 / wavelengths[ i ];
     float omega = sqrt( 9.81 * k + 0.000074 * k * k * k );
-    float capBoost = ( i >= 6 ) ? ( 0.5 + 0.85 * gustEnv ) : 1.0;
+    float capBoost = ( i >= 6 ) ? ( ( 0.65 + 1.15 * gustEnv ) * ( 0.45 + 1.35 * catPawPatch ) ) : ( 0.88 + 0.38 * catPawPatch );
     float a = amps[ i ] * gain * capBoost;
     float ph = k * dot( d, xz ) - omega * uTek17WindTime;
     float s = sin( ph );
@@ -892,27 +900,36 @@ void main() {
     dPdz.z -= qka * d.y * d.y * s;
   }
 
+  // Fine downwind micro-capillary wind-streak texture inside passing wind gusts
+  vec2 streakUv = vec2( dot( xz, wDir ) * 14.5 - uTek17WindTime * 6.4, dot( xz, wOrtho ) * 26.0 );
+  float streakRipple = ( pondNoise2( streakUv ) - 0.5 ) * 0.095 * catPawPatch * clamp( gustEnv, 0.25, 1.8 );
+  dPdx.y += streakRipple * wDir.x;
+  dPdz.y += streakRipple * wDir.y;
+
   vec3 N = normalize( cross( dPdz, dPdx ) );
   vec3 V = normalize( cameraPosition - vPondWorldPos );
   vec3 sunDir = normalize( uSunDir );
 
-  float waterDepth = max( 0.006, vPondWorldPos.y - vPondBedY );
+  float waterDepth = max( 0.008, vPondWorldPos.y - vPondBedY );
+  float depthNorm = smoothstep( 0.08, 1.02, waterDepth );
 
   // ---------------------------------------------------------------------------
-  // 1. IN-WATER VOLUMETRIC CAUSTIC SCATTER & CRYSTAL NORDIC SPRING-WATER TINT
-  // (Underlying 3D pond bed & 15 submerged rocks shine clearly through our partly-transparent water column!)
+  // 1. CLEAR NORDIC SAPPHIRE-CERULEAN WATER COLUMN & VOLUMETRIC CAUSTIC SHAFTS
+  // (Crystal aqua-blue at the shallow rim grading into rich deep Nordic sapphire blue over the 1.05 m center!)
   // ---------------------------------------------------------------------------
+  vec3 shallowBlue = vec3( 0.042, 0.245, 0.485 );
+  vec3 deepSapphire = vec3( 0.012, 0.105, 0.345 );
   vec3 deepBodyCol = ( uDaylight > 0.5 )
-    ? vec3( 0.042, 0.185, 0.205 )
-    : vec3( 0.008, 0.028, 0.044 );
+    ? mix( shallowBlue, deepSapphire, depthNorm )
+    : vec3( 0.006, 0.024, 0.068 );
 
-  // Subtle suspended-particle volumetric caustic shafts inside the deeper 65 cm water column
-  vec2 volUv = ( xz - N.xz * 0.22 ) * 4.1 - wDir * ( uTek17WindTime * 0.68 );
-  float volCaust = pow( pondVoronoiCaustic( volUv ), 2.2 ) * smoothstep( 0.04, 0.28, waterDepth ) * uDaylight;
-  deepBodyCol += vec3( 0.16, 0.28, 0.25 ) * volCaust * ( 0.45 + 0.55 * gustEnv );
+  // Subtle suspended-particle volumetric caustic shafts inside the 1.05 m blue water column
+  vec2 volUv = ( xz - N.xz * 0.24 ) * 4.1 - wDir * ( uTek17WindTime * 0.68 );
+  float volCaust = pow( pondVoronoiCaustic( volUv ), 2.2 ) * smoothstep( 0.05, 0.35, waterDepth ) * uDaylight;
+  deepBodyCol += vec3( 0.10, 0.26, 0.36 ) * volCaust * ( 0.45 + 0.55 * gustEnv );
 
   // ---------------------------------------------------------------------------
-  // 2. FRESNEL REFLECTION OF REAL NORDIC SKY, CLOUDS & SHORELINE TREE CANOPY
+  // 2. FRESNEL REFLECTION OF NORDIC COBALT SKY, CLOUDS & PLANAR SCENE MIRROR
   // ---------------------------------------------------------------------------
   vec3 R = reflect( -V, N );
   R.y = max( R.y, 0.005 );
@@ -920,33 +937,32 @@ void main() {
 
   vec3 skyRefl;
   if ( uDaylight > 0.5 ) {
-    vec3 zenithCol = vec3( 0.015, 0.082, 0.335 );
-    vec3 midSkyCol = vec3( 0.062, 0.235, 0.625 );
-    vec3 horizonCol = uFogColorLinear;
-    skyRefl = mix( horizonCol, midSkyCol, smoothstep( 0.02, 0.28, rElev ) );
-    skyRefl = mix( skyRefl, zenithCol, pow( smoothstep( 0.2, 0.92, rElev ), 0.72 ) );
+    vec3 zenithCol = vec3( 0.018, 0.115, 0.465 );
+    vec3 midSkyCol = vec3( 0.058, 0.265, 0.715 );
+    vec3 horizonCol = mix( uFogColorLinear, vec3( 0.16, 0.42, 0.78 ), 0.52 );
+    skyRefl = mix( horizonCol, midSkyCol, smoothstep( 0.01, 0.26, rElev ) );
+    skyRefl = mix( skyRefl, zenithCol, pow( smoothstep( 0.18, 0.90, rElev ), 0.72 ) );
 
     vec2 reflCloudUv = ( R.xz / ( rElev + 0.14 ) ) * 0.35 + vec2( uTek17WindTime * 0.0085, uTek17WindTime * 0.0032 );
     float cField = pondNoise2( reflCloudUv ) * 0.65 + pondNoise2( reflCloudUv * 2.3 ) * 0.35;
-    float cloudAmt = smoothstep( 0.52, 0.78, cField ) * smoothstep( 0.03, 0.20, rElev );
-    skyRefl = mix( skyRefl, vec3( 0.95, 0.94, 0.90 ), cloudAmt * 0.78 );
-
-    float treeSilhouette = smoothstep( 0.26, 0.04, rElev ) * smoothstep( 0.2, -0.5, R.x );
-    skyRefl = mix( skyRefl, vec3( 0.022, 0.052, 0.032 ), treeSilhouette * 0.58 );
+    float cloudAmt = smoothstep( 0.54, 0.80, cField ) * smoothstep( 0.05, 0.24, rElev );
+    skyRefl = mix( skyRefl, vec3( 0.86, 0.91, 0.96 ), cloudAmt * 0.62 );
   } else {
-    skyRefl = mix( uFogColorLinear, vec3( 0.006, 0.016, 0.044 ), smoothstep( 0.0, 0.6, rElev ) );
+    skyRefl = mix( uFogColorLinear, vec3( 0.008, 0.022, 0.068 ), smoothstep( 0.0, 0.6, rElev ) );
   }
 
-  // Exact water Schlick Fresnel (IOR 1.333 -> F0 = 0.02) + crystal-clear reflective pond response
+  // Exact water Schlick Fresnel (IOR 1.333 -> F0 = 0.02) + wind-riffled wavelet slope response
   float cosTheta = clamp( dot( N, V ), 0.0, 1.0 );
   float fresnel = 0.02 + 0.98 * pow( 1.0 - cosTheta, 5.0 );
-  float waveSlopeTilt = clamp( length( N.xz ) * 3.2, 0.0, 0.24 );
-  float mirrorFresnel = clamp( 0.10 + 0.80 * pow( 1.0 - cosTheta, 2.75 ) + waveSlopeTilt * 0.35, 0.10, 0.88 );
+  float waveSlopeMag = length( N.xz );
+  float waveSlopeTilt = clamp( waveSlopeMag * 3.8, 0.0, 0.34 );
+  float mirrorFresnel = clamp( 0.13 + 0.74 * pow( 1.0 - cosTheta, 2.85 ) + waveSlopeTilt * 0.42, 0.13, 0.86 );
 
-  // Real-time offscreen Planar Mirror Reflection perturbed in 3D world space by small Gerstner + capillary wave normals!
+  // Real-time offscreen Planar Mirror Reflection perturbed by Gerstner + wind-gust capillary normals,
+  // harmonized with Nordic sky blue so the pond always retains realistic blue sky-water coloration!
   vec3 reflColor = skyRefl;
   if ( uHasPlanarReflection > 0.5 ) {
-    float distortMeters = mix( 0.78, 1.68, fresnel ) * ( 0.32 + 0.68 * shoreDamp );
+    float distortMeters = mix( 0.85, 1.85, fresnel ) * ( 0.32 + 0.68 * shoreDamp );
     vec4 reflProj = uReflectionMatrix * vec4(
       vPondWorldPos.x + N.x * distortMeters,
       ${NORDIC_POND_WATER_Y.toFixed(3)},
@@ -955,38 +971,46 @@ void main() {
     );
     if ( reflProj.w > 0.001 ) {
       vec2 reflUv = reflProj.xy / reflProj.w;
-      // Smooth edge-margin fade to analytical skyRefl if a steep wave tilt pushes UV outside the viewport frustum
       vec2 borderDist = min( reflUv, vec2( 1.0 ) - reflUv );
-      float inBounds = smoothstep( 0.0, 0.035, min( borderDist.x, borderDist.y ) );
+      float inBounds = smoothstep( 0.0, 0.04, min( borderDist.x, borderDist.y ) );
       vec3 planarSample = texture2D( uReflectionMap, clamp( reflUv, vec2( 0.003 ), vec2( 0.997 ) ) ).rgb;
-      reflColor = mix( skyRefl, planarSample, inBounds );
+      vec3 blueHarmonizedPlanar = mix( planarSample, skyRefl, 0.34 );
+      reflColor = mix( skyRefl, blueHarmonizedPlanar, inBounds );
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 3. GGX SOLAR SPECULAR SPARKLE ON WIND-RIPPLED GERSTNER WAVELETS
+  // 3. GGX SOLAR SPARKLE & TRAVELLING WIND-RIPPLE CREST GLINTS
   // ---------------------------------------------------------------------------
   vec3 H = normalize( sunDir + V );
   float dotNH = max( dot( N, H ), 0.0 );
   float dotNL = max( dot( N, sunDir ), 0.0 );
-  float alpha = 0.032 + 0.018 * gustEnv;
+  float alpha = 0.030 + 0.022 * gustEnv + 0.014 * catPawPatch;
   float a2 = alpha * alpha;
   float denom = dotNH * dotNH * ( a2 - 1.0 ) + 1.0;
   float D = a2 / ( 3.14159265 * denom * denom );
-  vec3 sunRadiance = ( uDaylight > 0.5 ) ? vec3( 3.2, 2.78, 2.22 ) : vec3( 0.16, 0.22, 0.36 );
+  vec3 sunRadiance = ( uDaylight > 0.5 ) ? vec3( 3.2, 2.85, 2.35 ) : vec3( 0.16, 0.22, 0.36 );
   vec3 specCol = sunRadiance * D * fresnel * dotNL * 0.22;
 
-  // Radiative-Transfer Partial Transparency + Full-Vibrancy Planar Mirror Reflection:
-  // Preserves 50%-78% visibility straight down to the sandy pebble bottom & submerged stones at normal angles
-  // while keeping reflected trees, sky, clouds, house & lanterns crisp and un-dimmed on the rippled surface!
-  float waterTransmittance = exp( -waterDepth * 0.62 );
+  // Small silver-blue wind-crest highlights where passing wind gusts riffle the wavelet crests
+  float upwindTilt = max( 0.0, -dot( N.xz, wDir ) );
+  vec3 windCrestSheen =
+    vec3( 0.24, 0.44, 0.72 ) *
+    smoothstep( 0.035, 0.19, upwindTilt ) *
+    ( 0.45 + 0.85 * catPawPatch ) *
+    shoreDamp *
+    uDaylight;
+
+  // Radiative-Transfer Partial Transparency + Rich Blue Depth + Un-Dimmed Reflections:
+  // Transparent straight down to the 1.05 m sandy bed & submerged stones while visibly blue and wind-rippled!
+  float waterTransmittance = exp( -waterDepth * 0.46 );
   float bottomVisibility = ( 1.0 - mirrorFresnel ) * waterTransmittance;
   float shoreMeniscus = smoothstep( 0.935, 0.992, vPondMetric ) * ( 1.0 - smoothstep( 0.992, 1.014, vPondMetric ) );
 
   vec3 inWaterScatter = ( 1.0 - mirrorFresnel ) * ( 1.0 - waterTransmittance ) * deepBodyCol;
-  vec3 surfaceRefl = mirrorFresnel * reflColor * 1.14 + skyRefl * shoreMeniscus * 0.16;
-  float specAlpha = clamp( length( specCol ) * 0.26, 0.0, 0.36 );
-  float surfaceOpacity = clamp( ( 1.0 - bottomVisibility ) + specAlpha + shoreMeniscus * 0.14, 0.15, 0.86 );
+  vec3 surfaceRefl = mirrorFresnel * reflColor * 1.12 + windCrestSheen * 0.55 + skyRefl * shoreMeniscus * 0.18;
+  float specAlpha = clamp( length( specCol ) * 0.26 + length( windCrestSheen ) * 0.18, 0.0, 0.38 );
+  float surfaceOpacity = clamp( ( 1.0 - bottomVisibility ) + specAlpha + shoreMeniscus * 0.14, 0.20, 0.85 );
   vec3 waterCol = ( inWaterScatter + surfaceRefl + specCol ) / max( surfaceOpacity, 0.06 );
 
   float edgeAlpha = 1.0 - smoothstep( 0.976, 1.014, vPondMetric );
@@ -1028,7 +1052,7 @@ export function createPondWaterMaterial(daylight = true): THREE.ShaderMaterial {
   });
 }
 
-function createPondWaterSurfaceGeometry(): THREE.BufferGeometry {
+export function createPondWaterSurfaceGeometry(): THREE.BufferGeometry {
   const radialSegs = 44;
   const thetaSegs = 88;
   const positions: number[] = [];
@@ -1059,8 +1083,12 @@ function createPondWaterSurfaceGeometry(): THREE.BufferGeometry {
       const b = a + 1;
       const c = (r + 1) * stride + t;
       const d = c + 1;
-      indices.push(a, d, b);
-      indices.push(a, c, d);
+      // Strict CCW upward (+Y) winding: (dP/dtheta) x (dP/dr) = (0, +r*Rx*Rz, 0) > 0!
+      // At r === 0, pos(a) === pos(b) is the center pole, so omit the zero-area (a, b, d) cap triangle.
+      if (r > 0) {
+        indices.push(a, b, d);
+      }
+      indices.push(a, d, c);
     }
   }
 
@@ -1069,20 +1097,24 @@ function createPondWaterSurfaceGeometry(): THREE.BufferGeometry {
   geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geom.setIndex(indices);
   geom.computeVertexNormals();
+  const waterNorm = geom.getAttribute('normal');
+  for (let t = 0; t <= thetaSegs; t++) {
+    waterNorm.setXYZ(t, 0, 1, 0);
+  }
   geom.computeBoundingSphere();
   return geom;
 }
 
-function createPondBasinGeometry(): THREE.BufferGeometry {
-  const radialSegs = 36;
-  const thetaSegs = 64;
+export function createPondBasinGeometry(): THREE.BufferGeometry {
+  const radialSegs = 44;
+  const thetaSegs = 88;
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
   for (let r = 0; r <= radialSegs; r++) {
-    const pm = (r / radialSegs) * 1.28;
+    const pm = (r / radialSegs) * 1.34;
     for (let t = 0; t <= thetaSegs; t++) {
       const theta = (t / thetaSegs) * Math.PI * 2;
       const contour =
@@ -1093,17 +1125,22 @@ function createPondBasinGeometry(): THREE.BufferGeometry {
       const rActual = pm * contour;
       const wx = NORDIC_POND_CENTER_X + Math.cos(theta) * rActual * NORDIC_POND_RX;
       const wz = NORDIC_POND_CENTER_Z + Math.sin(theta) * rActual * NORDIC_POND_RZ;
-      const outerFade = 1 - smoothstep(1.18, 1.28, pm);
-      const wy = -0.92 + getNordicTerrainDeltaY(wx, wz) + 0.003 * outerFade;
+      // Tuck outer rim (-2 mm) cleanly beneath overlapping meadow turf triangles at pm > 1.18 with zero Z-fighting
+      const outerTuck = smoothstep(1.16, 1.34, pm) * -0.004;
+      const wy = -0.92 + getNordicTerrainDeltaY(wx, wz) + outerTuck;
       positions.push(wx, wy, wz);
       uvs.push(wx * 0.45, wz * 0.45);
 
-      // Bright glacial river-sand & quartz-pebble pond floor clearly visible through partly-transparent water -> mossy shoreline turf
-      const grassBank = smoothstep(1.02, 1.18, pm);
-      const centerDepthTone = 0.84 + 0.16 * smoothstep(0.0, 0.8, pm);
-      const cr = (0.58 * centerDepthTone) * (1 - grassBank) + 0.34 * grassBank;
-      const cg = (0.53 * centerDepthTone) * (1 - grassBank) + 0.46 * grassBank;
-      const cb = (0.43 * centerDepthTone) * (1 - grassBank) + 0.26 * grassBank;
+      // Bright glacial river-sand & quartz-pebble pond floor -> wet stone rim -> lush meadow grass bank matching SITE_TEX.grass!
+      const shorePebble = smoothstep(0.88, 1.0, pm) * (1 - smoothstep(1.01, 1.08, pm));
+      const grassBank = smoothstep(1.01, 1.12, pm);
+      const centerDepthTone = 0.86 + 0.14 * smoothstep(0.0, 0.82, pm);
+      let cr = 0.64 * centerDepthTone;
+      let cg = 0.59 * centerDepthTone;
+      let cb = 0.5 * centerDepthTone;
+      cr = cr * (1 - shorePebble * 0.28) * (1 - grassBank) + 0.29 * grassBank;
+      cg = cg * (1 - shorePebble * 0.24) * (1 - grassBank) + 0.42 * grassBank;
+      cb = cb * (1 - shorePebble * 0.2) * (1 - grassBank) + 0.21 * grassBank;
       colors.push(cr, cg, cb);
     }
   }
@@ -1115,8 +1152,11 @@ function createPondBasinGeometry(): THREE.BufferGeometry {
       const b = a + 1;
       const c = (r + 1) * stride + t;
       const d = c + 1;
-      indices.push(a, d, b);
-      indices.push(a, c, d);
+      // Strict CCW upward (+Y) winding so FrontSide never backface-culls the pond basin!
+      if (r > 0) {
+        indices.push(a, b, d);
+      }
+      indices.push(a, d, c);
     }
   }
 
@@ -1126,6 +1166,11 @@ function createPondBasinGeometry(): THREE.BufferGeometry {
   geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geom.setIndex(indices);
   geom.computeVertexNormals();
+  // Smooth C1 pole normal at the horizontal uBowl = r^1.65 pond floor center (eliminates 88-spoke pole star & seam 0-normal)
+  const basinNorm = geom.getAttribute('normal');
+  for (let t = 0; t <= thetaSegs; t++) {
+    basinNorm.setXYZ(t, 0, 1, 0);
+  }
   return geom;
 }
 
@@ -1221,11 +1266,11 @@ const POND_MATS = {
   submergedStone: applyWorldProceduralNoise(
     new THREE.MeshStandardMaterial({
       map: POND_COBBLE_COLOR,
-      color: '#959ca3',
+      color: '#a8cbe4',
       normalMap: POND_BASIN_NORMAL,
       normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.42,
-      metalness: 0.05,
+      roughness: 0.48,
+      metalness: 0.04,
     }),
     { scale: 2.4, albedoAmp: 0.12, roughnessAmp: 0.12, microBumpAmp: 0.05, seed: 417.9 }
   ),

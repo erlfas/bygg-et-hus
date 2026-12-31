@@ -386,15 +386,15 @@ export function getNordicTerrainDeltaY(wx: number, wz: number): number {
     baseDeltaY = blend * (rolling + ridge);
   }
 
-  // Carve full-volume 65 cm U-shaped pond bowl + leveled 360° shoreline bank berm (+4.2 cm above brimming water)
+  // Carve full-volume 1.05 m deep U-shaped pond bowl + leveled 360° shoreline bank berm (+4.2 cm above brimming water)
   const pm = getNordicPondMetric(wx, wz);
   if (pm < 1.38) {
     let pondDeltaY: number;
     if (pm <= 1.0) {
-      // Quadratic U-bowl from -0.616 m (world Y = -1.536 m, 65 cm water depth!) up to +0.034 m (world Y = -0.886 m waterline) at pm = 1.0
+      // Deep U-bowl from -1.016 m (world Y = -1.936 m => 1.05 m water depth beneath -0.886 m waterline!) up to +0.034 m at pm = 1.0
       const tIn = smoothstep(0.0, 1.0, pm);
-      const uBowl = tIn * tIn;
-      pondDeltaY = -0.616 * (1 - uBowl) + 0.034 * uBowl;
+      const uBowl = Math.pow(tIn, 1.65);
+      pondDeltaY = -1.016 * (1 - uBowl) + 0.034 * uBowl;
     } else if (pm <= 1.14) {
       // Gentle dry shoreline bank rising from waterline (+0.034) up to +0.076 m (world Y = -0.844 m)
       const tRim = smoothstep(1.0, 1.14, pm);

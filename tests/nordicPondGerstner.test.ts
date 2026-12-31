@@ -18,7 +18,9 @@ import {
   POND_WATER_VERTEX_SHADER,
   applyPondUnderwaterCaustics,
   computePlanarReflectionMatrices,
+  createPondBasinGeometry,
   createPondWaterMaterial,
+  createPondWaterSurfaceGeometry,
   evaluatePondCaustics,
   evaluatePondGerstnerWaves,
 } from '../src/components/three/NordicGardenPond3D';
@@ -30,22 +32,22 @@ import {
 } from '../src/components/three/InstancedGrass3D';
 
 describe('Exterior Garden Pond Basin, Small Wind-Coupled Gerstner Waves & Shoreline Grass Exclusion', () => {
-  it('carves a full-volume 65 cm U-bowl pond bed with a 360-degree leveled shoreline berm clear of the gravel pad', () => {
+  it('carves a full-volume 1.05 m deep U-bowl pond bed with a 360-degree leveled shoreline berm clear of the gravel pad', () => {
     assert.equal(getNordicPondMetric(NORDIC_POND_CENTER_X, NORDIC_POND_CENTER_Z), 0);
     const centerGroundY = -0.92 + getNordicTerrainDeltaY(NORDIC_POND_CENTER_X, NORDIC_POND_CENTER_Z);
     assert.ok(
-      Math.abs(centerGroundY - -1.536) < 1e-4,
-      `Pond center bed should be -1.536 m (65 cm deep beneath brimming -0.886 m waterline), got ${centerGroundY}`
+      Math.abs(centerGroundY - -1.936) < 1e-4,
+      `Pond center bed should be -1.936 m (1.05 m deep beneath brimming -0.886 m waterline), got ${centerGroundY}`
     );
     assert.ok(
-      Math.abs((NORDIC_POND_WATER_Y - centerGroundY) - 0.65) < 1e-4,
-      `Expected 0.65 m deep water column at pond center, got ${NORDIC_POND_WATER_Y - centerGroundY}`
+      Math.abs((NORDIC_POND_WATER_Y - centerGroundY) - 1.05) < 1e-4,
+      `Expected 1.05 m deep water column at pond center, got ${NORDIC_POND_WATER_Y - centerGroundY}`
     );
 
-    // Verify U-bowl holds deep water volume halfway out toward the bank (pm = 0.5 -> > 45 cm deep)
+    // Verify U-bowl holds deep water volume halfway out toward the bank (pm = 0.5 -> > 70 cm deep)
     const midX = NORDIC_POND_CENTER_X + 0.5 * NORDIC_POND_RX * (1 + 0.085 * Math.sin(0.65) + 0.055 * Math.cos(-1.05) + 0.032 * Math.sin(2.1));
     const midDepth = NORDIC_POND_WATER_Y - (-0.92 + getNordicTerrainDeltaY(midX, NORDIC_POND_CENTER_Z));
-    assert.ok(midDepth > 0.45, `Expected full U-bowl mid-radius water depth > 0.45 m, got ${midDepth}`);
+    assert.ok(midDepth > 0.7, `Expected full U-bowl mid-radius water depth > 0.70 m, got ${midDepth}`);
 
     // Verify all 36 azimuth directions around the organic scalloped contour
     for (let i = 0; i < 36; i++) {
@@ -132,10 +134,15 @@ describe('Exterior Garden Pond Basin, Small Wind-Coupled Gerstner Waves & Shorel
     assert.ok(POND_WATER_FRAGMENT_SHADER.includes('vec3 N = normalize( cross( dPdz, dPdx ) );'));
     assert.ok(POND_WATER_FRAGMENT_SHADER.includes('fresnel = 0.02 + 0.98 * pow( 1.0 - cosTheta, 5.0 )'));
     assert.ok(
-      POND_WATER_FRAGMENT_SHADER.includes('waterTransmittance = exp( -waterDepth * 0.62 )') &&
+      POND_WATER_FRAGMENT_SHADER.includes('waterTransmittance = exp( -waterDepth * 0.46 )') &&
         POND_WATER_FRAGMENT_SHADER.includes('bottomVisibility = ( 1.0 - mirrorFresnel ) * waterTransmittance') &&
-        POND_WATER_FRAGMENT_SHADER.includes('texture2D( uReflectionMap'),
-      'Water shader must combine Beer-Lambert partial transparency to bottom with planar mirror reflection'
+        POND_WATER_FRAGMENT_SHADER.includes('texture2D( uReflectionMap') &&
+        POND_WATER_FRAGMENT_SHADER.includes('shallowBlue') &&
+        POND_WATER_FRAGMENT_SHADER.includes('deepSapphire') &&
+        POND_WATER_FRAGMENT_SHADER.includes('catPawPatch') &&
+        POND_WATER_FRAGMENT_SHADER.includes('streakRipple') &&
+        POND_WATER_FRAGMENT_SHADER.includes('windCrestSheen'),
+      'Water shader must combine sapphire-blue Beer-Lambert transparency to 1.05 m bottom, travelling wind-gust ripples & planar reflection'
     );
     assert.equal(mat.transparent, true);
     assert.equal(mat.depthWrite, false, 'Water surface must use depthWrite=false so 3D bed & stone caustics render cleanly beneath');
@@ -257,6 +264,70 @@ describe('Exterior Garden Pond Basin, Small Wind-Coupled Gerstner Waves & Shorel
       );
     }
     meadowGeom.dispose();
+  });
+
+  it('winds 100% of non-degenerate PondWaterSurface and PondBasin triangles strictly upward (+Y CCW) so FrontSide never backface-culls', () => {
+    const geoms: [string, THREE.BufferGeometry][] = [
+      ['PondWaterSurface', createPondWaterSurfaceGeometry()],
+      ['PondBasin', createPondBasinGeometry()],
+    ];
+
+    const pA = new THREE.Vector3();
+    const pB = new THREE.Vector3();
+    const pC = new THREE.Vector3();
+    const ab = new THREE.Vector3();
+    const ac = new THREE.Vector3();
+    const cross = new THREE.Vector3();
+
+    for (const [label, geom] of geoms) {
+      const pos = geom.getAttribute('position');
+      const norm = geom.getAttribute('normal');
+      const idx = geom.getIndex();
+      assert.ok(pos && norm && idx, `${label} must have position, normal, and index attributes`);
+
+      let nonDegenerateTris = 0;
+      let maxPm = 0;
+
+      for (let i = 0; i < idx.count; i += 3) {
+        pA.fromBufferAttribute(pos, idx.getX(i));
+        pB.fromBufferAttribute(pos, idx.getX(i + 1));
+        pC.fromBufferAttribute(pos, idx.getX(i + 2));
+
+        maxPm = Math.max(
+          maxPm,
+          getNordicPondMetric(pA.x, pA.z),
+          getNordicPondMetric(pB.x, pB.z),
+          getNordicPondMetric(pC.x, pC.z)
+        );
+
+        ab.subVectors(pB, pA);
+        ac.subVectors(pC, pA);
+        cross.crossVectors(ab, ac);
+        const area2 = cross.length();
+        assert.ok(area2 > 1e-8, `${label} triangle ${i / 3} is degenerate (zero area)`);
+        nonDegenerateTris++;
+        assert.ok(
+          cross.y > 0,
+          `${label} triangle ${i / 3} faces downward (cross.y=${cross.y.toExponential(3)}) and would be FrontSide backface-culled!`
+        );
+      }
+
+      assert.ok(nonDegenerateTris > 7000, `${label} expected > 7000 upward triangles, got ${nonDegenerateTris}`);
+
+      for (let v = 0; v < norm.count; v++) {
+        const ny = norm.getY(v);
+        assert.ok(ny > 0.35, `${label} vertex ${v} normal Y=${ny} must point upward (+Y)`);
+      }
+
+      if (label === 'PondBasin') {
+        assert.ok(
+          maxPm >= 1.33,
+          `PondBasin outer rim maxPm=${maxPm.toFixed(3)} must overlap seamlessly beneath the minPm >= 1.055 meadow cutout`
+        );
+      }
+
+      geom.dispose();
+    }
   });
 
   it('computes exact planar reflection virtual camera mirroring, projective UV mapping & oblique underwater clipping', () => {
