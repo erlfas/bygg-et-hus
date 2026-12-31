@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -13,9 +13,14 @@ import {
   getVertexWindDepthMaterial,
 } from './vertexWind';
 import {
+  createFlowingConcreteJetMaterial,
+  createParabolicConcreteStreamGeometry,
   getStep3PourProgressU,
   getStep3PumpNozzleTarget,
   sampleConcretePourSurfaceY,
+  sampleParabolicConcreteJetPoint,
+  stepSharedConcretePourClock,
+  updateParabolicConcreteStreamGeometry,
 } from './concretePourPhysics';
 
 const PROP_GEOMS = {
@@ -521,12 +526,31 @@ const WasteContainer: React.FC<{ position: [number, number, number] }> = ({ posi
 
 // Pooled wet B30 concrete slurry materials & geometries for Step 3 live pouring simulation
 const POUR_MATS = {
-  wetConcrete: new THREE.MeshStandardMaterial({ color: '#646c77', roughness: 0.22, metalness: 0.08 }),
-  wetConcreteDark: new THREE.MeshStandardMaterial({ color: '#4f5661', roughness: 0.19, metalness: 0.09 }),
+  wetConcreteGlob: new THREE.MeshStandardMaterial({ color: '#abb4c2', roughness: 0.2, metalness: 0.06 }),
+  wetConcreteSplash: new THREE.MeshStandardMaterial({ color: '#c4ccd8', roughness: 0.18, metalness: 0.05 }),
+  splashRingA: new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  }),
+  splashRingB: new THREE.MeshStandardMaterial({
+    color: '#94a3b8',
+    roughness: 0.22,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+  }),
 };
-const POUR_JET_UNIT_GEOM = new THREE.CylinderGeometry(0.056, 0.078, 1.0, 14);
-const POUR_DROP_GEOM = new THREE.SphereGeometry(0.036, 8, 8);
-const POUR_DROP_INDICES = Array.from({ length: 10 }, (_, i) => i);
+const POUR_DROP_GEOM = new THREE.SphereGeometry(0.044, 8, 8);
+const POUR_SPLASH_RING_GEOM = new THREE.RingGeometry(0.18, 0.34, 24);
+const POUR_STREAM_GLOB_COUNT = 16;
+const POUR_SPLASH_DROP_COUNT = 12;
+const POUR_TOTAL_DROP_INDICES = Array.from(
+  { length: POUR_STREAM_GLOB_COUNT + POUR_SPLASH_DROP_COUNT },
+  (_, i) => i
+);
 
 const PUMP_TRUCK_POS: [number, number, number] = [7.6, -0.89, 6.2];
 const PUMP_TRUCK_ROT_Y = -2.35;
@@ -534,15 +558,17 @@ const PUMP_BASE_ARM_LENS = [4.632494, 3.705401, 2.54951] as const;
 const PUMP_IK_ARM_LENS = [5.85, 5.05, 3.85] as const;
 const PUMP_PIPE_OFF_X = [0.221, 0.1885, 0.156] as const;
 const PUMP_HOSE_BASE_LEN = 3.1;
-const PUMP_HOSE_ACTIVE_LEN = 2.85;
+const DOWN_AXIS_LOCAL = new THREE.Vector3(0, -1, 0);
 
 /**
- * Complete Blender-Built 4-Axle Norwegian Concrete Pump Truck (Betongpumpebil) with Live 3-Stage Z-Boom IK!
+ * Complete Blender-Built 4-Axle Norwegian Concrete Pump Truck (Betongpumpebil) with Active Spreading Z-Boom IK
+ * & Visible Parabolic Pressurized B30 Concrete Spray Stream!
  * - Articulates `PumpBoomTurret`, `BoomArm_0..2`, `DeliveryPipe_0..2`, `BoomJoint_0..2`, `PumpLiftCyl/Rod`,
- *   `HoseCoupling`, and flexible `PouringHose` so the rubber end-hose tracks `getStep3PumpNozzleTarget(pourU)`
- *   1:1 across all 4 bays of the 9.64 × 7.74 m foundation basin.
- * - Streams a pulsating 3D wet B30 concrete jet directly from the exact world-space `PouringHose` outlet into
- *   the rising deformable 3D concrete mound (`sampleConcretePourSurfaceY`) with zero fake flat puddle discs!
+ *   `HoseCoupling`, and angled flexible `PouringHose` so the crane boom visibly sweeps around in spreading arcs
+ *   (`spredebevegelse`) distributing concrete across all 4 bays of the 9.58 × 7.68 m foundation basin.
+ * - Shoots a scrolling, pulsating 16-ring parabolic 3D B30 concrete jet (~1.3 m drop + 0.35–0.65 m spray throw)
+ *   coaxially out of the tilted rubber hose mouth, accompanied by 28 flying concrete globs/droplets and
+ *   expanding aerated cement-slurry splash rings right on top of the rising 3D concrete mound!
  */
 const ConcretePumpTruckInner: React.FC = () => {
   const { scene } = useGLTF('/models/concrete_pump_truck.glb');
@@ -556,6 +582,17 @@ const ConcretePumpTruckInner: React.FC = () => {
     });
     return c;
   }, [scene]);
+
+  const parabolicStreamGeom = useMemo(() => createParabolicConcreteStreamGeometry(), []);
+  const jetFlowBundle = useMemo(() => createFlowingConcreteJetMaterial(), []);
+
+  useEffect(() => {
+    return () => {
+      parabolicStreamGeom.dispose();
+      jetFlowBundle.material.dispose();
+      jetFlowBundle.texture.dispose();
+    };
+  }, [parabolicStreamGeom, jetFlowBundle]);
 
   const rigRefs = useRef<{
     turret: THREE.Object3D | null;
@@ -581,18 +618,27 @@ const ConcretePumpTruckInner: React.FC = () => {
 
   const smoothStateRef = useRef({
     initialized: false,
-    yaw: 0.34,
-    reach: 8.5,
-    nozzleLocalY: 1.15,
+    hoseTopX: -3.5,
+    hoseTopY: 3.9,
+    hoseTopZ: -2.8,
+    mouthX: -3.9,
+    mouthY: 1.28,
+    mouthZ: -3.1,
+    impactX: -4.0,
+    impactZ: -3.18,
   });
 
   const worldStreamGroupRef = useRef<THREE.Group | null>(null);
-  const mainJetRef = useRef<THREE.Mesh | null>(null);
+  const splashRingARef = useRef<THREE.Mesh | null>(null);
+  const splashRingBRef = useRef<THREE.Mesh | null>(null);
   const dropsRef = useRef<(THREE.Mesh | null)[]>([]);
-  const pourTimeRef = useRef(0);
-  const nozzleWorldVec = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame((_, rawDelta) => {
+  const hoseVecLocal = useMemo(() => new THREE.Vector3(), []);
+  const hoseDirLocal = useMemo(() => new THREE.Vector3(), []);
+  const hoseQuatLocal = useMemo(() => new THREE.Quaternion(), []);
+  const jetSampleVec = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame((state, rawDelta) => {
     const rig = rigRefs.current;
     if (!rig.ready) {
       rig.turret = cloned.getObjectByName('PumpBoomTurret') ?? null;
@@ -622,47 +668,46 @@ const ConcretePumpTruckInner: React.FC = () => {
     if (!turret) return;
 
     const dt = Math.min(rawDelta, 0.05);
-    if (liveBuildSync.playing) {
-      pourTimeRef.current += dt;
-    }
-    const t = pourTimeRef.current;
-
+    const pourAnimSec = stepSharedConcretePourClock(state.clock.elapsedTime, dt, liveBuildSync.playing);
     const pourU = getStep3PourProgressU(liveBuildSync.stepProgress);
-    const target = getStep3PumpNozzleTarget(pourU, t);
+    const target = getStep3PumpNozzleTarget(pourU, pourAnimSec);
 
-    // Transform desired world-space (target.x, target.z) into PumpBoomTurret local radial plane
-    const dx0 = target.x - PUMP_TRUCK_POS[0];
-    const dz0 = target.z - PUMP_TRUCK_POS[2];
-    const cosInv = Math.cos(-PUMP_TRUCK_ROT_Y);
-    const sinInv = Math.sin(-PUMP_TRUCK_ROT_Y);
-    const truckLocalX = dx0 * cosInv + dz0 * sinInv;
-    const truckLocalZ = -dx0 * sinInv + dz0 * cosInv;
-    const relX = truckLocalX;
-    const relZ = truckLocalZ - 0.85; // PumpBoomTurret sits at truck-local (0, 1.12, 0.85)
-
-    const desiredYaw = Math.atan2(relX, relZ);
-    const desiredReach = THREE.MathUtils.clamp(Math.hypot(relX, relZ), 3.35, 14.2);
-    // Turret origin sits at world Y = -0.89 + 1.12 = +0.23 m
-    const desiredNozzleLocalY = target.nozzleY - (PUMP_TRUCK_POS[1] + 1.12);
-
+    // Smooth hydraulic damping so rapid spreading reversals feel weighty and fluid
     const sm = smoothStateRef.current;
-    const alpha = !sm.initialized || !liveBuildSync.playing ? 1.0 : 1 - Math.exp(-8.5 * dt);
-    sm.yaw = THREE.MathUtils.lerp(sm.yaw, desiredYaw, alpha);
-    sm.reach = THREE.MathUtils.lerp(sm.reach, desiredReach, alpha);
-    sm.nozzleLocalY = THREE.MathUtils.lerp(sm.nozzleLocalY, desiredNozzleLocalY, alpha);
+    const alpha = !sm.initialized || !liveBuildSync.playing ? 1.0 : 1 - Math.exp(-9.5 * dt);
+    sm.hoseTopX = THREE.MathUtils.lerp(sm.hoseTopX, target.hoseTopX, alpha);
+    sm.hoseTopY = THREE.MathUtils.lerp(sm.hoseTopY, target.hoseTopY, alpha);
+    sm.hoseTopZ = THREE.MathUtils.lerp(sm.hoseTopZ, target.hoseTopZ, alpha);
+    sm.mouthX = THREE.MathUtils.lerp(sm.mouthX, target.mouthX, alpha);
+    sm.mouthY = THREE.MathUtils.lerp(sm.mouthY, target.mouthY, alpha);
+    sm.mouthZ = THREE.MathUtils.lerp(sm.mouthZ, target.mouthZ, alpha);
+    sm.impactX = THREE.MathUtils.lerp(sm.impactX, target.x, alpha);
+    sm.impactZ = THREE.MathUtils.lerp(sm.impactZ, target.z, alpha);
     sm.initialized = true;
 
-    turret.rotation.y = sm.yaw;
+    // Transform desired world-space hose coupling (sm.hoseTopX, sm.hoseTopY, sm.hoseTopZ) into PumpBoomTurret plane
+    const cosInv = Math.cos(-PUMP_TRUCK_ROT_Y);
+    const sinInv = Math.sin(-PUMP_TRUCK_ROT_Y);
+    const dxTop = sm.hoseTopX - PUMP_TRUCK_POS[0];
+    const dzTop = sm.hoseTopZ - PUMP_TRUCK_POS[2];
+    const topTruckX = dxTop * cosInv + dzTop * sinInv;
+    const topTruckZ = -dxTop * sinInv + dzTop * cosInv;
+    const relTopX = topTruckX;
+    const relTopZ = topTruckZ - 0.85; // PumpBoomTurret sits at truck-local (0, 1.12, 0.85)
 
-    // 3-link analytical Z-boom IK in PumpBoomTurret's vertical (Y, Z) plane:
-    // Shoulder P0 = (0, 1.45, 0) -> Elbow P1 -> Wrist P2 -> Tip P3 = (0, p3Y, sm.reach)
+    const turretYaw = Math.atan2(relTopX, relTopZ);
+    const p3Z = THREE.MathUtils.clamp(Math.hypot(relTopX, relTopZ), 3.25, 14.3);
+    const turretWorldY = PUMP_TRUCK_POS[1] + 1.12; // +0.23 m
+    const couplingLocalY = sm.hoseTopY - turretWorldY;
+    const p3Y = couplingLocalY + 0.08;
+
+    turret.rotation.y = turretYaw;
+
+    // 3-link analytical Z-boom IK in PumpBoomTurret's vertical (Y, Z) plane
     const [L0, L1, L2] = PUMP_IK_ARM_LENS;
     const p0Y = 1.45;
     const p0Z = 0.0;
-    const p3Y = sm.nozzleLocalY + PUMP_HOSE_ACTIVE_LEN + 0.08;
-    const p3Z = sm.reach;
 
-    // Final jib arm pitches steeper downward when folded close, flatter when extended to far NW corner
     const reachFrac = THREE.MathUtils.clamp((p3Z - 3.8) / (14.0 - 3.8), 0, 1);
     const jibDownAngle = THREE.MathUtils.lerp(0.68, 0.23, reachFrac);
     const p2Y = p3Y + L2 * Math.sin(jibDownAngle);
@@ -714,7 +759,6 @@ const ConcretePumpTruckInner: React.FC = () => {
       }
     }
 
-    // Align hydraulic boom lift cylinder & chrome piston rod between tower base and BoomArm_0
     if (rig.liftCyl && rig.liftRod) {
       const cylBaseY = 1.55;
       const cylBaseZ = 0.32;
@@ -736,52 +780,103 @@ const ConcretePumpTruckInner: React.FC = () => {
     }
 
     if (rig.coupling) {
-      rig.coupling.position.set(0, p3Y - 0.08, p3Z);
+      rig.coupling.position.set(0, couplingLocalY, p3Z);
     }
 
-    const hoseScaleY = PUMP_HOSE_ACTIVE_LEN / PUMP_HOSE_BASE_LEN;
+    // Transform world-space hose mouth (sm.mouthX, sm.mouthY, sm.mouthZ) into PumpBoomTurret local space
+    // so PouringHose flexes & angles coaxially from HoseCoupling (0, couplingLocalY, p3Z) to the spraying mouth!
+    const dxMouth = sm.mouthX - PUMP_TRUCK_POS[0];
+    const dzMouth = sm.mouthZ - PUMP_TRUCK_POS[2];
+    const mouthTruckX = dxMouth * cosInv + dzMouth * sinInv;
+    const mouthTruckZ = -dxMouth * sinInv + dzMouth * cosInv;
+    const relMouthX = mouthTruckX;
+    const relMouthZ = mouthTruckZ - 0.85;
+    const cosTurretInv = Math.cos(-turretYaw);
+    const sinTurretInv = Math.sin(-turretYaw);
+    const mouthLocalX = relMouthX * cosTurretInv + relMouthZ * sinTurretInv;
+    const mouthLocalZ = -relMouthX * sinTurretInv + relMouthZ * cosTurretInv;
+    const mouthLocalY = sm.mouthY - turretWorldY;
+
     if (rig.hose) {
-      const sway = target.isJetting ? Math.sin(t * 7.2) * 0.018 * target.jetStrength : 0;
-      rig.hose.position.set(0, p3Y - 0.08 - PUMP_HOSE_ACTIVE_LEN * 0.5, p3Z);
-      rig.hose.rotation.set(sway, 0, sway * 0.65);
-      rig.hose.scale.set(1, hoseScaleY, 1);
+      hoseVecLocal.set(mouthLocalX - 0, mouthLocalY - couplingLocalY, mouthLocalZ - p3Z);
+      const hoseLen = Math.max(0.5, hoseVecLocal.length());
+      hoseDirLocal.copy(hoseVecLocal).divideScalar(hoseLen);
+      hoseQuatLocal.setFromUnitVectors(DOWN_AXIS_LOCAL, hoseDirLocal);
+
+      rig.hose.position.set(mouthLocalX * 0.5, (couplingLocalY + mouthLocalY) * 0.5, (p3Z + mouthLocalZ) * 0.5);
+      rig.hose.quaternion.copy(hoseQuatLocal);
+      rig.hose.scale.set(1, hoseLen / PUMP_HOSE_BASE_LEN, 1);
     }
 
-    // Position live world-space concrete stream directly from the PouringHose bottom tip into the rising 3D concrete mound!
+    // Update live 3D parabolic concrete spray jet, 28 gush/splash globs & expanding slurry splash rings!
     if (worldStreamGroupRef.current) {
       const showStream = target.isJetting && target.jetStrength > 0.01;
       worldStreamGroupRef.current.visible = showStream;
-      if (showStream && rig.hose) {
-        rig.hose.updateWorldMatrix(true, false);
-        nozzleWorldVec.set(0, -PUMP_HOSE_BASE_LEN * 0.5, 0);
-        rig.hose.localToWorld(nozzleWorldVec);
+      if (showStream) {
+        const flowPhaseSec = pourAnimSec + pourU * 38.0;
+        const surfaceY = sampleConcretePourSurfaceY(sm.impactX, sm.impactZ, pourU, pourAnimSec);
 
-        const surfaceY = sampleConcretePourSurfaceY(nozzleWorldVec.x, nozzleWorldVec.z, pourU, t);
-        const jetTopY = nozzleWorldVec.y + 0.03;
-        const jetBottomY = surfaceY - 0.012;
-        const jetLen = Math.max(0.08, jetTopY - jetBottomY);
+        const smoothedNozzle = {
+          ...target,
+          x: sm.impactX,
+          z: sm.impactZ,
+          mouthX: sm.mouthX,
+          mouthY: sm.mouthY,
+          mouthZ: sm.mouthZ,
+          nozzleY: sm.mouthY,
+        };
 
-        worldStreamGroupRef.current.position.set(nozzleWorldVec.x, jetBottomY, nozzleWorldVec.z);
+        updateParabolicConcreteStreamGeometry(parabolicStreamGeom, smoothedNozzle, surfaceY, flowPhaseSec);
+        jetFlowBundle.texture.offset.y = -flowPhaseSec * 3.4;
 
-        if (mainJetRef.current) {
-          const pulse = (0.85 + 0.15 * target.jetStrength) * (1.0 + Math.sin(t * 13.5) * 0.14);
-          mainJetRef.current.position.set(0, jetLen * 0.5, 0);
-          mainJetRef.current.scale.set(pulse, jetLen, pulse);
+        // Two staggered expanding aerated cement-paste wave rings churning right where the parabolic jet impacts!
+        if (splashRingARef.current) {
+          const pA = (flowPhaseSec * 1.65) % 1;
+          const sA = 0.45 + pA * 1.55;
+          splashRingARef.current.position.set(sm.impactX, surfaceY + 0.016, sm.impactZ);
+          splashRingARef.current.scale.set(sA, sA, 1);
+          POUR_MATS.splashRingA.opacity = (1 - pA) * 0.68 * target.jetStrength;
+        }
+        if (splashRingBRef.current) {
+          const pB = (flowPhaseSec * 1.65 + 0.5) % 1;
+          const sB = 0.45 + pB * 1.55;
+          splashRingBRef.current.position.set(sm.impactX, surfaceY + 0.014, sm.impactZ);
+          splashRingBRef.current.scale.set(sB, sB, 1);
+          POUR_MATS.splashRingB.opacity = (1 - pB) * 0.6 * target.jetStrength;
         }
 
-        // Gravity-accelerated wet concrete globs falling along the jet & merging smoothly into the mound peak
-        for (let i = 0; i < POUR_DROP_INDICES.length; i++) {
+        // 16 concrete gush globs shooting down along the outer sheath of the parabolic jet
+        for (let i = 0; i < POUR_STREAM_GLOB_COUNT; i++) {
           const m = dropsRef.current[i];
           if (!m) continue;
-          const phase = (t * 2.4 + i * 0.1) % 1;
-          const dropY = jetLen * (1 - phase * phase);
-          const radialSpread = phase > 0.78 ? (phase - 0.78) * 1.15 : phase * 0.045;
-          const ang = i * 2.39996 + t * 1.7;
-          m.position.set(Math.cos(ang) * radialSpread, Math.max(0.018, dropY), Math.sin(ang) * radialSpread);
-          const s =
-            target.jetStrength *
-            (phase > 0.78 ? 1.15 - (phase - 0.78) * 3.2 : 0.72 + phase * 0.38);
-          m.scale.setScalar(Math.max(0.12, s));
+          const s = (flowPhaseSec * 2.55 + i / POUR_STREAM_GLOB_COUNT) % 1;
+          sampleParabolicConcreteJetPoint(smoothedNozzle, surfaceY, s, jetSampleVec);
+          const ang = i * 2.39996 + flowPhaseSec * 3.2;
+          const radialSheath = (0.045 + 0.13 * s * s) * (0.75 + 0.25 * Math.sin(i * 1.7));
+          m.position.set(
+            jetSampleVec.x + Math.cos(ang) * radialSheath,
+            Math.max(surfaceY + 0.02, jetSampleVec.y),
+            jetSampleVec.z + Math.sin(ang) * radialSheath
+          );
+          const scale = target.jetStrength * (0.85 + 0.55 * Math.sin(s * Math.PI));
+          m.scale.setScalar(Math.max(0.18, scale));
+        }
+
+        // 12 low-arcing splash droplets erupting radially outward where the concrete stream slams into the wet mound
+        for (let j = 0; j < POUR_SPLASH_DROP_COUNT; j++) {
+          const m = dropsRef.current[POUR_STREAM_GLOB_COUNT + j];
+          if (!m) continue;
+          const phase = (flowPhaseSec * 2.15 + j / POUR_SPLASH_DROP_COUNT) % 1;
+          const ang = j * 2.39996 + Math.floor(flowPhaseSec * 2.15 + j / POUR_SPLASH_DROP_COUNT) * 0.85;
+          const radius = 0.1 + phase * 0.62;
+          const arcY = Math.sin(phase * Math.PI) * (0.11 + (j % 3) * 0.04);
+          m.position.set(
+            sm.impactX + Math.cos(ang) * radius,
+            surfaceY + 0.02 + arcY,
+            sm.impactZ + Math.sin(ang) * radius
+          );
+          const scale = target.jetStrength * (1.05 - phase * 0.72);
+          m.scale.setScalar(Math.max(0.14, scale));
         }
       }
     }
@@ -792,17 +887,30 @@ const ConcretePumpTruckInner: React.FC = () => {
       <group name="concrete-pump-truck" position={PUMP_TRUCK_POS} rotation={[0, PUMP_TRUCK_ROT_Y, 0]}>
         <primitive object={cloned} />
       </group>
-      {/* World-space wet B30 concrete pouring jet terminating directly inside the rising 3D heightfield mound */}
+      {/* World-space 3D parabolic concrete spray stream, 28 flying globs/droplets & aerated impact splash rings */}
       <group ref={worldStreamGroupRef} name="concrete-pour-stream" visible={false}>
-        <mesh ref={mainJetRef} geometry={POUR_JET_UNIT_GEOM} material={POUR_MATS.wetConcrete} castShadow />
-        {POUR_DROP_INDICES.map((i) => (
+        <mesh geometry={parabolicStreamGeom} material={jetFlowBundle.material} castShadow />
+        <mesh
+          ref={splashRingARef}
+          geometry={POUR_SPLASH_RING_GEOM}
+          material={POUR_MATS.splashRingA}
+          rotation={[-Math.PI / 2, 0, 0]}
+        />
+        <mesh
+          ref={splashRingBRef}
+          geometry={POUR_SPLASH_RING_GEOM}
+          material={POUR_MATS.splashRingB}
+          rotation={[-Math.PI / 2, 0, 0]}
+        />
+        {POUR_TOTAL_DROP_INDICES.map((i) => (
           <mesh
             key={`pdrop-${i}`}
             ref={(el) => {
               dropsRef.current[i] = el;
             }}
             geometry={POUR_DROP_GEOM}
-            material={POUR_MATS.wetConcreteDark}
+            material={i < POUR_STREAM_GLOB_COUNT ? POUR_MATS.wetConcreteGlob : POUR_MATS.wetConcreteSplash}
+            castShadow={i < POUR_STREAM_GLOB_COUNT}
           />
         ))}
       </group>

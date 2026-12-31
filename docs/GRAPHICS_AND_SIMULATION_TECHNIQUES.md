@@ -272,7 +272,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 5. **Bingham-Plastic Viscous B30 Concrete Pour, Outward Slump Creep & 3-Stage Pump-Boom IK (`src/components/three/concretePourPhysics.ts`, `src/components/three/steps/FoundationSteps.tsx`, `src/components/three/SiteProps3D.tsx`):**
    - During Step 3 (`0.78 .. 1.00`), an `81 × 65` (`5,265`-vertex) deformable 3D concrete heightfield simulates `72` Lagrangian viscous parcels deposited along a 4-bay serpentine pump-hose trajectory across the `9.58 m × 7.68 m` foundation basin (including the `-0.35 m` perimeter `kantbjelke` trenches and `-0.25 m` center `vot` footing).
    - Each poured parcel's slump radius $R(\Delta u) = R_0 + R_{\text{creep}}(1 - e^{-\Delta u / \tau_{\text{visc}}})^{0.74}$ expands slowly outward over time with 1st-order mirror-image damming against the 4 `L-element` ringmur walls and a rounded Bingham yield-stress snout (`flytekant`) that progressively engulfs the `35 mm` rebar chairs, `K131` steel mesh, and red `Ø16` PEX floor-heating loops while dynamic per-vertex wetness (`aConcreteWetness`) transitions from glistening dark wet cement slurry (`roughness ≈ 0.22`) to laser-leveled `Y = 0.000 m` steel-troweled B30 concrete.
-   - Analytical 3-link Z-boom inverse kinematics (`PumpBoomTurret`, `BoomArm_0..2`, `DeliveryPipe_0..2`, `PouringHose`) keeps the rubber end-hose nozzle and pulsating world-space concrete stream locked 1:1 onto the active rising pour mound while keeping all workers strictly outside the ringmur.
+   - Analytical 3-link Z-boom inverse kinematics (`PumpBoomTurret`, `BoomArm_0..2`, `DeliveryPipe_0..2`, angled coaxial `PouringHose`) actively sweeps the boom around in figure-8 & cross-bay spreading arcs while shooting a scrolling, pulsating 16-ring 3D parabolic concrete jet, 28 flying concrete globs/splash droplets, and aerated cement-slurry impact rings onto the rising pour mound, keeping all workers strictly outside the ringmur.
 
 ---
 
@@ -280,7 +280,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 
 **Implementation:** `scripts/run-tests.mjs`, `tests/*.test.ts`
 
-All **18 test suites (71 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
+All **18 test suites (72 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
 
 | Test Suite | Verified Invariants |
 |---|---|

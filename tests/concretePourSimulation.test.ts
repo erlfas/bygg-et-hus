@@ -4,17 +4,23 @@ import * as THREE from 'three';
 import {
   CONCRETE_SLAB_HALF_X,
   CONCRETE_SLAB_HALF_Z,
+  PARABOLIC_JET_RINGS,
+  PARABOLIC_JET_SIDES,
   STEP3_ACTIVE_JET_END_U,
   STEP3_POUR_END,
   STEP3_POUR_START,
   createDeformableConcreteSlabGeometry,
+  createFlowingConcreteJetMaterial,
+  createParabolicConcreteStreamGeometry,
   createWetPourConcreteMaterial,
   getFoundationBasinFloorY,
   getStep3PourProgressU,
   getStep3PumpNozzleTarget,
   sampleConcretePourCell,
   sampleConcretePourSurfaceY,
+  sampleParabolicConcreteJetPoint,
   updateDeformableConcreteSlabGeometry,
+  updateParabolicConcreteStreamGeometry,
 } from '../src/components/three/concretePourPhysics';
 import { applyWorldProceduralNoise } from '../src/components/three/proceduralNoise';
 import { getHouseWorkerBuildTrack } from '../src/data/workerBuildTracks';
@@ -184,5 +190,77 @@ describe('Step 3 Bingham-Plastic Viscous Concrete Pour & Outward Creep Simulatio
       pourDurationSec >= 65 && pourDurationSec <= 220,
       `Expected unhurried, realistic Step 3 concrete pour duration (65–220 s at 1x), got ${pourDurationSec.toFixed(1)} s`
     );
+  });
+
+  it('actively sweeps the pump boom around to spread concrete while shooting a visible parabolic 3D concrete jet', () => {
+    // 1. Over a 6-second playback window around 84% progress, the boom & hose must actively sweep around (> 1.8 m path)
+    // with real lateral spreading reversals and >= 1.15 m vertical air gap so the spraying concrete stream is clearly visible!
+    let pathLen = 0;
+    let prev = getStep3PumpNozzleTarget(getStep3PourProgressU(0.84), 20.0);
+    const dxSigns = new Set<number>();
+
+    for (let step = 1; step <= 24; step++) {
+      const dt = step * 0.25; // 0.25 s increments across 6.0 s
+      const p = 0.84 + dt * 0.0022;
+      const u = getStep3PourProgressU(p);
+      const cur = getStep3PumpNozzleTarget(u, 20.0 + dt);
+      const stepDx = cur.x - prev.x;
+      const stepDz = cur.z - prev.z;
+      pathLen += Math.hypot(stepDx, stepDz);
+      if (Math.abs(stepDx) > 0.015) {
+        dxSigns.add(Math.sign(stepDx));
+      }
+
+      const surfY = sampleConcretePourSurfaceY(cur.x, cur.z, u, 20.0 + dt);
+      assert.ok(
+        cur.mouthY - surfY >= 1.15,
+        `Hose mouth must stay >= 1.15 m above slab so pouring concrete jet is clearly visible (gap=${(cur.mouthY - surfY).toFixed(2)} m)`
+      );
+      const horizThrow = Math.hypot(cur.x - cur.mouthX, cur.z - cur.mouthZ);
+      assert.ok(
+        horizThrow >= 0.14 && horizThrow <= 0.95,
+        `Angled rubber hose must throw concrete along a visible parabolic arc (throw=${horizThrow.toFixed(2)} m)`
+      );
+      assert.ok(
+        Math.abs(cur.x) <= CONCRETE_SLAB_HALF_X - 0.35 && Math.abs(cur.z) <= CONCRETE_SLAB_HALF_Z - 0.35,
+        `Sprayed concrete impact (${cur.x.toFixed(2)}, ${cur.z.toFixed(2)}) must stay strictly inside foundation ringmur!`
+      );
+      prev = cur;
+    }
+
+    assert.ok(pathLen >= 1.8, `Pump boom must actively move around to spread concrete (6s path=${pathLen.toFixed(2)} m)`);
+    assert.equal(dxSigns.size, 2, 'Pump boom must exhibit genuine back-and-forth lateral spreading sweeps');
+
+    // 2. Verify 3D parabolic concrete stream mesh geometry connects coaxially from hose mouth -> gravity arc -> slab impact
+    const noz = getStep3PumpNozzleTarget(0.32, 14.5);
+    const impactY = sampleConcretePourSurfaceY(noz.x, noz.z, 0.32, 14.5);
+    const pStart = sampleParabolicConcreteJetPoint(noz, impactY, 0, new THREE.Vector3());
+    const pMid = sampleParabolicConcreteJetPoint(noz, impactY, 0.5, new THREE.Vector3());
+    const pEnd = sampleParabolicConcreteJetPoint(noz, impactY, 1, new THREE.Vector3());
+
+    assert.ok(Math.hypot(pStart.x - noz.mouthX, pStart.y - noz.mouthY, pStart.z - noz.mouthZ) < 1e-6);
+    assert.ok(Math.hypot(pEnd.x - noz.x, pEnd.y - impactY, pEnd.z - noz.z) < 1e-6);
+    // Downward gravity acceleration means midpoint Y sits ABOVE the straight-line chord between mouth and impact!
+    assert.ok(
+      pMid.y > 0.5 * (pStart.y + pEnd.y) + 0.08,
+      `Concrete spray jet must follow a downward-accelerating gravity parabola (midY=${pMid.y}, chordMid=${0.5 * (pStart.y + pEnd.y)})`
+    );
+
+    const jetGeom = createParabolicConcreteStreamGeometry();
+    updateParabolicConcreteStreamGeometry(jetGeom, noz, impactY, 14.5);
+    const jetPos = jetGeom.attributes.position as THREE.BufferAttribute;
+    assert.equal(jetPos.count, (PARABOLIC_JET_RINGS + 1) * (PARABOLIC_JET_SIDES + 1));
+    for (let i = 0; i < jetPos.count; i++) {
+      assert.ok(
+        Number.isFinite(jetPos.getX(i)) && Number.isFinite(jetPos.getY(i)) && Number.isFinite(jetPos.getZ(i)),
+        `Non-finite vertex ${i} in parabolic concrete stream geometry`
+      );
+    }
+
+    const jetMat = createFlowingConcreteJetMaterial();
+    assert.ok(jetMat.material.map === jetMat.texture);
+    jetMat.material.dispose();
+    jetMat.texture.dispose();
+    jetGeom.dispose();
   });
 });

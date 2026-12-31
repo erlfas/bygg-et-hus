@@ -10,6 +10,7 @@ import {
   createDeformableConcreteSlabGeometry,
   createWetPourConcreteMaterial,
   getStep3PourProgressU,
+  stepSharedConcretePourClock,
   updateDeformableConcreteSlabGeometry,
 } from '../concretePourPhysics';
 
@@ -495,7 +496,6 @@ const ContinuousConcreteSlabPour: React.FC<{
 }> = ({ active, slabMat, mats }) => {
   const deformableMeshRef = useRef<THREE.Mesh | null>(null);
   const lastPourURef = useRef<number>(-1);
-  const pourTimeRef = useRef<number>(0);
 
   const deformableGeom = useMemo(() => (active ? createDeformableConcreteSlabGeometry() : null), [active]);
   const wetPourMat = useMemo(
@@ -510,7 +510,7 @@ const ContinuousConcreteSlabPour: React.FC<{
     };
   }, [deformableGeom, wetPourMat]);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     if (!active || !deformableGeom) return;
     const mesh = deformableMeshRef.current;
     if (!mesh) return;
@@ -523,15 +523,12 @@ const ContinuousConcreteSlabPour: React.FC<{
     }
 
     mesh.visible = true;
-    const dt = Math.min(rawDelta, 0.05);
-    if (liveBuildSync.playing) {
-      pourTimeRef.current += dt;
-    }
+    const pourAnimSec = stepSharedConcretePourClock(state.clock.elapsedTime, rawDelta, liveBuildSync.playing);
 
     const uChanged = Math.abs(pourU - lastPourURef.current) > 1e-5;
     const ripplesActive = liveBuildSync.playing && pourU < 0.965;
     if (uChanged || ripplesActive || lastPourURef.current < 0) {
-      updateDeformableConcreteSlabGeometry(deformableGeom, pourU, pourTimeRef.current);
+      updateDeformableConcreteSlabGeometry(deformableGeom, pourU, pourAnimSec);
       lastPourURef.current = pourU;
     }
   });
