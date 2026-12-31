@@ -273,6 +273,9 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
    - During Step 3 (`0.78 .. 1.00`), an `81 × 65` (`5,265`-vertex) deformable 3D concrete heightfield simulates `72` Lagrangian viscous parcels deposited along a 4-bay serpentine pump-hose trajectory across the `9.58 m × 7.68 m` foundation basin (including the `-0.35 m` perimeter `kantbjelke` trenches and `-0.25 m` center `vot` footing).
    - Each poured parcel's slump radius $R(\Delta u) = R_0 + R_{\text{creep}}(1 - e^{-\Delta u / \tau_{\text{visc}}})^{0.74}$ expands slowly outward over time with 1st-order mirror-image damming against the 4 `L-element` ringmur walls and a rounded Bingham yield-stress snout (`flytekant`) that progressively engulfs the `35 mm` rebar chairs, `K131` steel mesh, and red `Ø16` PEX floor-heating loops while dynamic per-vertex wetness (`aConcreteWetness`) transitions from glistening dark wet cement slurry (`roughness ≈ 0.22`) to laser-leveled `Y = 0.000 m` steel-troweled B30 concrete.
    - Analytical 3-link Z-boom inverse kinematics (`PumpBoomTurret`, `BoomArm_0..2`, `DeliveryPipe_0..2`, angled coaxial `PouringHose`) actively sweeps the boom around in figure-8 & cross-bay spreading arcs while shooting a scrolling, pulsating 16-ring 3D parabolic concrete jet, 28 flying concrete globs/splash droplets, and aerated cement-slurry impact rings onto the rising pour mound, keeping all workers strictly outside the ringmur.
+6. **ElevenLabs Nordic Ambient Soundtrack & Dual-Deck Equal-Power Crossfade Loop (`scripts/generate_elevenlabs_music.mjs`, `public/audio/nordic_ambient_bg.mp3`, `src/audio/backgroundMusicEngine.ts`, `src/components/ui/BackgroundMusicControl.tsx`):**
+   - Synthesizes a 90-second instrumental Scandinavian acoustic & architectural ambient background composition via the ElevenLabs Music API (`POST /v1/music`, `force_instrumental: true`, `mp3_44100_128`) without exposing API credentials to the client bundle.
+   - Plays infinitely and gaplessly using two preloaded `<audio>` decks crossfaded over the final `2.8 s` with an equal-power cosine/sine gain law ($\cos^2(\frac{\pi}{2}u) + \sin^2(\frac{\pi}{2}u) = 1$), smooth `1.2 s` fade-in / `0.35 s` fade-out, automatic first-gesture browser autoplay unlock, top-bar `Musikk` toggle + volume popover, and keyboard shortcut `B`.
 
 ---
 
@@ -280,7 +283,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 
 **Implementation:** `scripts/run-tests.mjs`, `tests/*.test.ts`
 
-All **18 test suites (72 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
+All **19 test suites (75 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
 
 | Test Suite | Verified Invariants |
 |---|---|
@@ -295,7 +298,8 @@ All **18 test suites (72 automated tests)** compile via `esbuild` and execute un
 | `tests/depthOfField.test.ts` | Perspective `DepthTexture` linearization accuracy (`< 1e-5 m`), thin-lens CoC across overview/pond/macro scales, pond-aware smart autofocus, 24-tap Vogel-disk foreground non-bleed shader |
 | `tests/keyboardWalkNavigation.test.ts` | Horizontal gaze walking (`ArrowUp`/`ArrowDown`), in-place yaw turning (`ArrowLeft`/`ArrowRight`), `Shift` sprint, hill terrain tracking & world boundary clamping |
 | `tests/shoulderCarryBiomechanics.test.ts` | Three-phase stack pickup squat -> right-shoulder hoist & gloved-hand grip -> floor/upright-stud put-down trajectories, hard-hat clearance, and 3D target-aimed skeletal craft kinematics across all 8 `WorkerAction` modes |
-| `tests/concretePourSimulation.test.ts` | Bingham-plastic viscous B30 concrete outward slump creep, monotonic `0% -> 100%` basin & trench filling to `Y = 0.000 m`, 1:1 pump-hose nozzle-to-mound coupling, chained wetness PBR shader hook & exterior worker safety |
+| `tests/concretePourSimulation.test.ts` | Bingham-plastic viscous B30 concrete outward slump creep, monotonic `0% -> 100%` basin & trench filling to `Y = 0.000 m`, 1:1 pump-hose nozzle-to-mound coupling, active boom-spreading & parabolic 3D jet arc, chained wetness PBR shader hook & exterior worker safety |
+| `tests/backgroundMusic.test.ts` | ElevenLabs MP3 header & manifest integrity, zero-leaked-secret scan, equal-power (`cos² + sin² = 1`) dual-deck loop crossfade math, master fade envelope & preference persistence |
 | `tests/choreographyAndDepots.test.ts` | 1:1 zero-shortcut build tracks across all 16 steps, real 3D depot fetching, physical carry biomechanics ordering, and global anti-idle worker activity & doorway-clearance bounds |
 | `tests/walkingSpeedAndPacing.test.ts` | Realistic human walking speed bounds (`<= 1.65 m/s`) across every trip in all 16 steps |
 | `tests/wallAndWorkerCollisions.test.ts` | End-to-end simulation of all 16 steps (`> 325,000` frames in `--deep-collisions`) verifying zero wall penetrations, zero wall tunnelings, and zero worker-to-worker overlaps |

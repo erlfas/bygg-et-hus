@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs",
     "test:deep": "node scripts/run-tests.mjs --deep-collisions",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json"
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "generate:music": "node scripts/generate_elevenlabs_music.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",

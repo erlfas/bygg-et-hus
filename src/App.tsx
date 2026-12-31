@@ -42,6 +42,11 @@ import { BathroomInspectorPanel } from './components/ui/BathroomInspectorPanel';
 import { FloorSimInspector } from './components/ui/FloorSimInspector';
 import { BottomTimeline } from './components/ui/BottomTimeline';
 import { Tek17CalculatorModal } from './components/ui/Tek17CalculatorModal';
+import { BackgroundMusicControl } from './components/ui/BackgroundMusicControl';
+import {
+  loadPersistedMusicPrefs,
+  savePersistedMusicPrefs,
+} from './audio/backgroundMusicEngine';
 
 const DEFAULT_LAYERS: LayerVisibility = {
   terrain: true,
@@ -80,6 +85,23 @@ export default function App() {
   const [workersEnabled, setWorkersEnabled] = useState<boolean>(true);
   const [workerBubbles, setWorkerBubbles] = useState<boolean>(true);
   const [daylightMode, setDaylightMode] = useState<boolean>(true);
+  const [musicPrefs, setMusicPrefs] = useState(() => loadPersistedMusicPrefs());
+
+  useEffect(() => {
+    savePersistedMusicPrefs(musicPrefs);
+  }, [musicPrefs]);
+
+  const handleToggleMusic = useCallback(() => {
+    setMusicPrefs((prev) => ({
+      ...prev,
+      enabled: !prev.enabled,
+      volume: !prev.enabled && prev.volume < 0.03 ? 0.28 : prev.volume,
+    }));
+  }, []);
+
+  const handleChangeMusicVolume = useCallback((nextVolume: number) => {
+    setMusicPrefs((prev) => ({ ...prev, volume: nextVolume }));
+  }, []);
   const [stepMicroProgress, setStepMicroProgress] = useState<number>(0);
   const [stepMicroPlaying, setStepMicroPlaying] = useState<boolean>(true);
   const prevSimStageRef = useRef<number>(1);
@@ -457,6 +479,10 @@ export default function App() {
         setDaylightMode((v) => !v);
         return;
       }
+      if (e.key.toLowerCase() === 'b') {
+        handleToggleMusic();
+        return;
+      }
       if (mode === 'house') {
         // Bare Arrow keys are dedicated to walking/turning in 3D (SceneCanvas CameraRig); Alt+Arrows or [/] switch steps
         if ((e.altKey && e.key === 'ArrowRight') || e.key === ']') {
@@ -510,6 +536,7 @@ export default function App() {
     handleSelectSimStage,
     handleFocusPond,
     handleResetCamera,
+    handleToggleMusic,
   ]);
 
   const { completedChecklist, totalChecklist } = useMemo(() => {
@@ -748,6 +775,13 @@ export default function App() {
               {daylightMode ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden xl:inline">{daylightMode ? 'Dagslys' : 'CAD'}</span>
             </button>
+
+            <BackgroundMusicControl
+              enabled={musicPrefs.enabled}
+              volume={musicPrefs.volume}
+              onToggleEnabled={handleToggleMusic}
+              onChangeVolume={handleChangeMusicVolume}
+            />
 
             <button
               onClick={() => setCalcOpen(true)}

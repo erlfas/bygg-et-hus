@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "defaultTrack": "nordic_ambient_bg.mp3",
+  "tracks": [
+    {
+      "id": "nordic-architectural-ambient",
+      "title": "Nordisk Byggero (Instrumental)",
+      "file": "/audio/nordic_ambient_bg.mp3",
+      "provider": "ElevenLabs Music API (v1/music)",
+      "format": "mp3_44100_128",
+      "durationMs": 90000,
+      "crossfadeSec": 2.8,
+      "defaultVolume": 0.3,
+      "instrumental": true,
+      "byteLength": 1440749
+    }
+  ]
+}
