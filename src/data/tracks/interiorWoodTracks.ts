@@ -298,61 +298,136 @@ function buildStep12Track(workerIdx: number): PieceChoreographySegment[] {
 // ============================================================================
 function buildStep14Track(workerIdx: number): PieceChoreographySegment[] {
   if (workerIdx === 0) {
-    // INGRID: Staged cleanly outside doorway while Lars screws plywood & våtromsgips (0.00..0.12),
-    // then screed/membrane/tiling/silicone (0.12..0.76), stages outside while Lars mounts oak vanity (0.76..0.88),
-    // then mounts porcelain basin & backlit LED mirror (0.88..1.00)!
+    // INGRID (flislegger):
+    // 0.00..0.12: 16 active material-fetch & BVN wetroom prep tasks in East staging workshop (100% clear of bathroom doorway while Lars screws 18 wall sheets!)
+    // 0.12..0.22: 5 kneeling screed & 25 mm waterproof threshold curb stops (1:50 shower / 1:100 floor)
+    // 0.22..0.34: 5 clamping-ring slukmansjett, corner-band & 7-pipe-collar sealing stops
+    // 0.34..0.48: 6 2-coat liquid membrane rolling stops across floor, curb & all 4 walls
+    // 0.48..0.66: 13 wall-course, window-reveal, 60×60 floor-tile, envelope-cut & stainless grate stops
+    // 0.66..0.76: 6 individual perimeter silicone corner-bead stops (matching 6 3D beads 1:1!)
+    // 0.76..0.88: 4 active basin & backlit-LED-mirror fetch/prep stops in East workshop while Lars & Håkon mount vanity & WC
+    // 0.88..1.00: 2 bathroom installation stops mounting porcelain basin & backlit LED mirror
+    const ingridPrepStops: ChoreographyItem[] = [
+      { standPos: [1.35, 0.02, -1.65], workPos: [1.35, 0.06, -2.15], action: 'roller', pose: 'kneel', carry: 'membrane', label: 'Bærer inn våtromsprimer & klargjør blandestasjon', doneBadge: '+1 Primer ✓' },
+      { standPos: [1.95, 0.02, -1.65], workPos: [1.95, 0.32, -2.15], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Bærer inn slukmansjett & merker senteråpning', doneBadge: '+1 Slukmansjett ✓' },
+      { standPos: [2.55, 0.02, -1.65], workPos: [2.55, 0.32, -2.15], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Kapper inner- og ytterhjørnebånd til våtsone (BVN 34.010)', doneBadge: '+4 Hjørnebånd ✓' },
+      { standPos: [3.15, 0.02, -1.65], workPos: [3.15, 0.32, -2.15], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Klargjør alle 7 rørmansjetter for dusj, servant & WC', doneBadge: '+7 Mansjetter ✓' },
+      { standPos: [1.45, 0.02, -0.45], workPos: [1.45, 0.25, -0.95], action: 'drill', pose: 'stand', carry: 'membrane', label: 'Bærer inn smøremembran spann #1 & visper homogen masse' },
+      { standPos: [2.15, 0.02, -0.45], workPos: [2.15, 0.25, -0.95], action: 'roller', pose: 'kneel', carry: 'membrane', label: 'Bærer inn smøremembran spann #2 (krav ≥ 1,5 kg/m²)', doneBadge: '+2 Membranspann ✓' },
+      { standPos: [2.85, 0.02, -0.45], workPos: [2.85, 0.18, -0.95], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Bærer inn 60×60 porselensflis pakke #1 til mellomlager', doneBadge: '+1 Flispakke ✓' },
+      { standPos: [3.45, 0.02, -0.45], workPos: [3.45, 0.18, -0.95], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Bærer inn 60×60 porselensflis pakke #2 & sjekker kaliber', doneBadge: '+1 Flispakke ✓' },
+      { standPos: [1.65, 0.02, 0.85], workPos: [1.65, 0.18, 0.35], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Bærer inn 60×60 gulvflis pakke #3 & sorterer brenning', doneBadge: '+1 Gulvflis ✓' },
+      { standPos: [2.35, 0.02, 0.85], workPos: [2.35, 0.18, 0.35], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Bærer inn 60×60 gulvflis pakke #4 & merker kuvertsnitt', doneBadge: '+1 Gulvflis ✓' },
+      { standPos: [3.05, 0.02, 0.85], workPos: [3.05, 0.24, 0.35], action: 'measure', pose: 'kneel', carry: 'tile', label: 'Risser & kapper kuvertfliser til 1:50 dusjsone på fliskutter', doneBadge: '+4 Kuvertfliser ✓' },
+      { standPos: [1.45, 0.02, 1.85], workPos: [1.45, 0.22, 1.35], action: 'trowel', pose: 'kneel', carry: 'bolt', label: 'Bærer inn syrefast klemring, slukrist & 8 mm tannsparkel', doneBadge: '+1 Sluksett ✓' },
+      { standPos: [2.25, 0.02, 1.85], workPos: [2.25, 0.22, 1.35], action: 'trowel', pose: 'kneel', carry: 'screw', label: 'Bærer inn 3 mm fliskryss, nivåklips & våtromssilikon' },
+      { standPos: [1.35, 0.02, -1.65], workPos: [1.35, 0.34, -2.15], action: 'drill', pose: 'stand', carry: 'membrane', label: 'Visper fiberarmert fallsparkel til riktig konsistens', doneBadge: '+1 Fallmasse ✓' },
+      { standPos: [1.95, 0.02, -1.65], workPos: [1.95, 0.28, -2.15], action: 'measure', pose: 'kneel', carry: 'bolt', label: 'Kalibrerer krysslaser for 1:50 dusjfall & 25 mm oppkant' },
+      { standPos: [-1.48, 0.02, -0.58], workPos: [-1.95, 0.08, -0.95], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer flukt og høyde ved baderomsterskel før støp' },
+    ];
+
     return [
-      ...buildSeries(0.0, 0.12, [
-        { standPos: [-2.6, 0.02, -0.35], workPos: [-2.6, 0.65, -0.95], action: 'measure', pose: 'stand', carry: 'none', label: 'Klargjør fallsparkel & kontrollerer flisinndeling' },
-      ]),
+      ...buildSeries(0.0, 0.12, ingridPrepStops),
       ...buildSeries(0.12, 0.22, [
-        { standPos: [-3.25, 0.02, -2.45], workPos: [-3.75, 0.03, -2.95], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Trekker 1:50 fallstøp mot sluk & 25 mm oppkant', doneBadge: '+1 Fall 1:50 ✓' },
+        { standPos: [-3.55, 0.02, -2.85], workPos: [-3.75, 0.03, -2.95], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Legger & trekker 1:50 lokal dusjfallstøp mot klemringssluk' },
+        { standPos: [-3.95, 0.02, -2.1], workPos: [-4.32, 0.03, -2.35], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter 1:100 gulvfall langs vestvegg med rettholt' },
+        { standPos: [-2.5, 0.02, -2.85], workPos: [-2.3, 0.03, -3.2], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter 1:100 fall fra servantsone inn mot sluk' },
+        { standPos: [-2.5, 0.02, -1.95], workPos: [-2.35, 0.03, -1.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer 1:50 / 1:100 fall med digitalt vater' },
+        { standPos: [-2.6, 0.02, -1.62], workPos: [-2.6, 0.03, -1.22], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Bygger ≥ 25 mm vanntett oppkant ved dørterskel (§ 13-15)', doneBadge: '+1 Fall 1:50 ✓' },
       ]),
       ...buildSeries(0.22, 0.34, [
-        { standPos: [-3.25, 0.03, -2.45], workPos: [-3.75, 0.04, -2.95], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Klemmer slukmansjett m/rustfri klemring', doneBadge: '+1 Mansjett ✓' },
-        { standPos: [-3.9, 0.03, -2.95], workPos: [-4.46, 0.08, -3.54], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Bakter hjørnebånd & alle 7 rørmansjetter', doneBadge: '+1 Hjørnebånd ✓' },
+        { standPos: [-3.52, 0.03, -2.85], workPos: [-3.75, 0.04, -2.95], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Bakter butyl-slukmansjett & skrur syrefast klemring', doneBadge: '+1 Slukmansjett ✓' },
+        { standPos: [-3.9, 0.03, -2.95], workPos: [-4.46, 0.08, -3.54], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Forsegler armerte hjørnebånd langs vest- og nordvegg' },
+        { standPos: [-2.48, 0.03, -2.15], workPos: [-2.07, 0.08, -2.42], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Forsegler hjørnebånd langs østvegg & 25 mm terskeloppkant', doneBadge: '+1 Hjørnebånd ✓' },
+        { standPos: [-2.52, 0.03, -2.95], workPos: [-2.5, 0.56, -3.55], action: 'trowel', pose: 'kneel', carry: 'membrane', label: 'Montering av rørmansjetter rundt dusj- og servantuttak' },
+        { standPos: [-3.72, 0.03, -1.65], workPos: [-4.23, 0.31, -1.62], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Forsegler rørmansjetter rundt WC-avløp & spylerør', doneBadge: '+7 Mansjetter ✓' },
       ]),
       ...buildSeries(0.34, 0.48, [
-        { standPos: [-3.0, 0.04, -2.1], workPos: [-3.3, 0.04, -2.5], action: 'roller', pose: 'kneel', carry: 'membrane', label: 'Ruller 2 strøk smøremembran gulv & terskel' },
-        { standPos: [-3.85, 0.04, -2.45], workPos: [-4.47, 1.2, -2.45], action: 'roller', pose: 'stand', carry: 'membrane', label: 'Forsegler alle 4 baderomsvegger (≥1,5 kg/m²)', doneBadge: '+1 Membran ✓' },
+        { standPos: [-3.55, 0.04, -2.75], workPos: [-3.75, 0.04, -3.1], action: 'roller', pose: 'kneel', carry: 'membrane', label: 'Ruller 1. strøk smøremembran i dusjsone & rundt sluk' },
+        { standPos: [-2.6, 0.04, -1.75], workPos: [-2.6, 0.04, -1.24], action: 'roller', pose: 'kneel', carry: 'none', label: 'Ruller 2. krysslagte strøk smøremembran på gulv & oppkant', doneBadge: '+1 Gulvmembran ✓' },
+        { standPos: [-3.88, 0.04, -2.45], workPos: [-4.47, 1.24, -2.45], action: 'roller', pose: 'stand', carry: 'membrane', label: 'Ruller 2 strøk våtromsmembran på vestvegg (≥1,5 kg/m²)' },
+        { standPos: [-3.45, 0.04, -2.95], workPos: [-3.45, 1.35, -3.56], action: 'roller', pose: 'stand', carry: 'none', label: 'Ruller smøremembran på nordvegg & rundt baderomsvindu' },
+        { standPos: [-2.48, 0.04, -2.45], workPos: [-2.07, 1.24, -2.45], action: 'roller', pose: 'stand', carry: 'membrane', label: 'Ruller smøremembran på østvegg i full høyde' },
+        { standPos: [-3.72, 0.04, -1.75], workPos: [-3.76, 1.24, -1.27], action: 'roller', pose: 'stand', carry: 'none', label: 'Forsegler sørvegg & WC-sisternekasse + våtfilmsmåling', doneBadge: '+1 Membran OK ✓' },
       ]),
       ...buildSeries(0.48, 0.66, [
-        { standPos: [-3.85, 0.06, -2.7], workPos: [-4.46, 0.8, -2.7], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Legger 60×60 veggflis vest & øst (nedre)', doneBadge: '+1 Flis ✓' },
-        { standPos: [-3.85, 0.06, -2.0], workPos: [-4.46, 1.8, -2.0], action: 'trowel', pose: 'reach', carry: 'tile', label: 'Legger 60×60 veggflis vest & øst (øvre)', doneBadge: '+1 Flis ✓' },
-        { standPos: [-3.1, 0.06, -2.95], workPos: [-3.1, 1.5, -3.55], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Flislegger nordvegg, vindussmyg & sørvegg', doneBadge: '+1 Flis ✓' },
-        { standPos: [-3.6, 0.06, -2.65], workPos: [-4.18, 0.05, -3.28], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger 60×60 gulvflis rad 1–2 (NV/NØ)', doneBadge: '+1 Gulvflis ✓' },
-        { standPos: [-3.2, 0.06, -2.0], workPos: [-3.58, 0.05, -2.7], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Kuvertkutter gulvflis rundt sluk (fall 1:50)', doneBadge: '+1 Kuvertfall ✓' },
-        { standPos: [-3.25, 0.06, -2.45], workPos: [-3.75, 0.06, -2.95], action: 'trowel', pose: 'kneel', carry: 'bolt', label: 'Ferdigstiller gulvflis & rustfri slukrist', doneBadge: '+1 Slukrist ✓' },
+        { standPos: [-3.85, 0.06, -2.7], workPos: [-4.46, 0.34, -2.42], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Trekker flislim & setter 60×60 veggflis skift #1/4', doneBadge: '+1 Flisskift ✓' },
+        { standPos: [-2.52, 0.06, -2.4], workPos: [-2.07, 0.945, -2.42], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter 60×60 veggflis skift #2/4 på vest- og østvegg', doneBadge: '+1 Flisskift ✓' },
+        { standPos: [-3.85, 0.06, -2.1], workPos: [-4.46, 1.55, -2.42], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter 60×60 veggflis skift #3/4 i vater', doneBadge: '+1 Flisskift ✓' },
+        { standPos: [-2.52, 0.06, -2.1], workPos: [-2.07, 2.155, -2.42], action: 'trowel', pose: 'reach', carry: 'tile', label: 'Setter øvre 60×60 veggflis skift #4/4 mot himling', doneBadge: '+1 Veggflis Ø/V ✓' },
+        { standPos: [-3.45, 0.06, -2.95], workPos: [-3.1, 1.5, -3.55], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Flislegger nordvegg & gjærer flislister i vindussmyg' },
+        { standPos: [-3.72, 0.06, -1.75], workPos: [-4.21, 0.61, -1.62], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Flislegger sørvegg & innebygd WC-sisternekasse m/stålhjørne', doneBadge: '+4 Vegger flislagt ✓' },
+        { standPos: [-3.85, 0.06, -2.9], workPos: [-4.18, 0.05, -3.28], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger 60×60 gulvflis rad 1 i dusjsone NV', doneBadge: '+4 Gulvfliser ✓' },
+        { standPos: [-2.5, 0.06, -2.9], workPos: [-2.38, 0.05, -3.28], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger 60×60 gulvflis rad 1–2 NØ ved servantsone' },
+        { standPos: [-3.55, 0.06, -2.65], workPos: [-3.75, 0.048, -2.95], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger kuvertkuttede 60×60 dusjfliser m/fall 1:50 til sluk', doneBadge: '+1 Kuvertfall ✓' },
+        { standPos: [-3.85, 0.06, -2.0], workPos: [-4.18, 0.05, -2.08], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger 60×60 gulvflis midtfelt vest foran WC', doneBadge: '+4 Gulvfliser ✓' },
+        { standPos: [-2.55, 0.06, -2.0], workPos: [-2.38, 0.05, -2.08], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger 60×60 gulvflis midtfelt øst & dørparti' },
+        { standPos: [-2.6, 0.06, -1.68], workPos: [-2.98, 0.05, -1.48], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger baderomsgulv & vegger med vannavvisende epoksyfuge' },
+        { standPos: [-3.52, 0.06, -2.8], workPos: [-3.75, 0.06, -2.95], action: 'trowel', pose: 'kneel', carry: 'bolt', label: 'Tilpasser & legger børstet rustfri slukrist i flukt', doneBadge: '+1 Slukrist ✓' },
       ]),
       ...buildSeries(0.66, 0.76, [
-        { standPos: [-3.85, 0.06, -2.95], workPos: [-4.45, 0.07, -3.53], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger overganger med elastisk våtromssilikon', doneBadge: '+1 Silikon ✓' },
+        { standPos: [-3.9, 0.06, -2.95], workPos: [-4.448, 1.24, -3.528], action: 'trowel', pose: 'stand', carry: 'screw', label: 'Legger elastisk våtromssilikon i stående NV-hjørne #1/6' },
+        { standPos: [-2.5, 0.06, -2.95], workPos: [-2.082, 1.24, -3.528], action: 'trowel', pose: 'stand', carry: 'none', label: 'Glatter våtromssilikon i stående NØ-hjørne #2/6' },
+        { standPos: [-3.48, 0.06, -2.95], workPos: [-3.28, 0.064, -3.528], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger gulv/vegg-overgang nordvegg m/silikon #3/6' },
+        { standPos: [-3.9, 0.06, -2.25], workPos: [-4.448, 0.064, -2.42], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger gulv/vegg-overgang vestvegg m/silikon #4/6' },
+        { standPos: [-2.5, 0.06, -2.25], workPos: [-2.082, 0.064, -2.42], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger gulv/vegg-overgang østvegg m/silikon #5/6' },
+        { standPos: [-3.65, 0.06, -1.75], workPos: [-3.76, 0.064, -1.28], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger gulv/vegg-overgang sørvegg m/soppdrepende silikon #6/6', doneBadge: '+6 Silikonfuger ✓' },
       ]),
       ...buildSeries(0.76, 0.88, [
-        { standPos: [-2.4, 0.02, -0.45], workPos: [-2.5, 0.9, -1.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Klargjør porselensservant & bakbelyst LED-speil' },
+        { standPos: [1.55, 0.02, -0.85], workPos: [1.55, 0.36, -1.35], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Bærer inn porselensservant & monterer bunnventilpakning', doneBadge: '+1 Servant klargjort ✓' },
+        { standPos: [1.55, 0.02, -0.85], workPos: [1.55, 0.42, -1.35], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer planhet & påfører sanitærsilikon på anleggskant' },
+        { standPos: [2.35, 0.02, -0.85], workPos: [2.35, 0.45, -1.35], action: 'drill', pose: 'kneel', carry: 'board', label: 'Bærer inn bakbelyst IP44 LED-speil & fester opphengsbrakett', doneBadge: '+1 LED-speil klargjort ✓' },
+        { standPos: [2.35, 0.02, -0.85], workPos: [2.35, 0.48, -1.35], action: 'measure', pose: 'stand', carry: 'none', label: 'Tester 2700K LED-driver & duggfri speilvarme før montering' },
       ]),
       ...buildSeries(0.88, 1.0, [
-        { standPos: [-2.5, 0.06, -2.58], workPos: [-2.5, 0.98, -3.29], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer porselensservant & LED-speil på eikeskap', doneBadge: '+1 Servant & Speil ✓' },
+        { standPos: [-2.5, 0.06, -2.58], workPos: [-2.5, 0.98, -3.29], action: 'trowel', pose: 'stand', carry: 'board', label: 'Setter & silikonerer porselensservant på eikeskapet', doneBadge: '+1 Servant ✓' },
+        { standPos: [-2.5, 0.06, -2.58], workPos: [-2.5, 1.57, -3.51], action: 'drill', pose: 'reach', carry: 'board', label: 'Henger opp & kobler bakbelyst IP44 LED-speil over servant', doneBadge: '+1 LED-speil ✓' },
       ]),
     ];
   }
 
   if (workerIdx === 1) {
-    // HÅKON (rorlegger): Staged in tech room / hallway (0.00..0.76), mounts wall-hung WC (0.76..0.88) & shower/mixer (0.88..1.00)
+    // HÅKON (rorlegger):
+    // Continuous active VVS work in Teknisk rom & East assembly bench (0.00..0.76), then wall-hung WC (0.76..0.88) & shower/glass/mixer (0.88..1.00)!
+    const hakonEarlyVvs: ChoreographyItem[] = [
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.3, -2.5], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Bærer inn rørdeler & stenger kursene til bad i fordelerskap' },
+      { standPos: [-1.45, 0.02, -2.85], workPos: [-2.02, 1.12, -3.15], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Kontrollerer CC 150 mm feste på dusj-veggbokser fra bakside', doneBadge: '+2 Veggbokser ✓' },
+      { standPos: [-1.45, 0.02, -2.65], workPos: [-2.02, 0.56, -2.95], action: 'pipe', pose: 'kneel', carry: 'bolt', label: 'Låser servant-veggbokser & avløpsbend i stenderverk', doneBadge: '+3 Utstikk ✓' },
+      { standPos: [-1.45, 0.02, -1.85], workPos: [-2.02, 0.44, -1.62], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer M12 bærestag & 320 mm høyde på WC-sisterne' },
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.44, -2.5], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Kobler trykkprøvingspumpe på varmtvannskurs i fordelerskap' },
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.26, -2.5], action: 'pipe', pose: 'stand', carry: 'none', label: 'Trykktester rør-i-rør kurser ved 10 bar (TEK17 § 15-5)', doneBadge: '10 bar VVS OK ✓' },
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 0.68, -2.26], action: 'measure', pose: 'kneel', carry: 'bolt', label: 'Tester Waterguard magnetventil & lekkasjesensor på gulv', doneBadge: '+1 Waterguard ✓' },
+      { standPos: [-1.45, 0.02, -2.7], workPos: [-1.66, 0.8, -3.22], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Justering av sikkerhetsventil (9 bar) på 200 L bereder' },
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-1.96, 0.12, -2.72], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Tester fritt avløp fra fordelerskap-overløp til sluk' },
+      { standPos: [-0.75, 0.02, -2.65], workPos: [-1.1, 1.85, -3.15], action: 'measure', pose: 'reach', carry: 'none', label: 'Kontrollerer avtrekkskanal Ø125 til våtrom før gipsing' },
+      { standPos: [-1.35, 0.02, -1.75], workPos: [-2.02, 0.9, -2.1], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Monterer varerørsmuffer og tetteskiver i fordelerskap' },
+      { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.3, -2.5], action: 'inspect', pose: 'stand', carry: 'none', label: 'Signerer trykkprøvingsprotokoll for skjult VVS-anlegg', doneBadge: '+1 VVS-protokoll ✓' },
+    ];
+
     return [
-      ...buildSeries(0.0, 0.22, [
-        { standPos: [-1.25, 0.02, -1.55], workPos: [-2.05, 0.9, -2.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer slukhøyde & sisterne-utstikk' },
-      ]),
+      ...buildSeries(0.0, 0.22, hakonEarlyVvs),
       ...buildSeries(0.22, 0.48, [
-        { standPos: [-1.45, 0.02, -1.75], workPos: [-2.05, 1.3, -2.5], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Trykktester rør-i-rør & fordelerskap i teknisk rom' },
+        { standPos: [0.45, 0.02, -1.85], workPos: [0.45, 0.35, -2.35], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bærer inn krom vannlås, bunnventil & fleksislanger', doneBadge: '+1 Avløpssett ✓' },
+        { standPos: [0.45, 0.02, -1.85], workPos: [0.45, 0.42, -2.35], action: 'pipe', pose: 'kneel', carry: 'bolt', label: 'Monterer eksenterkoblinger & rosetter til termostatbatteri' },
+        { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.3, -2.5], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer manometer på rør-i-rør mens membran herder' },
+        { standPos: [0.45, 0.02, -1.85], workPos: [0.45, 0.45, -2.35], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Bærer inn takdusj-stigerør & monterer veggfester', doneBadge: '+1 Takdusj klargjort ✓' },
       ]),
       ...buildSeries(0.48, 0.76, [
-        { standPos: [-1.6, 0.02, -0.55], workPos: [-2.2, 0.85, -1.1], action: 'measure', pose: 'stand', carry: 'pipe', label: 'Klargjør vegghengt WC, vannlås & termostatdusj' },
+        { standPos: [0.45, 0.02, -1.85], workPos: [0.45, 0.38, -2.35], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bærer inn spylerørsstuss & Ø110 mansjett for vegghengt WC' },
+        { standPos: [0.45, 0.02, -1.85], workPos: [0.45, 0.38, -2.35], action: 'measure', pose: 'kneel', carry: 'none', label: 'Måler og kapper spylerør & avløpsstuss på millimeteren', doneBadge: '+2 WC-stusser ✓' },
+        { standPos: [0.45, 0.02, -0.85], workPos: [0.45, 0.35, -1.35], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bærer inn lydisoleringsplate, M12 muttere & spyleknapp-ramme' },
+        { standPos: [0.45, 0.02, -0.85], workPos: [0.45, 0.4, -1.35], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bærer inn elektrisk/vannbåren håndklevarmer & veggbraketter', doneBadge: '+1 Håndklevarmer ✓' },
+        { standPos: [-0.85, 0.02, -1.55], workPos: [-1.25, 0.4, -1.95], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Klargjør U-profil i børstet stål & støttestag for dusjvegg' },
+        { standPos: [-1.45, 0.02, -2.5], workPos: [-2.05, 1.3, -2.5], action: 'pipe', pose: 'stand', carry: 'none', label: 'Klargjør kursmerking i rør-i-rør fordelerskap før armatur' },
       ]),
       ...buildSeries(0.76, 0.88, [
-        { standPos: [-3.65, 0.06, -1.72], workPos: [-4.02, 0.44, -1.62], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bolter vegghengt WC & spyleknapp i kryssfiner', doneBadge: '+1 WC ✓' },
+        { standPos: [-3.65, 0.06, -1.72], workPos: [-4.02, 0.44, -1.62], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bolter vegghengt WC-skål m/lydplate i 15 mm kryssfiner', doneBadge: '+1 Vegghengt WC ✓' },
+        { standPos: [-3.65, 0.06, -1.72], workPos: [-4.205, 1.04, -1.62], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Klikker inn to-trinns spyleknapp (3/6 L) & tester spyling', doneBadge: '+1 Spyleknapp ✓' },
       ]),
       ...buildSeries(0.88, 1.0, [
-        { standPos: [-3.75, 0.06, -2.75], workPos: [-3.75, 1.12, -3.49], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Monterer takdusj, håndklevarmer, vannlås & dusjglass', doneBadge: '+1 Dusj & Armatur ✓' },
+        { standPos: [-3.65, 0.06, -2.75], workPos: [-3.75, 1.12, -3.49], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Monterer termostatisk takdusj & tetter rosetter mot flis', doneBadge: '+1 Takdusj ✓' },
+        { standPos: [-2.62, 0.06, -2.55], workPos: [-3.05, 1.06, -3.05], action: 'drill', pose: 'stand', carry: 'board', label: 'Skrur 8 mm herdet dusjglassvegg & tverrstag', doneBadge: '+1 Dusjvegg ✓' },
+        { standPos: [-3.75, 0.06, -2.18], workPos: [-4.41, 1.38, -2.18], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Monterer håndklevarmer, ettgreps servantbatteri & vannlås', doneBadge: '+1 Armatur OK ✓' },
       ]),
     ];
   }
@@ -360,12 +435,12 @@ function buildStep14Track(workerIdx: number): PieceChoreographySegment[] {
   // LARS (workerIdx === 2, tomrer):
   //   0.00..0.06: 9 individual 15 mm konstruksjonskryssfiner backing sheets (carry: 'board', action: 'drill')
   //   0.06..0.12: 9 individual 12,5 mm våtromsgips sheets (carry: 'gypsum', action: 'drill')
-  //   0.12..0.66: Steps cleanly out into living room (zero bathroom congestion!)
-  //   0.66..0.69: Solid oak HC bathroom threshold kneeling in hallway [-2.6, 0.02, -0.68] (carry: 'board', action: 'drill')
-  //   0.69..0.76: Preps floating oak vanity joinery in living room
+  //   0.12..0.66: 10 active oak joinery & vanity cabinet fabrication stops in South-East living room (zero idle standing!)
+  //   0.66..0.69: Solid oak HC bathroom threshold kneeling in hallway [-2.6, 0.02, -0.68]
+  //   0.69..0.76: 2 active hardwax-oiling & wall-rail prep stops
   //   0.76..0.82: Screws floating oak vanity carcass into 15 mm plywood backing
   //   0.82..0.88: Mounts & aligns lower + upper solid oak drawer fronts (2 pieces)
-  //   0.88..1.00: Final threshold & drawer soft-close check from hallway
+  //   0.88..1.00: 3 active final soft-close, door-jamb & ≤25 mm HC-threshold verification stops
   const bathWallStops: { stand: [number, number, number]; work: [number, number, number]; pose: DynamicWorkerPose; name: string }[] = [
     { stand: [-3.92, 0.02, -3.0], work: [-4.51, 1.24, -3.005], pose: 'stand', name: 'vest N' },
     { stand: [-3.92, 0.02, -1.85], work: [-4.51, 1.24, -1.835], pose: 'stand', name: 'vest S' },
@@ -376,6 +451,19 @@ function buildStep14Track(workerIdx: number): PieceChoreographySegment[] {
     { stand: [-3.85, 0.02, -1.82], work: [-3.895, 1.24, -1.24], pose: 'stand', name: 'sør V' },
     { stand: [-2.6, 0.02, -1.82], work: [-2.6, 1.85, -1.24], pose: 'reach', name: 'sør dørkarm' },
     { stand: [-3.75, 0.02, -1.62], work: [-4.36, 0.6, -1.62], pose: 'kneel', name: 'WC-sisternekasse' },
+  ];
+
+  const larsJoineryWorkshopStops: ChoreographyItem[] = [
+    { standPos: [1.35, 0.02, 2.35], workPos: [1.85, 0.45, 2.35], action: 'measure', pose: 'kneel', carry: 'board', label: 'Bærer inn massivt eikeemne til trinnfri HC-terskel (≤25 mm)', doneBadge: '+1 Eikeemne ✓' },
+    { standPos: [1.35, 0.02, 2.35], workPos: [1.85, 0.45, 2.35], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Faser skråkant (≤25 mm) og oljer HC-eiketerskel på begge sider' },
+    { standPos: [2.45, 0.02, 2.35], workPos: [2.95, 0.5, 2.35], action: 'drill', pose: 'kneel', carry: 'board', label: 'Bærer inn eikesider til 78 cm vegghengt servantskap', doneBadge: '+2 Skapsider ✓' },
+    { standPos: [2.45, 0.02, 2.35], workPos: [2.95, 0.52, 2.35], action: 'drill', pose: 'kneel', carry: 'board', label: 'Bærer inn bunn- og bakstykke & skrur eikeskrog i vinkel', doneBadge: '+1 Eikeskrog ✓' },
+    { standPos: [2.45, 0.02, 2.35], workPos: [2.95, 0.55, 2.35], action: 'drill', pose: 'stand', carry: 'none', label: 'Sager utsparing for vannlås & rør-i-rør i servantskap-rygg' },
+    { standPos: [3.35, 0.02, 2.35], workPos: [3.85, 0.48, 2.35], action: 'drill', pose: 'kneel', carry: 'screw', label: 'Bærer inn dempede uttrekksskinner & skrur dem i skapsidene', doneBadge: '+4 Skuffeskinner ✓' },
+    { standPos: [3.35, 0.02, 1.45], workPos: [3.85, 0.46, 1.45], action: 'drill', pose: 'kneel', carry: 'board', label: 'Bærer inn og monterer nedre heltre eik skuffekasse #1/2', doneBadge: '+1 Skuffekasse ✓' },
+    { standPos: [3.35, 0.02, 1.45], workPos: [3.85, 0.52, 1.45], action: 'drill', pose: 'kneel', carry: 'board', label: 'Bærer inn og monterer øvre U-utspart eik skuffekasse #2/2', doneBadge: '+1 Skuffekasse ✓' },
+    { standPos: [2.45, 0.02, 1.45], workPos: [2.95, 0.48, 1.45], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bærer inn børstede stålgrep & forborer eik skuffefronter', doneBadge: '+2 Stålgrep ✓' },
+    { standPos: [1.55, 0.02, 1.45], workPos: [2.05, 0.48, 1.45], action: 'roller', pose: 'kneel', carry: 'none', label: 'Behandler alle eikeflater med vannavvisende hardvoksolje' },
   ];
 
   return [
@@ -405,14 +493,13 @@ function buildStep14Track(workerIdx: number): PieceChoreographySegment[] {
         doneBadge: '+1 Våtromsplate ✓',
       }))
     ),
-    ...buildSeries(0.12, 0.66, [
-      { standPos: [0.85, 0.02, 0.4], workPos: [1.35, 0.75, 0.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Høvler HC eiketerskel (≤25 mm) & klargjør servantskap' },
-    ]),
+    ...buildSeries(0.12, 0.66, larsJoineryWorkshopStops),
     ...buildSeries(0.66, 0.69, [
       { standPos: [-2.6, 0.02, -0.68], workPos: [-2.6, 0.042, -1.2], action: 'drill', pose: 'kneel', carry: 'board', label: 'Skrur massiv HC-eiketerskel over membranoppkant', doneBadge: '+1 Eiketerskel ✓' },
     ]),
     ...buildSeries(0.69, 0.76, [
-      { standPos: [0.85, 0.02, 0.4], workPos: [1.35, 0.75, 0.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Forborer opphengsskinner i massivt eik servantskap' },
+      { standPos: [1.55, 0.02, 1.45], workPos: [2.05, 0.52, 1.45], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Fester kraftige bærebeslag i servantskap-skroget', doneBadge: '+2 Opphengsbeslag ✓' },
+      { standPos: [2.45, 0.02, 1.45], workPos: [2.95, 0.52, 1.45], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer diagonalmål på eik servantskap før innløfting' },
     ]),
     ...buildSeries(0.76, 0.82, [
       { standPos: [-2.5, 0.06, -2.62], workPos: [-2.5, 0.72, -3.29], action: 'drill', pose: 'stand', carry: 'board', label: 'Skrur vegghengt eik servantskap-skrog i 15 mm kryssfiner', doneBadge: '+1 Servantskap ✓' },
@@ -422,7 +509,9 @@ function buildStep14Track(workerIdx: number): PieceChoreographySegment[] {
       { standPos: [-2.5, 0.06, -2.62], workPos: [-2.5, 0.84, -3.08], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer øvre massiv eik skuffefront #2/2', doneBadge: '+1 Eikeskuff ✓' },
     ]),
     ...buildSeries(0.88, 1.0, [
-      { standPos: [-2.1, 0.02, -0.45], workPos: [-2.6, 0.05, -1.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer HC-terskelhøyde 23 mm ≤ 25 mm (§ 12-13)', doneBadge: '+1 HC OK ✓' },
+      { standPos: [-2.1, 0.02, -0.55], workPos: [-2.6, 0.05, -1.2], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer HC-terskelhøyde 23 mm ≤ 25 mm (§ 12-13)', doneBadge: '+1 HC OK ✓' },
+      { standPos: [-2.1, 0.02, -0.55], workPos: [-2.22, 1.15, -1.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Sjekker lodd og fri bredde ≥ 800 mm i M9 døråpning (§ 12-6)' },
+      { standPos: [-1.55, 0.02, -0.55], workPos: [-2.05, 0.72, -1.2], action: 'inspect', pose: 'stand', carry: 'none', label: 'Sluttkontrollerer eikeinnredning og fugeklaring mot bad' },
     ]),
   ];
 }
@@ -591,31 +680,69 @@ function buildStep15Track(workerIdx: number): PieceChoreographySegment[] {
   }
 
   if (workerIdx === 1) {
-    // INGRID (flislegger/murer): Brannmur (0.00..0.28) -> 10-seg Elementpipe (0.28..0.48) -> Flashing, Hearth & Wood Stove (0.48..0.54) -> Inspection (0.54..1.00)
+    // INGRID (flislegger/murer):
+    // 0.00..0.28: 10 course-by-course A1 100 mm firebrick brannmur & lime-plastering stops
+    // 0.28..0.48: 10 individual elementpipe chimney modules (#1/10..#10/10)
+    // 0.48..0.54: 3 hearth plate (gnistplate ≥ 300 mm), wood-stove & flue-collar stops
+    // 0.54..1.00: 24 active masonry fine-rendering, soot-hatch sealing, kitchen splashback tiling & Teknisk rom wet-zone grouting stops (100% East/North clear of West stairwell!)
+    const brannmurStops: ChoreographyItem[] = [
+      { standPos: [1.35, 0.02, -1.62], workPos: [0.92, 0.22, -0.85], action: 'trowel', pose: 'kneel', carry: 'block', label: 'Murer 100 mm A1 brannmursblokk skift #1/8 nord (§ 11-8)', doneBadge: '+1 Skift #1 ✓' },
+      { standPos: [1.35, 0.02, 0.44], workPos: [0.92, 0.22, -0.35], action: 'trowel', pose: 'kneel', carry: 'block', label: 'Murer 100 mm A1 brannmursblokk skift #2/8 sør', doneBadge: '+1 Skift #2 ✓' },
+      { standPos: [0.42, 0.02, -0.85], workPos: [0.92, 0.62, -0.85], action: 'trowel', pose: 'kneel', carry: 'block', label: 'Murer 100 mm brannmur skift #3/8 i forband', doneBadge: '+1 Skift #3 ✓' },
+      { standPos: [0.42, 0.02, -0.35], workPos: [0.92, 0.88, -0.35], action: 'trowel', pose: 'stand', carry: 'block', label: 'Murer 100 mm brannmur skift #4/8 i lodd', doneBadge: '+1 Skift #4 ✓' },
+      { standPos: [1.35, 0.02, -1.62], workPos: [0.92, 1.18, -0.85], action: 'trowel', pose: 'stand', carry: 'block', label: 'Murer 100 mm brannmur skift #5/8 m/armeringsnett', doneBadge: '+1 Skift #5 ✓' },
+      { standPos: [1.35, 0.02, 0.44], workPos: [0.92, 1.48, -0.35], action: 'trowel', pose: 'stand', carry: 'block', label: 'Murer 100 mm brannmur skift #6/8 sør', doneBadge: '+1 Skift #6 ✓' },
+      { standPos: [0.42, 0.02, -0.85], workPos: [0.92, 1.85, -0.85], action: 'trowel', pose: 'reach', carry: 'block', label: 'Murer 100 mm brannmur skift #7/8 mot himling', doneBadge: '+1 Skift #7 ✓' },
+      { standPos: [0.42, 0.02, -0.35], workPos: [0.92, 2.22, -0.35], action: 'trowel', pose: 'reach', carry: 'block', label: 'Fullfører 100 mm A1 brannmur skift #8/8 opp til bjelkelag', doneBadge: '+8 Skift ✓' },
+      { standPos: [2.22, 0.02, -0.85], workPos: [0.96, 1.15, -0.75], action: 'trowel', pose: 'stand', carry: 'none', label: 'Grovpusser østside av A1 brannmur med fiberpuss' },
+      { standPos: [0.42, 0.02, -0.6], workPos: [0.88, 1.15, -0.6], action: 'roller', pose: 'stand', carry: 'none', label: ' Kostpusser & hvitter brannmur på begge sider (§ 11-8)', doneBadge: '+1 Brannmur ✓' },
+    ];
+
+    const chimneyModuleStops: ChoreographyItem[] = Array.from({ length: 10 }, (_, m) => ({
+      standPos: (m % 2 === 0 ? [1.38, 0.02, -1.62] : [2.22, 0.02, -0.85]) as [number, number, number],
+      workPos: [1.2, Number((0.28 + m * 0.24).toFixed(2)), -0.6] as [number, number, number],
+      action: 'trowel' as WorkerAction,
+      pose: m < 2 ? ('kneel' as DynamicWorkerPose) : m >= 6 ? ('reach' as DynamicWorkerPose) : ('stand' as DynamicWorkerPose),
+      carry: 'block' as CarriedMaterialType,
+      label: `Murer modul-elementpipe seksjon #${m + 1}/10 m/keramisk innerforing`,
+      doneBadge: `+1 Pipemodul #${m + 1} ✓`,
+    }));
+
+    const ingridPostStoveCraftStops: ChoreographyItem[] = [
+      // Fine-finishing chimney, soot-hatch & hearth (6 stops)
+      { standPos: [1.35, 0.02, -1.62], workPos: [1.2, 0.35, -0.85], action: 'trowel', pose: 'kneel', carry: 'bolt', label: 'Monterer og tetter brannsikker feieluke på elementpipe', doneBadge: '+1 Feieluke ✓' },
+      { standPos: [2.22, 0.02, -0.35], workPos: [1.65, 0.03, -0.35], action: 'trowel', pose: 'kneel', carry: 'screw', label: 'Legger varmebestandig silikonfuge rundt gnistplate (≥300 mm)', doneBadge: '+1 Gnistfuge ✓' },
+      { standPos: [1.35, 0.02, 0.44], workPos: [1.2, 1.35, -0.38], action: 'trowel', pose: 'stand', carry: 'none', label: 'Finpusser søndre pipevange med hvit slemmemørtel' },
+      { standPos: [1.35, 0.02, -1.62], workPos: [1.2, 1.35, -0.82], action: 'trowel', pose: 'stand', carry: 'none', label: 'Finpusser nordre pipevange & kontrollerer 100 mm brannklaring' },
+      { standPos: [2.22, 0.02, -0.6], workPos: [1.55, 1.65, -0.6], action: 'trowel', pose: 'reach', carry: 'none', label: 'Forsegler røykrørsrosett med ildfast steinull & mørtel', doneBadge: '+1 Røykrør tett ✓' },
+      { standPos: [1.35, 0.02, 0.44], workPos: [1.2, 2.42, -0.5], action: 'measure', pose: 'reach', carry: 'bolt', label: 'Monterer brannkrage ved himlingsgjennomføring 1. etg', doneBadge: '+1 Brannkrage ✓' },
+      // Kitchen splashback tiling, grouting & silicone over Lars/Eirik's finished 40 mm oak kitchen counter (12 stops, strictly > 0.56!)
+      { standPos: [1.35, 0.02, -2.45], workPos: [1.35, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter keramisk sprutflis over kjøkkenbenk felt #1/4 (V)', doneBadge: '+1 Sprutflis ✓' },
+      { standPos: [2.0, 0.02, -2.45], workPos: [2.0, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter keramisk sprutflis bak underlimt kjøkkenvask #2/4', doneBadge: '+1 Sprutflis ✓' },
+      { standPos: [2.68, 0.02, -2.45], workPos: [2.68, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter keramisk sprutflis over arbeidsbenk #3/4', doneBadge: '+1 Sprutflis ✓' },
+      { standPos: [3.38, 0.02, -2.45], workPos: [3.38, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'tile', label: 'Setter varmebestandig sprutflis bak induksjonstopp #4/4', doneBadge: '+4 Kjøkkenflis ✓' },
+      { standPos: [1.65, 0.02, -2.45], workPos: [1.65, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'none', label: 'Fuger kjøkken-sprutflis venstre halvdel med finfuge' },
+      { standPos: [3.05, 0.02, -2.45], workPos: [3.05, 1.12, -3.36], action: 'trowel', pose: 'stand', carry: 'none', label: 'Fuger kjøkken-sprutflis høyre halvdel & vasker flisflate' },
+      { standPos: [2.0, 0.02, -2.45], workPos: [2.0, 0.92, -3.28], action: 'trowel', pose: 'stand', carry: 'screw', label: 'Legger sanitærsilikon mellom 40 mm eikebenk og sprutflis (V)' },
+      { standPos: [3.35, 0.02, -2.45], workPos: [3.35, 0.92, -3.28], action: 'trowel', pose: 'stand', carry: 'none', label: 'Glatter silikonfuge langs eikebenk (H) & rundt vask', doneBadge: '+1 Benkefuge ✓' },
+      // Teknisk rom wet-zone tile grouting & final fireplace/chimney verification (6 stops)
+      { standPos: [-1.05, 0.02, -2.85], workPos: [-1.45, 0.04, -3.1], action: 'trowel', pose: 'kneel', carry: 'tile', label: 'Legger sokkelflis rundt sluk & bereder i teknisk rom', doneBadge: '+1 Sokkelflis ✓' },
+      { standPos: [-1.05, 0.02, -2.85], workPos: [-1.05, 0.03, -2.95], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fuger våtsonegulv & 25 mm terskeloppkant i teknisk rom' },
+      { standPos: [-1.05, 0.02, -1.72], workPos: [-1.05, 0.05, -2.22], action: 'trowel', pose: 'kneel', carry: 'screw', label: 'Forsegler overgang mot eik våtromsterskel i teknisk rom', doneBadge: '+1 Våtsone OK ✓' },
+      { standPos: [2.22, 0.02, -0.6], workPos: [1.62, 0.55, -0.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer trekk, spjeld & frisklufttilførsel i støpejernsovn' },
+      { standPos: [0.42, 0.02, -0.6], workPos: [0.92, 0.95, -0.6], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler ≥ 300 mm avstand fra ovn til brennbart treverk (§ 11-8)' },
+      { standPos: [1.35, 0.02, -1.62], workPos: [1.2, 0.65, -0.82], action: 'inspect', pose: 'stand', carry: 'none', label: 'Ferdigmelder ildsted & elementpipe for feierkontroll', doneBadge: '+1 Ildsted OK ✓' },
+    ];
+
     return [
-      ...buildSeries(0.0, 0.28, [
-        { standPos: [1.95, 0.02, -1.2], workPos: [0.92, 1.25, -0.6], action: 'trowel', pose: 'stand', carry: 'block', label: 'Murer & pusser 100 mm brannmur A1 (§ 11-8)', doneBadge: '+1 Brannmur ✓' },
-      ]),
-      ...buildSeries(
-        0.28,
-        0.48,
-        Array.from({ length: 5 }, (_, k) => ({
-          standPos: [1.95, 0.02, -0.95] as [number, number, number],
-          workPos: [1.2, 0.6 + k * 0.45, -0.6] as [number, number, number],
-          action: 'trowel' as WorkerAction,
-          pose: k >= 3 ? ('reach' as DynamicWorkerPose) : ('stand' as DynamicWorkerPose),
-          carry: 'block' as CarriedMaterialType,
-          label: `Murer modul-elementpipe seksjon #${k * 2 + 1}–${k * 2 + 2}/10`,
-          doneBadge: '+2 Pipemoduler ✓',
-        }))
-      ),
+      ...buildSeries(0.0, 0.28, brannmurStops),
+      ...buildSeries(0.28, 0.48, chimneyModuleStops),
       ...buildSeries(0.48, 0.54, [
-        { standPos: [2.15, 0.02, -0.6], workPos: [1.65, 0.03, -0.52], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Legger gnistplate (≥300 mm) & brannkrager', doneBadge: '+1 Gnistplate ✓' },
-        { standPos: [2.15, 0.02, -0.6], workPos: [1.62, 0.55, -0.6], action: 'pipe', pose: 'stand', carry: 'pipe', label: 'Kobler rentbrennende støpejernsovn & friskluft', doneBadge: '+1 Vedovn ✓' },
+        { standPos: [2.22, 0.02, -0.6], workPos: [1.65, 0.03, -0.52], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Legger herdet gnistplate (≥300 mm foran ovn, § 11-8)', doneBadge: '+1 Gnistplate ✓' },
+        { standPos: [2.22, 0.02, -0.6], workPos: [1.62, 0.55, -0.6], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Plasserer rentbrennende støpejernsovn & kobler friskluftrør', doneBadge: '+1 Vedovn ✓' },
+        { standPos: [2.22, 0.02, -0.6], workPos: [1.45, 1.45, -0.6], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Kobler isolert røykrør inn i elementpipens stuss', doneBadge: '+1 Røykrør ✓' },
       ]),
-      ...buildSeries(0.54, 1.0, [
-        { standPos: [1.95, 0.02, -1.55], workPos: [1.2, 0.35, -0.38], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer feieluke, trekk & 100 mm brannklaring' },
-      ]),
+      ...buildSeries(0.54, 1.0, ingridPostStoveCraftStops),
     ];
   }
 
@@ -916,33 +1043,100 @@ function buildStep15Track(workerIdx: number): PieceChoreographySegment[] {
 // ============================================================================
 function buildStep16Track(workerIdx: number): PieceChoreographySegment[] {
   if (workerIdx === 0) {
-    // KARI (kontrollor)
+    // KARI (kontrollor):
+    // 0.00..0.40: 20 active outdoor site-grading, capillary-gravel, 1:15 HC-ramp, handrail, stepping-stone & bollard stops (strictly Z >= 4.55 / X <= -5.55 clear of Lars & Eirik!)
+    // 0.40..0.72: 6 active Blower Door 50 Pa setup, pressurization, depressurization & anemometer leak-scan stops
+    // 0.72..1.00: 5 active thermography & SAK10 airtightness protocol sign-off stops
+    const kariOutdoorSiteStops: ChoreographyItem[] = [
+      { standPos: [1.6, -0.45, 5.25], workPos: [1.6, -0.35, 4.45], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter terrengfall ≥ 1:30 ut fra sørvegg (felt Ø1)' },
+      { standPos: [2.8, -0.45, 5.25], workPos: [2.8, -0.35, 4.45], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Legger kapillærbrytende singelsone langs grunnmur SØ', doneBadge: '+1 Singelsone ✓' },
+      { standPos: [4.2, -0.45, 5.25], workPos: [4.2, -0.35, 4.45], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer fall 1:30 med lasermottaker ved SØ-hjørne' },
+      { standPos: [0.4, -0.45, 5.25], workPos: [0.4, -0.35, 4.45], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter singel og overvannsfall øst for inngangsparti' },
+      { standPos: [-3.4, -0.45, 5.25], workPos: [-3.4, -0.35, 4.45], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter singelsone & terrengfall 1:30 langs sør-vestvegg' },
+      { standPos: [-4.6, -0.45, 5.25], workPos: [-4.6, -0.35, 4.45], action: 'measure', pose: 'stand', carry: 'none', label: 'Sjekker overvannsavledning forbi SV nedløpsrør', doneBadge: '+1 Fall 1:30 ✓' },
+      { standPos: [-1.2, -0.32, 5.65], workPos: [-1.2, -0.18, 4.95], action: 'measure', pose: 'kneel', carry: 'bolt', label: 'Stikker ut 1:15 stigning på trinnfri HC-adkomstrampe (§ 12-4)' },
+      { standPos: [-1.85, -0.45, 5.85], workPos: [-1.55, -0.22, 5.65], action: 'drill', pose: 'kneel', carry: 'board', label: 'Setter venstre forskalingsvang & hjulstoppkant på HC-rampe' },
+      { standPos: [-0.55, -0.45, 5.85], workPos: [-0.85, -0.22, 5.65], action: 'drill', pose: 'kneel', carry: 'board', label: 'Setter høyre forskalingsvang & hjulstoppkant (≥ 50 mm)' },
+      { standPos: [-1.2, -0.42, 6.35], workPos: [-1.2, -0.24, 5.75], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Avretter sklisikker kostestøpt overflate på 1:15 HC-rampe', doneBadge: '+1 HC-Rampe ✓' },
+      { standPos: [-1.2, -0.12, 4.65], workPos: [-1.2, -0.02, 4.18], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Fester varmforzinket avløpsrist foran hoveddør-terskel', doneBadge: '+1 Avløpsrist ✓' },
+      { standPos: [-1.92, -0.45, 5.95], workPos: [-1.68, 0.45, 5.65], action: 'drill', pose: 'stand', carry: 'timber', label: 'Bolter håndløperstolper venstre side av HC-rampe (H=90 cm)' },
+      { standPos: [-0.48, -0.45, 5.95], workPos: [-0.72, 0.45, 5.65], action: 'drill', pose: 'stand', carry: 'timber', label: 'Bolter håndløperstolper høyre side av HC-rampe (§ 12-4)', doneBadge: '+2 Håndløpere ✓' },
+      { standPos: [-1.92, -0.45, 6.45], workPos: [-1.68, 0.72, 6.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer to høyder på håndløper (90 cm og 70 cm)' },
+      { standPos: [-1.2, -0.58, 7.65], workPos: [-1.2, -0.52, 7.15], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Legger sklisikker granitt tråkkhelle #1 ved rampefot', doneBadge: '+1 Tråkkhelle ✓' },
+      { standPos: [-1.2, -0.62, 8.45], workPos: [-1.2, -0.56, 7.95], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Legger sklisikker granitt tråkkhelle #2 i vater' },
+      { standPos: [-1.2, -0.65, 9.25], workPos: [-1.2, -0.6, 8.75], action: 'trowel', pose: 'kneel', carry: 'board', label: 'Legger granitt tråkkhelle #3 mot gårdsplass', doneBadge: '+3 Tråkkheller ✓' },
+      { standPos: [-2.15, -0.58, 7.95], workPos: [-1.85, -0.15, 7.85], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bolter og kobler LED pullertlampe #1 langs adkomst (≥10 lux)' },
+      { standPos: [-0.25, -0.64, 9.15], workPos: [-0.55, -0.18, 9.05], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Bolter LED pullertlampe #2 & husnummerskilt m/lys (§ 12-4)', doneBadge: '+1 Adkomstlys ✓' },
+      { standPos: [-1.2, -0.45, 6.15], workPos: [-1.2, -0.15, 5.25], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer trinnfri 1,5×1,5 m hvileplan foran hoveddør' },
+    ];
+
     return [
-      ...buildSeries(0.0, 0.4, [
-        { standPos: [1.2, -0.45, 5.4], workPos: [0.4, -0.35, 4.4], action: 'trowel', pose: 'stand', carry: 'none', label: 'Avretter fall 1:30 fra grunnmur & singelsone' },
-        { standPos: [-1.2, -0.38, 6.2], workPos: [-1.2, -0.15, 5.4], action: 'trowel', pose: 'stand', carry: 'none', label: 'Støper 1:15 HC-rampe, avløpsrist & håndløpere', doneBadge: '+1 HC-Rampe ✓' },
-        { standPos: [-1.2, -0.62, 9.5], workPos: [-1.2, -0.5, 10.1], action: 'measure', pose: 'stand', carry: 'none', label: 'Legger tråkkheller & pullertbelysning ved adkomst', doneBadge: '+1 Adkomst ✓' },
+      ...buildSeries(0.0, 0.255, kariOutdoorSiteStops.slice(0, 10)),
+      ...buildSeries(0.255, 0.325, [
+        ...kariOutdoorSiteStops.slice(10, 14),
+        { standPos: [-0.48, -0.45, 6.45], workPos: [-0.72, 0.72, 6.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer høyre håndløperhøyde 90/70 cm & avrundet avslutning' },
+        { standPos: [-1.92, -0.45, 5.45], workPos: [-1.68, 0.08, 5.35], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer 50 mm hjulstoppkant langs begge rampesider (§ 12-4)' },
+        { standPos: [-1.2, -0.25, 5.15], workPos: [-1.2, -0.1, 4.75], action: 'measure', pose: 'kneel', carry: 'none', label: 'Verifiserer eksakt stigning 1:15 (6,7 %) med digitalt helningsvater' },
+        { standPos: [0.85, -0.45, 5.25], workPos: [0.85, -0.35, 4.45], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer klemte grunnmurslister og luftespalte under kledning' },
       ]),
+      ...buildSeries(0.325, 0.4, kariOutdoorSiteStops.slice(14)),
       ...buildSeries(0.4, 0.72, [
-        { standPos: [-1.2, 0.0, 4.72], workPos: [-1.2, 0.9, 3.92], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kjører Blower Door trykktest ved 50 Pa (NS-EN 9972)', doneBadge: '0,48 h⁻¹ OK ✓' },
+        { standPos: [-1.2, 0.0, 4.72], workPos: [-1.2, 1.05, 3.96], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Spenner opp lufttett Blower Door-duk i ytterdørkarm', doneBadge: '+1 Testramme ✓' },
+        { standPos: [-1.2, 0.0, 4.72], workPos: [-1.2, 0.58, 3.96], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Monterer kalibrert målevifte & digitalt mikromanometer' },
+        { standPos: [-0.72, 0.0, 4.82], workPos: [-1.2, 0.9, 3.96], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kjører undertrykksserie 50 Pa (NS-EN ISO 9972 metode 1)' },
+        { standPos: [1.6, -0.45, 4.72], workPos: [1.6, 1.35, 3.95], action: 'measure', pose: 'stand', carry: 'none', label: 'Termograferer stuevindu- og svillovergang ved −50 Pa' },
+        { standPos: [3.4, -0.45, 4.72], workPos: [3.4, 1.35, 3.95], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer null lekkasje rundt klemt vindsperretape' },
+        { standPos: [-0.72, 0.0, 4.82], workPos: [-1.2, 0.95, 3.96], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kjører overtrykksserie +50 Pa — middelverdi 0,48 h⁻¹ ≤ 0,60!', doneBadge: '0,48 h⁻¹ OK ✓' },
       ]),
       ...buildSeries(0.72, 1.0, [
-        { standPos: [-0.72, 0.0, 4.82], workPos: [-1.2, 1.05, 3.92], action: 'inspect', pose: 'stand', carry: 'none', label: 'Signerer uavhengig lufttetthetskontroll & FDV', doneBadge: 'FERDIGATTEST ✓' },
+        { standPos: [-1.2, 0.0, 4.72], workPos: [-1.2, 0.75, 3.96], action: 'measure', pose: 'kneel', carry: 'none', label: 'Demonterer målevifte & kontrollerer ytterdørs-tetningslist' },
+        { standPos: [-2.8, -0.45, 4.85], workPos: [-2.8, 1.35, 3.95], action: 'inspect', pose: 'stand', carry: 'none', label: 'Sluttkontrollerer vannbrettbeslag, dryppnese & klemlister' },
+        { standPos: [1.8, -0.45, 4.85], workPos: [1.8, 0.15, 3.95], action: 'inspect', pose: 'kneel', carry: 'none', label: 'Kontrollerer luftespalte & musebånd under kledning sør' },
+        { standPos: [-0.72, 0.0, 4.82], workPos: [-1.2, 1.05, 3.92], action: 'inspect', pose: 'stand', carry: 'none', label: 'Signerer uavhengig lufttetthetskontroll & FDV-dokumentasjon', doneBadge: 'FERDIGATTEST ✓' },
       ]),
     ];
   }
 
   if (workerIdx === 1) {
-    // SINDRE (kontrollor)
+    // SINDRE (kontrollor — Room-by-Room SAK10 / TEK17 Accessibility, Fire, Wetroom & Energy Walkthrough):
+    // 22 active indoor measurement & protocol stops across Hallway, Living Room, Kitchen, Teknisk rom & Bathroom (zero frozen 50-minute waits!)
+    const sindreRoomWalkthrough: ChoreographyItem[] = [
+      { standPos: [-0.45, 0.03, 2.55], workPos: [-1.2, 0.03, 3.55], action: 'measure', pose: 'kneel', carry: 'none', label: 'Måler trinnfri hovedinngangsterskel ≤ 25 mm (TEK17 § 12-4)', doneBadge: '+1 Terskel OK ✓' },
+      { standPos: [-0.45, 0.03, 2.55], workPos: [-1.2, 1.05, 3.55], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer fri åpningsbredde ≥ 860 mm i ytterdør (§ 12-6)' },
+      { standPos: [-2.15, 0.03, 2.35], workPos: [-2.85, 0.04, 2.35], action: 'measure', pose: 'stand', carry: 'none', label: 'Verifiserer Ø 1500 mm fri snusirkel i entré/hall (§ 12-7)', doneBadge: '+1 Snusirkel hall ✓' },
+      { standPos: [-3.35, 0.03, 2.45], workPos: [-4.2, 0.65, 2.85], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer betjeningshøyde 0,8–1,2 m på lysbrytere i entré' },
+      { standPos: [1.45, 0.03, 2.35], workPos: [1.6, 1.45, 3.62], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler dagslysfaktor ≥ 2,0 % og utsyn i stue (§ 13-7 / § 13-8)', doneBadge: '+1 Dagslys OK ✓' },
+      { standPos: [3.25, 0.03, 2.35], workPos: [3.4, 1.45, 3.62], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer U-verdi merking ≤ 0,80 W/m²K på 3-lags vinduer' },
+      { standPos: [3.45, 0.03, 0.45], workPos: [4.45, 1.45, 0.0], action: 'measure', pose: 'stand', carry: 'none', label: 'Sjekker åpne- og barnesikringsbeslag på østvindu (§ 12-16)' },
+      { standPos: [2.35, 0.03, -0.55], workPos: [1.62, 0.55, -0.6], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer ≥ 300 mm gnistplate & 100 mm brannmursklaring (§ 11-8)', doneBadge: '+1 Brannkrav OK ✓' },
+      { standPos: [2.35, 0.03, -0.55], workPos: [0.2, 2.48, 1.0], action: 'inspect', pose: 'stand', carry: 'none', label: 'Tester seriekoblet 230V optisk røykvarsler m/batteribackup (§ 11-12)' },
+      { standPos: [3.35, 0.03, -2.35], workPos: [3.37, 1.65, -3.32], action: 'inspect', pose: 'stand', carry: 'none', label: 'Tester komfyrvakt over induksjonstopp (NEK 400-8-823)', doneBadge: '+1 Komfyrvakt OK ✓' },
+      { standPos: [2.05, 0.03, -2.35], workPos: [2.0, 0.45, -3.28], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer automatisk lekkasjestopper under kjøkkenvask (§ 15-5)' },
+      { standPos: [-1.05, 0.03, -2.85], workPos: [-2.0, 1.25, -2.5], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer rør-i-rør fordelerskap & synlig overløp i teknisk rom', doneBadge: '+1 Rør-i-rør OK ✓' },
+      { standPos: [-0.55, 0.03, -2.85], workPos: [-0.35, 1.45, -3.55], action: 'inspect', pose: 'stand', carry: 'none', label: 'Verifiserer kursfortegnelse, jordfeilautomater & overspenningsvern' },
+      { standPos: [-1.05, 0.03, -2.85], workPos: [-1.1, 1.85, -3.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Leser av SFP-faktor og ≥ 80 % varmegjenvinning på aggregat (§ 14-2)', doneBadge: '+1 Energi OK ✓' },
+    ];
+
     return [
-      ...buildSeries(0.0, 0.4, [
-        { standPos: [-0.3, 0.03, 2.15], workPos: [-1.2, 0.04, 2.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer trinnfri adkomst & dørbredder (§ 12-6)' },
+      ...buildSeries(0.0, 0.255, sindreRoomWalkthrough.slice(0, 8)),
+      ...buildSeries(0.255, 0.325, [
+        ...sindreRoomWalkthrough.slice(8, 12),
+        { standPos: [1.35, 0.03, -2.35], workPos: [1.31, 0.88, -3.28], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer arbeidshøyde og fri plass foran kjøkkenbenk (§ 12-8)' },
+        { standPos: [0.55, 0.03, -2.35], workPos: [0.53, 1.15, -3.28], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer ventilasjonsspalte over integrert kjøl/stekeovn' },
+        { standPos: [2.65, 0.03, -1.65], workPos: [3.18, 0.77, -1.68], action: 'measure', pose: 'stand', carry: 'none', label: 'Verifiserer ≥ 1,10 m fri passasje forbi spiseplass i stue' },
+        { standPos: [-1.05, 0.03, -1.75], workPos: [-1.05, 1.08, -2.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer 15 mm tilluftsspalte under teknisk-rom dør (§ 13-2)' },
       ]),
+      ...buildSeries(0.325, 0.4, sindreRoomWalkthrough.slice(12)),
       ...buildSeries(0.4, 0.72, [
-        { standPos: [-2.4, 0.06, -1.95], workPos: [-2.95, 0.07, -2.2], action: 'measure', pose: 'stand', carry: 'none', label: 'Verifiserer Ø 1500 mm snusirkel på bad (§ 12-9)' },
+        { standPos: [-2.55, 0.06, -1.95], workPos: [-3.15, 0.06, -2.15], action: 'measure', pose: 'stand', carry: 'none', label: 'Verifiserer Ø 1500 mm fri snusirkel på tilgjengelig bad (§ 12-9)', doneBadge: '+1 Bad snusirkel ✓' },
+        { standPos: [-3.55, 0.06, -2.65], workPos: [-3.75, 0.05, -2.95], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer dokumentert fall 1:50 til sluk & ≥ 25 mm oppkant (§ 13-15)', doneBadge: '+1 Våtromsfall OK ✓' },
+        { standPos: [-2.6, 0.02, -0.65], workPos: [-2.6, 0.045, -1.2], action: 'measure', pose: 'kneel', carry: 'none', label: 'Måler faset HC-baderomsterskel 23 mm ≤ 25 mm (§ 12-9)' },
+        { standPos: [-1.35, 0.03, 0.45], workPos: [-1.6, 0.85, 0.9], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer ≤ 100 mm åpning mellom trappespiler & barnesikring (§ 12-14)', doneBadge: '+1 Trapp OK ✓' },
       ]),
       ...buildSeries(0.72, 1.0, [
-        { standPos: [-1.8, 0.03, 2.15], workPos: [-1.2, 0.04, 2.15], action: 'inspect', pose: 'stand', carry: 'none', label: 'Godkjenner tilgjengelig boenhet & SAK10 sluttrapport', doneBadge: '+1 SAK10 OK ✓' },
+        { standPos: [0.45, 0.03, 0.85], workPos: [-0.05, 0.56, 1.4], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer trinnstigning 186 mm og håndløperhøyde 90 cm (§ 12-14)' },
+        { standPos: [1.85, 0.03, 1.25], workPos: [2.4, 0.75, 1.25], action: 'inspect', pose: 'stand', carry: 'none', label: 'Gjennomgår komplett FDV-mappe, samsvarserklæringer & energiattest A' },
+        { standPos: [-1.75, 0.03, 2.15], workPos: [-1.2, 0.9, 2.65], action: 'inspect', pose: 'stand', carry: 'none', label: 'Godkjenner tilgjengelig boenhet & signerer SAK10 kontrollerklæring', doneBadge: '+1 SAK10 OK ✓' },
       ]),
     ];
   }
@@ -959,7 +1153,7 @@ function buildStep16Track(workerIdx: number): PieceChoreographySegment[] {
     // 0.34..0.38: 6-piece veranda stair (L stringer -> R stringer -> lower tread -> upper tread -> post -> handrail)
     // 0.38..0.40: 4-board wooden planter box
     // 0.40..0.42: 5-piece oak bistro set & terrace sconce/fire-ladder
-    // 0.42..1.00: Final exterior carpentry & fire-ladder inspection
+    // 0.42..1.00: 6 active final exterior carpentry, railing-load, deck-screw & fire-ladder inspection stops!
 
     const joistStops: ChoreographyItem[] = [
       { standPos: [5.48, -0.38, 0.0], workPos: [4.97, -0.12, 0.0], action: 'drill', pose: 'stand', carry: 'beam', label: 'Bolter 48×148 bærebjelke & veggbeslag (X=4,97)', doneBadge: '+1 Bærebjelke ✓' },
@@ -1099,7 +1293,12 @@ function buildStep16Track(workerIdx: number): PieceChoreographySegment[] {
         { standPos: [5.38, -0.035, -0.96], workPos: [4.915, 1.5, -0.96], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter utfellbar brannstige & vegglampe øst', doneBadge: '+1 Brannstige Ø ✓' },
       ]),
       ...buildSeries(0.42, 1.0, [
-        { standPos: [5.85, -0.035, 1.15], workPos: [6.3, 0.45, 0.0], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer rekkverkshøyde 90 cm & brannstige' },
+        { standPos: [6.85, -0.035, 1.55], workPos: [7.38, 0.82, 1.55], action: 'measure', pose: 'stand', carry: 'none', label: 'Måler rekkverkshøyde ≥ 90 cm og spileåpning ≤ 100 mm (§ 12-15)' },
+        { standPos: [6.85, -0.035, -1.55], workPos: [7.38, 0.82, -1.55], action: 'drill', pose: 'stand', carry: 'screw', label: 'Ettertrekker A4 syrefaste terrasseskruer i håndløper & stolper' },
+        { standPos: [6.7, -0.42, 3.55], workPos: [6.7, -0.22, 2.85], action: 'measure', pose: 'kneel', carry: 'none', label: 'Kontrollerer lik trinnstigning på terrassetrapp i vater' },
+        { standPos: [5.38, -0.035, -0.96], workPos: [4.915, 1.5, -0.96], action: 'inspect', pose: 'stand', carry: 'none', label: 'Funksjonstester utløsermekanisme på utfellbar brannstige øst (§ 11-13)' },
+        { standPos: [6.05, -0.035, 0.85], workPos: [6.5, -0.04, 0.85], action: 'roller', pose: 'kneel', carry: 'none', label: 'Oljer endeved på terrassebord mot sprekkdannelse' },
+        { standPos: [5.85, -0.035, 1.15], workPos: [6.3, 0.45, 0.0], action: 'inspect', pose: 'stand', carry: 'none', label: 'Sluttgodkjenner østterrasse og utvendig trearbeid', doneBadge: '+1 Terrasse OK ✓' },
       ]),
     ];
   }
@@ -1212,7 +1411,10 @@ function buildStep16Track(workerIdx: number): PieceChoreographySegment[] {
       { standPos: [-5.55, -0.38, -0.96], workPos: [-4.915, 1.5, -0.96], action: 'drill', pose: 'stand', carry: 'bolt', label: 'Bolter utfellbar brannstige ved rømningsvindu vest', doneBadge: '+1 Brannstige V ✓' },
     ]),
     ...buildSeries(0.52, 1.0, [
-      { standPos: [-3.85, -0.45, 5.15], workPos: [-3.1, 1.2, 3.95], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer utvendige beslag & vinduspakninger' },
+      { standPos: [-5.55, -0.38, -0.96], workPos: [-4.915, 1.45, -0.96], action: 'inspect', pose: 'stand', carry: 'none', label: 'Funksjonstester utfellbar brannstige ved vestgavl (§ 11-13)' },
+      { standPos: [-5.92, -0.38, 0.55], workPos: [-5.35, 0.55, 0.55], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer luftespalte & takfall på vedstativ vest' },
+      { standPos: [-4.95, -0.86, 6.95], workPos: [-4.95, 0.1, 7.55], action: 'inspect', pose: 'stand', carry: 'none', label: 'Kontrollerer innfesting på spilet søppelskur & dunker' },
+      { standPos: [-3.85, -0.45, 5.15], workPos: [-3.1, 1.2, 3.95], action: 'inspect', pose: 'stand', carry: 'none', label: 'Sluttkontrollerer utvendige beslag & vinduspakninger', doneBadge: '+1 Utomhus OK ✓' },
     ]),
   ];
 }

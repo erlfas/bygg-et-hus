@@ -105,7 +105,7 @@ function buildBatterCornerStops(
 ): RawStopItem[] {
   return [
     {
-      standPos: [bx + sx * 0.48, -0.655, bz - sz * 0.48],
+      standPos: [bx + sx * 0.37, -0.655, bz - sz * 0.37],
       workPos: [bx, 0.16, bz],
       action: 'hammer',
       pose: 'stand',
@@ -114,7 +114,7 @@ function buildBatterCornerStops(
       doneBadge: '+1 Pæl ✓',
     },
     {
-      standPos: [bx - sx * 0.55, -0.655, bz - sz * 0.48],
+      standPos: [bx - sx * 0.55, -0.655, bz - sz * 0.44],
       workPos: [bx - sx * 0.55, 0.16, bz],
       action: 'hammer',
       pose: 'stand',
@@ -123,7 +123,7 @@ function buildBatterCornerStops(
       doneBadge: '+1 Pæl ✓',
     },
     {
-      standPos: [bx + sx * 0.48, -0.655, bz - sz * 0.55],
+      standPos: [bx + sx * 0.44, -0.655, bz - sz * 0.55],
       workPos: [bx, 0.16, bz - sz * 0.55],
       action: 'hammer',
       pose: 'stand',
@@ -132,7 +132,7 @@ function buildBatterCornerStops(
       doneBadge: '+1 Pæl ✓',
     },
     {
-      standPos: [bx - sx * 0.28, -0.655, bz - sz * 0.48],
+      standPos: [bx - sx * 0.28, -0.655, bz - sz * 0.44],
       workPos: [bx - sx * 0.28, 0.06, bz],
       action: 'hammer',
       pose: 'stand',
@@ -141,7 +141,7 @@ function buildBatterCornerStops(
       doneBadge: '+1 Salingsbord ✓',
     },
     {
-      standPos: [bx + sx * 0.48, -0.655, bz - sz * 0.28],
+      standPos: [bx + sx * 0.44, -0.655, bz - sz * 0.28],
       workPos: [bx, 0.06, bz - sz * 0.28],
       action: 'hammer',
       pose: 'stand',
@@ -605,14 +605,18 @@ export function getFramingStepTrack(
             },
           ]),
           ...buildSeries(0.4, 0.78, [
-            {
-              standPos: [5.35, -0.44, 3.2],
-              workPos: [4.8, -0.05, 2.2],
-              action: 'measure',
-              pose: 'stand',
-              carry: 'none',
-              label: 'Monterer 8 mm kantisolasjon & klargjør betongpumpe',
-            },
+            { standPos: [5.42, -0.44, 2.8], workPos: [4.86, -0.04, 2.8], action: 'trowel', pose: 'kneel', carry: 'eps', label: 'Fester 8 mm PE kantisolasjon mot ringmur øst-sør', doneBadge: '+1 Kantlist ✓' },
+            { standPos: [5.42, -0.44, 0.0], workPos: [4.86, -0.04, 0.0], action: 'trowel', pose: 'kneel', carry: 'eps', label: 'Fester 8 mm ekspansjonslist langs ringmur øst-midt' },
+            { standPos: [5.42, -0.44, -2.8], workPos: [4.86, -0.04, -2.8], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fester 8 mm kantisolasjon mot ringmur nord-øst', doneBadge: '+1 Kantlist Ø ✓' },
+            { standPos: [2.6, -0.44, -4.48], workPos: [2.6, -0.04, -3.9], action: 'trowel', pose: 'kneel', carry: 'eps', label: 'Fester 8 mm kantisolasjon langs bakre ringmur Ø' },
+            { standPos: [-0.6, -0.44, -4.48], workPos: [-0.6, -0.04, -3.9], action: 'measure', pose: 'kneel', carry: 'none', label: 'Setter laserhøydemerke for 100 mm B30-plate på bakmur' },
+            { standPos: [-3.4, -0.44, -4.48], workPos: [-3.4, -0.04, -3.9], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fester 8 mm kantisolasjon langs bakre ringmur V', doneBadge: '+1 Kantlist N ✓' },
+            { standPos: [-5.42, -0.44, -2.2], workPos: [-4.86, -0.04, -2.2], action: 'trowel', pose: 'kneel', carry: 'eps', label: 'Fester 8 mm kantisolasjon mot vestre ringmur N' },
+            { standPos: [-5.42, -0.44, 1.8], workPos: [-4.86, -0.04, 1.8], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fester 8 mm kantisolasjon mot vestre ringmur S', doneBadge: '+1 Kantlist V ✓' },
+            { standPos: [-3.2, -0.44, 4.48], workPos: [-3.2, -0.04, 3.9], action: 'trowel', pose: 'kneel', carry: 'eps', label: 'Fester 8 mm kantisolasjon langs søndre ringmur V' },
+            { standPos: [1.8, -0.44, 4.48], workPos: [1.8, -0.04, 3.9], action: 'trowel', pose: 'kneel', carry: 'none', label: 'Fester 8 mm kantisolasjon langs søndre ringmur Ø', doneBadge: '+4 Vegger kantlist ✓' },
+            { standPos: [4.2, -0.44, 4.48], workPos: [4.0, -0.05, 3.6], action: 'measure', pose: 'kneel', carry: 'bolt', label: 'Kontrollerer ≥ 35 mm armeringsoverdekning & avstandsstoler' },
+            { standPos: [5.42, -0.44, 1.6], workPos: [4.86, 0.05, 1.6], action: 'pipe', pose: 'stand', carry: 'bolt', label: 'Klargjør slangefeste & stavvibrator før B30 betongstøp', doneBadge: '+1 Klar til støp ✓' },
           ]),
           ...buildSeries(0.78, 1.0, [
             {
@@ -679,14 +683,12 @@ export function getFramingStepTrack(
 
       return [
         ...buildSeries(0.0, 0.4, [
-          {
-            standPos: [-2.4, -0.12, -2.0],
-            workPos: [-2.05, 0.2, -2.5],
-            action: 'measure',
-            pose: 'stand',
-            carry: 'pipe',
-            label: 'Setter opp PEX-avhaspler & måler soner',
-          },
+          { standPos: [-2.4, -0.12, -2.5], workPos: [-2.05, 0.2, -2.9], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bærer inn Ø16 PEX-kveiler & monterer avhaspler i teknisk sone', doneBadge: '+1 PEX-avhaspler ✓' },
+          { standPos: [-1.6, -0.12, -2.6], workPos: [-1.95, 0.15, -2.95], action: 'pipe', pose: 'kneel', carry: 'bolt', label: 'Trer korrugerte varerør & bøyestøtter for oppstikk til stokk', doneBadge: '+9 Bøyestøtter ✓' },
+          { standPos: [-3.4, -0.12, -2.4], workPos: [-3.75, -0.08, -2.95], action: 'measure', pose: 'kneel', carry: 'none', label: 'Merker ut cc 150 mm våtromssone rundt sluk på bad' },
+          { standPos: [-3.4, -0.12, -1.2], workPos: [-3.8, -0.08, -1.2], action: 'measure', pose: 'kneel', carry: 'bolt', label: 'Legger ut strips- og klipsbaner for vestre gulvvarmekurs' },
+          { standPos: [-1.4, -0.12, -2.2], workPos: [-1.4, -0.08, -2.8], action: 'pipe', pose: 'kneel', carry: 'pipe', label: 'Bærer inn tur/retur samlerør & kuplinger til fordelerstokk', doneBadge: '+1 Samlerør ✓' },
+          { standPos: [-2.2, -0.12, -2.2], workPos: [-1.95, 0.22, -2.55], action: 'measure', pose: 'stand', carry: 'none', label: 'Kontrollerer kurslengder (≤ 90 m per kurs) på kurskart' },
         ]),
         ...buildSeries(0.4, 0.74, pexWalkStops),
         // 0.74..0.76: Håkon first carries & hammers the temporary wooden post into place

@@ -247,7 +247,7 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
     mixer.update(dt * cadence);
 
     const ct = carryTransferRef?.current;
-    if (ct && ct.phase !== 'none' && ct.carry !== 'none') {
+    if (ct && (ct.joints.lowerBodyWeight > 1e-4 || ct.joints.upperBodyWeight > 1e-4)) {
       const j = ct.joints;
       const lbW = j.lowerBodyWeight;
       const ubW = j.upperBodyWeight;
@@ -369,7 +369,7 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
       {toolNode &&
         handRBone &&
         createPortal(
-          <group position={[0, 0.055, 0.015]} rotation={[Math.PI * 0.45, 0, 0]}>
+          <group position={[0.007, 0.044, -0.008]} rotation={[-Math.PI * 0.52, 0, 0]}>
             {toolNode}
           </group>,
           handRBone

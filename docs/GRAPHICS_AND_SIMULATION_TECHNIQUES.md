@@ -262,6 +262,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 1. **Zero-Shortcut 5-Beat Material Cycle, Closed-Chain Pickup Squat & Right-Shoulder Carry (`carryBiomechanics.ts`):**
    - Every construction element across all 16 TEK17 steps (28 L-elements, 44 EPS boards, rebar bars/mesh, PEX loops, timber studs, joists, joist hangers, roof tiles, wind-barrier sheets, windows, insulation batts, gypsum boards, bathroom tiles) is physically fetched by a rigged Blender GLB worker (`public/models/worker_rigged.glb`, 8 skeletal animation clips with world-$+X$-aligned sagittal bone rolls) from an organized outdoor material depot (`SiteMaterialYard`).
    - At the depot, the worker turns to face the stack (`resolveDepotStackTargetPos`), executes a closed-chain knee squat + hip hinge keeping both S3 boots planted flat at $Y = 0$, grasps the material with both gloved hands at stack height, lifts it through chest level, hoists elongated items (`beam`, `timber`, `cladding`, `batten`, `rebar`, `pipe`, `parquet`, `membrane`) onto the right shoulder with the right gloved hand wrapped around the load, carries it at mass-calibrated walking speed, and unshoulders/lowers (or tilts vertical for wall studs) smoothly into `seg.workPos` before fastening.
+   - Once on task (`carry === 'none'`), `evaluateCraftWorkKinematics()` aims the rigged worker's spine, chest, head, and arms directly onto `seg.workPos` across floor, wall, and overhead (`reach`) elevations while driving vigorous trade-specific skeletal motions (`roller`, `trowel`, `drill`, `hammer`, `pipe`, `measure`, `inspect`, `pour`), paired with multi-stop preparation, workshop joinery, and room-by-room inspection tracks so no crew member ever stands idle waiting for another trade.
 2. **Load-Dependent Human Walking Speed & Carry Biomechanics:**
    - `stepPacingEngine.ts` paces all trips at realistic human walking speeds (`0.95–1.48 m/s`) scaled by load mass class (`heavy`, `medium`, `light`, `empty`), driving distinct two-handed heavy lumbar lean, shoulder timber carry, and light tool carry skeletal animations.
 3. **Doorway-Routed Wall Impenetrability & Coupled Multi-Worker Collision Avoidance:**
@@ -275,7 +276,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 
 **Implementation:** `scripts/run-tests.mjs`, `tests/*.test.ts`
 
-All **17 test suites (64 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
+All **17 test suites (67 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
 
 | Test Suite | Verified Invariants |
 |---|---|
@@ -289,8 +290,8 @@ All **17 test suites (64 automated tests)** compile via `esbuild` and execute un
 | `tests/emissiveBloom.test.ts` | Exact `[0, 0, 0]` bloom on sunlit diffuse white surfaces, color-balanced max-channel extraction across red/green/cyan/2700K amber HDR emissives, monotonic $C^1$ soft knee & firefly clamp |
 | `tests/depthOfField.test.ts` | Perspective `DepthTexture` linearization accuracy (`< 1e-5 m`), thin-lens CoC across overview/pond/macro scales, pond-aware smart autofocus, 24-tap Vogel-disk foreground non-bleed shader |
 | `tests/keyboardWalkNavigation.test.ts` | Horizontal gaze walking (`ArrowUp`/`ArrowDown`), in-place yaw turning (`ArrowLeft`/`ArrowRight`), `Shift` sprint, hill terrain tracking & world boundary clamping |
-| `tests/shoulderCarryBiomechanics.test.ts` | Three-phase stack pickup squat -> right-shoulder hoist & gloved-hand grip -> floor/upright-stud put-down trajectories and hard-hat clearance across all elongated materials |
-| `tests/choreographyAndDepots.test.ts` | 1:1 zero-shortcut build tracks across all 16 steps, real 3D depot fetching, physical carry biomechanics ordering |
+| `tests/shoulderCarryBiomechanics.test.ts` | Three-phase stack pickup squat -> right-shoulder hoist & gloved-hand grip -> floor/upright-stud put-down trajectories, hard-hat clearance, and 3D target-aimed skeletal craft kinematics across all 8 `WorkerAction` modes |
+| `tests/choreographyAndDepots.test.ts` | 1:1 zero-shortcut build tracks across all 16 steps, real 3D depot fetching, physical carry biomechanics ordering, and global anti-idle worker activity & doorway-clearance bounds |
 | `tests/walkingSpeedAndPacing.test.ts` | Realistic human walking speed bounds (`<= 1.65 m/s`) across every trip in all 16 steps |
 | `tests/wallAndWorkerCollisions.test.ts` | End-to-end simulation of all 16 steps (`> 325,000` frames in `--deep-collisions`) verifying zero wall penetrations, zero wall tunnelings, and zero worker-to-worker overlaps |
 | `tests/assetsAndSourceInvariants.test.ts` | Binary `.glb` rig/animation/IK/botanical-material integrity across all 5 `.glb` models, 100% disk presence of all diffuse & `*_normal.png` textures, anti-regression source guards |

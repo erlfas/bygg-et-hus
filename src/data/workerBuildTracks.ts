@@ -418,14 +418,28 @@ export function getHouseWorkerBuildTrack(
       } else {
         track = [
           ...buildSeries(0.0, 0.35, [
-            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 1.45, -3.55], action: 'drill', pose: 'stand', carry: 'board', label: 'Kobler NEK 400 sikringsskap' },
+            { standPos: [-0.3, -0.45, -4.58], workPos: [-0.3, 1.18, -4.03], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer utvendig NEK 399 tilknytningsskap & målersløyfe', doneBadge: '+1 NEK 399 skap ✓' },
+            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 1.45, -3.55], action: 'drill', pose: 'stand', carry: 'board', label: 'Skrur innvendig NEK 400 sikringsskap i 48 mm sjikt', doneBadge: '+1 Sikringsskap ✓' },
+            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 0.93, -3.51], action: 'drill', pose: 'kneel', carry: 'bolt', label: 'Kobler hovedjordskinne til 25 mm² Cu ringjord (§ 542)', doneBadge: '+1 Hovedjord ✓' },
+            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 1.55, -3.48], action: 'drill', pose: 'stand', carry: 'screw', label: 'Klikker inn jordfeilautomater, overspenningsvern & kursliste', doneBadge: '+1 Vern OK ✓' },
           ]),
-          ...buildSeries(0.35, 0.72, [
-            { standPos: [-0.35, 0.0, -2.9], workPos: [-0.35, 2.05, -3.55], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Trekker K-rør & ELKO-bokser i 48 mm sjikt', doneBadge: '+1 K-rør ✓' },
+          ...buildSeries(0.35, 0.5, [
+            { standPos: [-0.45, 0.0, -2.9], workPos: [-0.45, 2.05, -3.55], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Trekker Ø16 K-rør stammer #1–2 ut fra sikringsskap', doneBadge: '+2 K-rør ✓' },
+            { standPos: [-0.25, 0.0, -2.9], workPos: [-0.25, 2.05, -3.55], action: 'pipe', pose: 'reach', carry: 'pipe', label: 'Trekker Ø16 K-rør stammer #3–4 uten å bryte PE-folie', doneBadge: '+2 K-rør ✓' },
           ]),
-          ...buildSeries(0.72, 1.0, [
-            { standPos: [0.2, 0.0, 1.0], workPos: [0.2, 2.48, 1.0], action: 'measure', pose: 'reach', carry: 'none', label: 'Kobler 230V seriekoblet røykvarsler', doneBadge: '+1 Varsler ✓' },
-            { standPos: [-5.35, -0.45, 2.85], workPos: [-4.94, 1.32, 2.85], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer 22 kW elbillader på vestvegg', doneBadge: '+1 Elbillader ✓' },
+          ...buildSeries(0.5, 0.72, [
+            { standPos: [3.95, 0.0, 2.8], workPos: [4.52, 0.25, 2.8], action: 'drill', pose: 'kneel', carry: 'screw', label: 'Fester dobbel ELKO veggboks & K-rør øst stue (y=0,25 m)', doneBadge: '+1 ELKO-boks ✓' },
+            { standPos: [3.95, 0.0, 1.5], workPos: [4.52, 1.05, 1.5], action: 'drill', pose: 'stand', carry: 'pipe', label: 'Fester ELKO bryterboks & trekker PN-ledere øst (y=1,05 m)', doneBadge: '+1 ELKO-boks ✓' },
+            { standPos: [-3.95, 0.0, 2.2], workPos: [-4.52, 0.25, 2.2], action: 'drill', pose: 'kneel', carry: 'screw', label: 'Fester ELKO stikkboks i 48 mm påforing vest S (y=0,25 m)', doneBadge: '+1 ELKO-boks ✓' },
+            { standPos: [-3.95, 0.0, 0.4], workPos: [-4.52, 1.05, 0.4], action: 'drill', pose: 'stand', carry: 'pipe', label: 'Fester ELKO dimmeboks i 48 mm påforing vest midt (y=1,05 m)', doneBadge: '+4 ELKO-bokser ✓' },
+          ]),
+          ...buildSeries(0.72, 0.86, [
+            { standPos: [0.2, 0.0, 1.0], workPos: [0.2, 2.495, 1.0], action: 'drill', pose: 'reach', carry: 'screw', label: 'Monterer 230V seriekoblet optisk røykvarsler 1. etg (§ 11-12)', doneBadge: '+1 Røykvarsler ✓' },
+            { standPos: [0.2, 0.0, 0.4], workPos: [0.2, 2.48, 0.4], action: 'measure', pose: 'reach', carry: 'none', label: 'Megger kurser & tester seriekobling mot 2. etg varslere', doneBadge: '+3 Varslere OK ✓' },
+          ]),
+          ...buildSeries(0.86, 1.0, [
+            { standPos: [-5.45, -0.45, 2.85], workPos: [-4.94, 1.32, 2.85], action: 'drill', pose: 'stand', carry: 'board', label: 'Monterer 22 kW Type-2 elbillader m/kabelholder på vestvegg', doneBadge: '+1 Elbillader ✓' },
+            { standPos: [-1.2, 0.0, 4.45], workPos: [-0.55, 0.62, 3.98], action: 'drill', pose: 'kneel', carry: 'screw', label: 'Monterer IP44 dobbel utestikkontakt ved hovedinngang', doneBadge: '+1 IP44 Utestikk ✓' },
           ]),
         ];
       }

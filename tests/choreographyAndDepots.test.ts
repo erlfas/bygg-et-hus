@@ -14,6 +14,7 @@ import {
   resolveDepotPickupPos,
   shouldReuseCarriedPack,
 } from '../src/data/materialDepots';
+import { getSegmentRealDurationSec } from '../src/components/three/stepPacingEngine';
 
 describe('Zero-Shortcut Worker Choreography, Material Depots & Carry Biomechanics', () => {
   it('defines valid, non-overlapping, finite 3D tracks for every crew member across all 16 steps', () => {
@@ -220,5 +221,54 @@ describe('Zero-Shortcut Worker Choreography, Material Depots & Carry Biomechanic
     assert.equal(CARRY_PHYSICS.block.loadClass, 'heavy', 'L-element blocks must be heavy carry');
     assert.equal(CARRY_PHYSICS.batten.oneHanded, true, 'Slim battens must use one-handed free-arm swing');
     assert.equal(CARRY_PHYSICS.parquet.oneHanded, true, 'Parquet planks must use one-handed free-arm swing');
+  });
+
+  it('prevents idle mannequin workers: caps single-spot empty-handed dwell across all 16 steps and keeps bathroom doorway clear', () => {
+    // 1. Step 14 specific guard (user-reported "Den hvite mannen står der og gjør på ingenting!"):
+    // Ingrid (flislegger), Håkon (rorlegger), and Lars (tomrer) must all stay busy with multi-stop real tasks!
+    const ingrid14 = getHouseWorkerBuildTrack(14, 0);
+    const hakon14 = getHouseWorkerBuildTrack(14, 1);
+    const lars14 = getHouseWorkerBuildTrack(14, 2);
+
+    assert.ok(ingrid14.length >= 45, `Expected >= 45 active wetroom stops for Ingrid in Step 14, got ${ingrid14.length}`);
+    assert.ok(hakon14.length >= 24, `Expected >= 24 active VVS stops for Håkon in Step 14, got ${hakon14.length}`);
+    assert.ok(lars14.length >= 34, `Expected >= 34 active carpentry stops for Lars in Step 14, got ${lars14.length}`);
+
+    const ingridEarly = ingrid14.filter((s) => s.end <= 0.1201);
+    assert.ok(ingridEarly.length >= 12, 'Ingrid must perform >= 12 real preparation & material-staging tasks during 0.00..0.12');
+    assert.ok(
+      ingridEarly.filter((s) => s.carry !== 'none').length >= 10,
+      'Ingrid must physically fetch & stage wetroom membrane/tiles/tools during 0.00..0.12 instead of standing idle'
+    );
+    for (const seg of ingridEarly) {
+      const blockingDoorway =
+        seg.standPos[0] > -3.0 &&
+        seg.standPos[0] < -2.15 &&
+        seg.standPos[2] > -1.35 &&
+        seg.standPos[2] < -0.15;
+      assert.equal(
+        blockingDoorway,
+        false,
+        `Ingrid stood idle right outside M9 bathroom doorway at ${seg.standPos} during Lars's wall-boarding phase!`
+      );
+    }
+
+    // 2. Global 16-step anti-idle guard: NO worker in ANY step may stand stationary in a single carry==='none' segment for > 235s!
+    for (let step = 1; step <= 16; step++) {
+      const crew = getHouseWorkersForStep(step);
+      for (let wi = 0; wi < crew.length; wi++) {
+        const track = getHouseWorkerBuildTrack(step, wi);
+        for (let si = 0; si < track.length; si++) {
+          const seg = track[si];
+          if (seg.carry === 'none') {
+            const durSec = getSegmentRealDurationSec(step, seg.start, seg.end);
+            assert.ok(
+              durSec <= 235,
+              `Idle worker regression: Step ${step} ${crew[wi].name} (${crew[wi].trade}) seg #${si} [${seg.start.toFixed(3)}..${seg.end.toFixed(3)}] stood in one spot with carry='none' for ${durSec.toFixed(1)}s ("${seg.label}")`
+            );
+          }
+        }
+      }
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { CARRY_PHYSICS } from '../../data/materialDepots';
-import type { CarriedMaterialType } from '../../data/workerBuildTracks';
+import type { WorkerAction } from '../../data/workerAssignments';
+import type { CarriedMaterialType, DynamicWorkerPose } from '../../data/workerBuildTracks';
 
 export type CarryTransferPhase = 'none' | 'pickup' | 'carryWalk' | 'putdown';
 
@@ -716,5 +717,316 @@ export function evaluateCarryTransferKinematics(
       forearmRRot: lerp3(holdArmR_F, [-0.38, 0, 0], tPlace),
       handRRot: ZERO_VEC,
     },
+  };
+}
+
+export interface EvaluateCraftWorkInput {
+  action: WorkerAction;
+  pose: DynamicWorkerPose;
+  /** Elapsed worker-local animation clock in seconds */
+  timeSec: number;
+  /** Elevation angle (radians) from worker shoulder to active 3D workPos (+ = overhead, 0 = chest, - = floor) */
+  aimElev: number;
+  /** Horizontal distance (meters) from worker standPos to active 3D workPos */
+  horizDist: number;
+  /** True when kneeling over a very low floor joint (< 0.32 m above floor) */
+  isLowFloorTarget?: boolean;
+}
+
+/**
+ * Evaluates active 60 FPS 3D target-aimed skeletal craft kinematics for `worker_rigged.glb`
+ * whenever a worker is stationary on task (`!isWalking && carry === 'none'`).
+ * Aims torso, head, and both arms directly toward `seg.workPos` across floor, wall, and overhead
+ * heights while driving distinct, vigorous trade motions for every `WorkerAction`.
+ */
+export function evaluateCraftWorkKinematics(input: EvaluateCraftWorkInput): CarryJointPose {
+  const { action, pose, timeSec: t } = input;
+  const isKneel = pose === 'kneel';
+  const isReach = pose === 'reach';
+  const lowFloor = Boolean(input.isLowFloorTarget);
+
+  const rawElev = clamp(input.aimElev, -1.25, 1.18);
+  const elev = isReach ? Math.max(rawElev, 0.62) : rawElev;
+  const reachOut = clamp(input.horizDist - 0.42, 0, 0.42);
+
+  // Standing workers reaching low targets (e.g. driving batter-board stakes at waist height < -0.16 rad)
+  // flex knees & hinge hips into an athletic craftsman stance instead of standing stiffly upright
+  const lowThresh = action === 'hammer' ? -0.16 : -0.42;
+  const standLowSquat = !isKneel && elev < lowThresh ? clamp((-elev + lowThresh) / 0.92, 0, 0.68) : 0;
+  const lower =
+    standLowSquat > 0.01
+      ? buildSquatLowerBody(standLowSquat, 0.72)
+      : {
+          lowerBodyWeight: 0,
+          pelvisOffset: ZERO_VEC,
+          pelvisRot: ZERO_VEC,
+          thighLRot: ZERO_VEC,
+          shinLRot: ZERO_VEC,
+          footLRot: ZERO_VEC,
+          thighRRot: ZERO_VEC,
+          shinRRot: ZERO_VEC,
+          footRRot: ZERO_VEC,
+        };
+
+  const baseLean = isKneel
+    ? lowFloor
+      ? 0.46
+      : clamp(0.24 - elev * 0.22 + reachOut * 0.2, 0.06, 0.48)
+    : clamp(-elev * 0.26 + reachOut * 0.28 + standLowSquat * 0.22, -0.12, 0.4);
+
+  let spineX = baseLean * 0.58;
+  let spineZ = 0;
+  let chestX = baseLean * 0.42;
+  let chestZ = 0;
+  let headX = isKneel
+    ? clamp(-elev * 0.34 - baseLean * 0.32 + 0.16, -0.4, 0.42)
+    : clamp(-elev * 0.46 - baseLean * 0.28, -0.52, 0.42);
+  let headY = 0;
+  let headZ = 0;
+
+  // World arm forward angle = baseLean + upperArmX + forearmX; -1.48 rad points forearm straight horizontal (+Z)
+  const desiredArmSum = -1.48 - elev * 0.86;
+  const localArmSum = desiredArmSum - baseLean;
+  const baseForearmX = isReach ? -0.34 : lowFloor ? -0.38 : -0.48;
+  const baseUpperX = clamp(localArmSum - baseForearmX, -2.08, -0.38);
+
+  let upperArmLRot: Vec3Tuple = [clamp(baseUpperX + 0.08, -1.98, -0.34), -0.1, -0.12];
+  let forearmLRot: Vec3Tuple = [clamp(baseForearmX - 0.16, -1.35, -0.16), 0, -0.08];
+  let handLRot: Vec3Tuple = ZERO_VEC;
+
+  let upperArmRRot: Vec3Tuple = [baseUpperX, 0, -0.08];
+  let forearmRRot: Vec3Tuple = [baseForearmX, 0, 0.08];
+  let handRRot: Vec3Tuple = ZERO_VEC;
+
+  switch (action) {
+    case 'roller': {
+      const stroke = Math.sin(t * 3.8);
+      const cross = Math.cos(t * 1.9);
+      spineX += -stroke * 0.07;
+      chestZ = cross * 0.12;
+      headX += -stroke * 0.06;
+      headY = -cross * 0.08;
+      upperArmRRot = [
+        clamp(baseUpperX + stroke * 0.36, -2.14, -0.32),
+        cross * 0.1,
+        -0.08 + cross * 0.2,
+      ];
+      forearmRRot = [
+        clamp(baseForearmX - 0.08 + stroke * 0.22, -1.38, -0.14),
+        0,
+        0.08,
+      ];
+      handRRot = [-stroke * 0.18, 0, 0];
+      upperArmLRot = [clamp(-0.74 + stroke * 0.08, -1.5, -0.35), 0.08, 0.12];
+      forearmLRot = [-0.88, 0, -0.14];
+      break;
+    }
+
+    case 'trowel': {
+      const s1 = Math.sin(t * 4.6);
+      const c1 = Math.cos(t * 4.6);
+      const s2 = Math.sin(t * 2.3);
+      spineZ = c1 * 0.07;
+      chestZ = c1 * 0.13;
+      headY = -c1 * 0.1;
+      upperArmRRot = [
+        clamp(baseUpperX + s1 * 0.24, -2.1, -0.34),
+        c1 * 0.14,
+        -0.1 + c1 * 0.26,
+      ];
+      forearmRRot = [
+        clamp(baseForearmX - 0.12 - s1 * 0.18, -1.4, -0.15),
+        0,
+        0.1,
+      ];
+      handRRot = [c1 * 0.2, s1 * 0.16, 0];
+      upperArmLRot = [
+        clamp(baseUpperX * 0.88 - s2 * 0.12, -1.95, -0.36),
+        -0.08,
+        0.12 - c1 * 0.08,
+      ];
+      forearmLRot = [clamp(baseForearmX - 0.18, -1.3, -0.18), 0, -0.12];
+      break;
+    }
+
+    case 'hammer': {
+      // Authentic 3-joint proximal-to-distal carpenter hammer whip (skulder -> albue -> håndleddssnert):
+      //   0.00..0.56: Smooth controlled backswing (shoulder lifts, elbow flexes deeply, wrist cocks back -0.46 rad)
+      //   0.56..0.77: Explosive accelerating whip downswing (~2.7x faster than wind-up!)
+      //   0.77..1.00: Crisp impact follow-through & rebound right on the nail/stake head
+      const evalWhipSwing = (cRaw: number): number => {
+        const c = ((cRaw % 1) + 1) % 1;
+        if (c < 0.56) {
+          return smooth01(c / 0.56);
+        }
+        if (c < 0.77) {
+          const u = (c - 0.56) / 0.21;
+          return 1.0 - 1.05 * Math.pow(u, 1.85);
+        }
+        const uReb = (c - 0.77) / 0.23;
+        return -0.05 * (1.0 - smooth01(uReb));
+      };
+
+      const cyc = t * 1.35;
+      // Shoulder leads the downswing -> Elbow whips open -> Wrist snaps through impact last!
+      const swSh = evalWhipSwing(cyc + 0.036);
+      const swEl = evalWhipSwing(cyc);
+      const swWr = evalWhipSwing(cyc - 0.026);
+
+      const impForearmX = isReach ? -0.34 : -0.44;
+      const impUpperX = clamp(-1.42 - elev * 0.72 - baseLean - impForearmX, -1.96, -0.48);
+
+      // Torso & right shoulder rotate open on wind-up and drive into the blow at impact
+      spineX += (0.5 - swSh) * 0.11;
+      spineZ = lerp(0.05, -0.06, swSh);
+      chestZ = lerp(0.09, -0.14, swSh);
+      headX += (1.0 - Math.max(0, swEl)) * 0.05;
+
+      upperArmRRot = [
+        clamp(impUpperX - swSh * 0.36, -2.14, -0.36),
+        -0.1 * swSh,
+        -0.1 - 0.08 * swSh,
+      ];
+      forearmRRot = [
+        clamp(impForearmX - swEl * 0.74, -1.46, -0.18),
+        0,
+        0.08 + 0.06 * swEl,
+      ];
+      // Crisp ~52 deg ulnar wrist snap: cocks hammer head back (-0.46 rad) -> snaps flat steel face onto target (+0.44 rad when driving down, +0.34 rad on wall)
+      const impactWristSnap = elev < -0.22 ? 0.44 : 0.34;
+      handRRot = [lerp(impactWristSnap, -0.46, clamp(swWr, -0.06, 1)), 0, 0];
+
+      // Left arm: natural hip-level athletic counter-guard when driving low ground stakes standing up;
+      // steady inward timber-bracing hand below the nail zone when nailing studs, sills, battens, or rafters!
+      if (!isKneel && elev < -0.32) {
+        upperArmLRot = [-0.36 - swSh * 0.08, -0.06, 0.14];
+        forearmLRot = [-0.56 - swSh * 0.08, 0, -0.08];
+        handLRot = [0.06, 0, 0];
+      } else {
+        upperArmLRot = [clamp(impUpperX + 0.22, -1.86, -0.42), -0.18, -0.18];
+        forearmLRot = [clamp(impForearmX - 0.14, -1.2, -0.26), 0, -0.08];
+        handLRot = [0.08, 0, 0];
+      }
+      break;
+    }
+
+    case 'drill': {
+      const push = Math.sin(t * 2.8);
+      const vib = Math.sin(t * 28.0) * 0.024;
+      spineX += Math.max(0, push) * 0.06;
+      upperArmRRot = [
+        clamp(baseUpperX - push * 0.11 + vib, -2.12, -0.36),
+        -0.06,
+        -0.06,
+      ];
+      forearmRRot = [
+        clamp(baseForearmX - 0.12 + push * 0.14 - vib, -1.38, -0.14),
+        0,
+        0.06,
+      ];
+      upperArmLRot = [
+        clamp(baseUpperX + 0.06 - push * 0.08, -2.02, -0.36),
+        -0.18,
+        -0.18,
+      ];
+      forearmLRot = [
+        clamp(baseForearmX - 0.18 + push * 0.1, -1.38, -0.16),
+        0,
+        -0.08,
+      ];
+      break;
+    }
+
+    case 'pipe': {
+      const pull = Math.sin(t * 5.4);
+      const lat = Math.cos(t * 5.4);
+      spineX += Math.max(0, pull) * 0.05;
+      chestZ = lat * 0.09;
+      upperArmRRot = [
+        clamp(baseUpperX + pull * 0.26, -2.1, -0.34),
+        0,
+        -0.08 + lat * 0.14,
+      ];
+      forearmRRot = [
+        clamp(baseForearmX - 0.16 - pull * 0.24, -1.42, -0.15),
+        0,
+        0.1,
+      ];
+      handRRot = [pull * 0.22, 0, 0];
+      upperArmLRot = [clamp(baseUpperX + 0.06, -1.96, -0.36), -0.14, -0.14];
+      forearmLRot = [clamp(baseForearmX - 0.2, -1.32, -0.18), 0, -0.06];
+      break;
+    }
+
+    case 'measure': {
+      const scan = Math.sin(t * 2.6);
+      const mark = Math.cos(t * 5.2);
+      chestZ = -scan * 0.12;
+      headY = scan * 0.22;
+      headX += mark * 0.07;
+      upperArmLRot = [
+        clamp(baseUpperX - 0.06 + scan * 0.14, -2.02, -0.42),
+        -0.08,
+        0.1,
+      ];
+      forearmLRot = [clamp(baseForearmX - 0.14, -1.28, -0.16), 0, -0.12];
+      upperArmRRot = [
+        clamp(baseUpperX + scan * 0.28, -2.1, -0.38),
+        0.1 * scan,
+        -0.12 - Math.abs(scan) * 0.22,
+      ];
+      forearmRRot = [
+        clamp(baseForearmX - 0.18 + mark * 0.18, -1.38, -0.16),
+        0,
+        0.1,
+      ];
+      handRRot = [mark * 0.16, 0, 0];
+      break;
+    }
+
+    case 'inspect': {
+      // Two-beat active inspection cycle: point & sight building detail -> tap verification notes on tablet
+      const pointBlend = smooth01(0.5 + 0.5 * Math.sin(t * 2.3));
+      const tap = Math.sin(t * 13.0) * 0.08 * (1 - pointBlend);
+      chestZ = lerp(0.06, -0.08, pointBlend);
+      headX = lerp(0.28, headX, pointBlend);
+      headY = lerp(-0.1, 0.08 * Math.sin(t * 1.4), pointBlend);
+      headZ = 0.04 * Math.sin(t * 1.7);
+      // Left forearm holds inspection protocol/clipboard at chest level
+      upperArmLRot = [-0.64, -0.16, -0.16];
+      forearmLRot = [-1.06, 0, -0.18];
+      handLRot = [0.12, 0, 0];
+      // Right arm alternates between pointing at target workPos and writing/tapping on tablet
+      upperArmRRot = lerp3([-0.68, 0.16, 0.18], [baseUpperX, 0, -0.08], pointBlend);
+      forearmRRot = lerp3([-0.98 + tap, 0, 0.16], [clamp(baseForearmX + 0.1, -1.2, -0.14), 0, 0.06], pointBlend);
+      handRRot = [tap * 1.4, 0, 0];
+      break;
+    }
+
+    case 'pour':
+    default: {
+      const sw = Math.sin(t * 3.1);
+      chestZ = sw * 0.14;
+      spineZ = sw * 0.08;
+      upperArmRRot = [clamp(baseUpperX + 0.06, -1.9, -0.45), sw * 0.12, -0.08 + sw * 0.18];
+      forearmRRot = [clamp(baseForearmX - 0.18, -1.3, -0.18), 0, 0.1];
+      upperArmLRot = [clamp(baseUpperX + 0.08, -1.9, -0.45), sw * 0.12, -0.12 + sw * 0.18];
+      forearmLRot = [clamp(baseForearmX - 0.2, -1.3, -0.18), 0, -0.1];
+      break;
+    }
+  }
+
+  return {
+    ...lower,
+    upperBodyWeight: 1.0,
+    spineRot: [spineX, 0, spineZ],
+    chestRot: [chestX, 0, chestZ],
+    headRot: [headX, headY, headZ],
+    upperArmLRot,
+    forearmLRot,
+    handLRot,
+    upperArmRRot,
+    forearmRRot,
+    handRRot,
   };
 }

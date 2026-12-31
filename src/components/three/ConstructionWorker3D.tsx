@@ -31,6 +31,7 @@ import {
   CarryTransferPhase,
   createNeutralCarryTransferState,
   evaluateCarryTransferKinematics,
+  evaluateCraftWorkKinematics,
 } from './carryBiomechanics';
 import { getSegmentRealDurationSec } from './stepPacingEngine';
 import {
@@ -312,11 +313,14 @@ function steadyWalkEase(u: number): number {
 }
 
 /**
- * High-detail handheld 3D tool attached to the worker's right wrist (with spinning drill chuck!)
+ * High-detail handheld 3D tool attached to the worker's right hand (with spinning drill chuck!).
+ * When `glbGrip` is true, `(0, 0, 0)` is the exact closed palm center of `Glove_R` on `worker_rigged.glb`
+ * with `+Y` emerging out the thumb top of the fist and `+Z` pointing forward out the knuckles.
  */
-const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = ({
+const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean; glbGrip?: boolean }> = ({
   action,
   activeSpin = false,
+  glbGrip = false,
 }) => {
   const bitRef = useRef<THREE.Mesh | null>(null);
   useFrame((_, dt) => {
@@ -328,90 +332,139 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
   switch (action) {
     case 'drill':
       return (
-        <group position={[0, -0.02, 0.09]} rotation={[0.15, 0, 0]}>
-          <mesh position={[0, 0.04, 0.03]} material={TOOL_MATS.drillYellow} castShadow>
-            <boxGeometry args={[0.055, 0.068, 0.16]} />
+        <group
+          position={glbGrip ? [0, 0, 0.01] : [0, -0.02, 0.09]}
+          rotation={[glbGrip ? 0.06 : 0.15, 0, 0]}
+        >
+          <mesh position={[0, 0.072, 0.03]} material={TOOL_MATS.drillYellow} castShadow>
+            <boxGeometry args={[0.054, 0.066, 0.16]} />
           </mesh>
-          <mesh position={[0, 0.04, -0.04]} material={TOOL_MATS.darkBody}>
-            <boxGeometry args={[0.058, 0.072, 0.03]} />
+          <mesh position={[0, 0.072, -0.04]} material={TOOL_MATS.darkBody}>
+            <boxGeometry args={[0.057, 0.07, 0.03]} />
           </mesh>
-          <mesh position={[0, -0.04, 0]} material={TOOL_MATS.gripSlate}>
-            <boxGeometry args={[0.04, 0.11, 0.044]} />
+          <mesh position={[0, 0.0, 0]} material={TOOL_MATS.gripSlate}>
+            <boxGeometry args={[0.038, 0.11, 0.042]} />
           </mesh>
-          <mesh position={[0, -0.1, 0.015]} material={TOOL_MATS.darkBody}>
-            <boxGeometry args={[0.068, 0.044, 0.098]} />
+          <mesh position={[0, -0.068, 0.015]} material={TOOL_MATS.darkBody}>
+            <boxGeometry args={[0.066, 0.042, 0.096]} />
           </mesh>
-          <mesh ref={bitRef} position={[0, 0.04, 0.15]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.chrome}>
+          <mesh ref={bitRef} position={[0, 0.072, 0.15]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.chrome}>
             <cylinderGeometry args={[0.011, 0.014, 0.11, 6]} />
           </mesh>
         </group>
       );
     case 'hammer':
       return (
-        <group position={[0, 0.02, 0.11]} rotation={[0.28, 0, 0]}>
-          <mesh position={[0, 0.1, 0]} material={TOOL_MATS.hammerWood}>
-            <cylinderGeometry args={[0.014, 0.016, 0.34, 8]} />
+        <group
+          position={glbGrip ? [0, 0, 0] : [0, 0.02, 0.11]}
+          rotation={[glbGrip ? 0.08 : 0.28, 0, 0]}
+        >
+          {/* Ergonomic vulcanized rubber grip centered dead-on inside the closed gloved fist (y = 0) + flared anti-slip pommel */}
+          <mesh position={[0, -0.004, 0]} material={TOOL_MATS.gripSlate} castShadow>
+            <cylinderGeometry args={[0.0155, 0.0175, 0.136, 10]} />
           </mesh>
-          <mesh position={[0, -0.02, 0]} material={TOOL_MATS.gripSlate}>
-            <cylinderGeometry args={[0.018, 0.018, 0.13, 8]} />
+          <mesh position={[0, -0.072, 0]} material={TOOL_MATS.darkBody}>
+            <cylinderGeometry args={[0.019, 0.021, 0.016, 10]} />
           </mesh>
-          <mesh position={[0, 0.26, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
-            <cylinderGeometry args={[0.022, 0.022, 0.14, 10]} />
+          {/* Tapered hickory/ash shaft rising out the THUMB TOP (+Y) of the fist for full leverage */}
+          <mesh position={[0, 0.165, 0]} material={TOOL_MATS.hammerWood} castShadow>
+            <cylinderGeometry args={[0.0125, 0.015, 0.22, 10]} />
+          </mesh>
+          {/* Forged steel eye block, FORWARD (+Z) octagonal striking neck & flat poll, and BACKWARD (-Z) curved split V-claw! */}
+          <mesh position={[0, 0.276, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <boxGeometry args={[0.026, 0.036, 0.046]} />
+          </mesh>
+          <mesh position={[0, 0.276, 0.036]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <cylinderGeometry args={[0.0135, 0.017, 0.032, 10]} />
+          </mesh>
+          <mesh position={[0, 0.276, 0.058]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <cylinderGeometry args={[0.021, 0.019, 0.022, 12]} />
+          </mesh>
+          <mesh position={[0, 0.276, -0.035]} rotation={[-0.24, 0, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <boxGeometry args={[0.025, 0.015, 0.036]} />
+          </mesh>
+          <mesh position={[-0.007, 0.264, -0.063]} rotation={[-0.64, 0, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <boxGeometry args={[0.0085, 0.009, 0.038]} />
+          </mesh>
+          <mesh position={[0.007, 0.264, -0.063]} rotation={[-0.64, 0, 0]} material={TOOL_MATS.steelHead} castShadow>
+            <boxGeometry args={[0.0085, 0.009, 0.038]} />
           </mesh>
         </group>
       );
     case 'pipe':
       return (
-        <group position={[0, 0, 0.11]} rotation={[0.28, 0, 0]}>
-          <mesh position={[0, 0.04, 0.08]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.pipeRed}>
-            <boxGeometry args={[0.028, 0.34, 0.04]} />
+        <group
+          position={glbGrip ? [0, 0, 0.005] : [0, 0, 0.11]}
+          rotation={[glbGrip ? 0.16 : 0.28, 0, 0]}
+        >
+          <mesh
+            position={glbGrip ? [0, 0.09, 0] : [0, 0.04, 0.08]}
+            rotation={glbGrip ? [0, 0, 0] : [Math.PI / 2, 0, 0]}
+            material={TOOL_MATS.pipeRed}
+          >
+            <boxGeometry args={[0.026, 0.3, 0.038]} />
           </mesh>
-          <mesh position={[0, 0.05, 0.25]} material={TOOL_MATS.wrenchSteel}>
-            <boxGeometry args={[0.038, 0.095, 0.062]} />
+          <mesh position={glbGrip ? [0, 0.23, 0.028] : [0, 0.05, 0.25]} material={TOOL_MATS.wrenchSteel}>
+            <boxGeometry args={[0.038, 0.085, 0.065]} />
           </mesh>
         </group>
       );
     case 'trowel':
       return (
-        <group position={[0, -0.02, 0.13]}>
-          <mesh position={[0, 0.03, 0]} material={TOOL_MATS.gripSlate}>
+        <group position={glbGrip ? [0, 0, 0.01] : [0, -0.02, 0.13]}>
+          <mesh
+            position={glbGrip ? [0, 0, 0.02] : [0, 0.03, 0]}
+            rotation={glbGrip ? [Math.PI / 2, 0, 0] : [0, 0, 0]}
+            material={TOOL_MATS.gripSlate}
+          >
             <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
           </mesh>
-          <mesh position={[0, -0.01, 0.1]} material={TOOL_MATS.chrome}>
-            <boxGeometry args={[0.135, 0.008, 0.24]} />
+          <mesh position={glbGrip ? [0, -0.022, 0.05] : [0, 0.01, 0.05]} material={TOOL_MATS.steelHead}>
+            <cylinderGeometry args={[0.006, 0.006, 0.045, 8]} />
+          </mesh>
+          <mesh position={glbGrip ? [0, -0.044, 0.08] : [0, -0.01, 0.1]} material={TOOL_MATS.chrome}>
+            <boxGeometry args={[0.13, 0.007, 0.24]} />
           </mesh>
         </group>
       );
     case 'roller':
       return (
-        <group position={[0, -0.02, 0.1]} rotation={[0.18, 0, 0]}>
-          {/* Compact handheld paint/membrane roller grip & short wire shank (never a 65 cm broom!) */}
-          <mesh position={[0, 0, 0.02]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.gripSlate}>
-            <cylinderGeometry args={[0.015, 0.015, 0.11, 8]} />
+        <group
+          position={glbGrip ? [0, 0, 0.01] : [0, -0.02, 0.1]}
+          rotation={[glbGrip ? 0.06 : 0.18, 0, 0]}
+        >
+          {/* Compact handheld paint/membrane roller grip centered inside palm & short wire shank */}
+          <mesh position={[0, 0, 0.01]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.gripSlate}>
+            <cylinderGeometry args={[0.015, 0.015, 0.115, 8]} />
           </mesh>
-          <mesh position={[0, 0, 0.14]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
-            <cylinderGeometry args={[0.008, 0.008, 0.16, 8]} />
+          <mesh position={[0, 0, 0.125]} rotation={[Math.PI / 2, 0, 0]} material={TOOL_MATS.steelHead}>
+            <cylinderGeometry args={[0.0075, 0.0075, 0.15, 8]} />
           </mesh>
-          <mesh position={[0, 0, 0.23]} rotation={[0, 0, Math.PI / 2]} material={TOOL_MATS.rollerBlue}>
+          <mesh position={[0, 0, 0.21]} rotation={[0, 0, Math.PI / 2]} material={TOOL_MATS.rollerBlue}>
             <cylinderGeometry args={[0.032, 0.032, 0.18, 14]} />
           </mesh>
         </group>
       );
     case 'measure':
       return (
-        <group position={[0, 0, 0.11]} rotation={[-0.35, 0, 0]}>
+        <group
+          position={glbGrip ? [0, 0.02, 0.02] : [0, 0, 0.11]}
+          rotation={[glbGrip ? -0.22 : -0.35, 0, 0]}
+        >
           <mesh material={TOOL_MATS.measureYellow}>
-            <boxGeometry args={[0.092, 0.155, 0.036]} />
+            <boxGeometry args={[0.088, 0.148, 0.036]} />
           </mesh>
-          <mesh position={[0, 0.03, 0.02]} material={TOOL_MATS.screenCyan}>
-            <boxGeometry args={[0.07, 0.054, 0.006]} />
+          <mesh position={[0, 0.03, glbGrip ? -0.02 : 0.02]} material={TOOL_MATS.screenCyan}>
+            <boxGeometry args={[0.066, 0.052, 0.006]} />
           </mesh>
         </group>
       );
     case 'pour':
       return (
-        // Cumulative forearm pitch is ~-1.28 rad; +3.28 rad tips bucket mouth cleanly to +115° (forward & downward!)
-        <group position={[0, -0.1, 0.14]} rotation={[3.28, 0, 0]}>
+        <group
+          position={glbGrip ? [0, -0.06, 0.05] : [0, -0.1, 0.14]}
+          rotation={[glbGrip ? 2.25 : 3.28, 0, 0]}
+        >
           <mesh material={TOOL_MATS.rollerBlue} castShadow>
             <cylinderGeometry args={[0.105, 0.082, 0.21, 16]} />
           </mesh>
@@ -423,7 +476,7 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
           <mesh position={[0, 0.075, 0.015]} material={TOOL_MATS.liquid}>
             <cylinderGeometry args={[0.095, 0.09, 0.02, 14]} />
           </mesh>
-          {/* Pouring water stream flowing cleanly DOWNWARD onto the floor tiles (world angle ~167°) */}
+          {/* Pouring water stream flowing cleanly DOWNWARD onto the floor tiles */}
           <mesh position={[0, 0.24, 0.16]} rotation={[0.92, 0, 0]} material={TOOL_MATS.liquid}>
             <cylinderGeometry args={[0.028, 0.014, 0.34, 10]} />
           </mesh>
@@ -431,11 +484,14 @@ const HandheldTool: React.FC<{ action: WorkerAction; activeSpin?: boolean }> = (
       );
     default:
       return (
-        <group position={[0, 0.02, 0.13]} rotation={[-0.5, 0, 0]}>
+        <group
+          position={glbGrip ? [0, 0.03, 0.025] : [0, 0.02, 0.13]}
+          rotation={[-0.45, 0, 0]}
+        >
           <mesh material={TOOL_MATS.gripSlate}>
             <boxGeometry args={[0.18, 0.24, 0.018]} />
           </mesh>
-          <mesh position={[0, 0, 0.012]} material={TOOL_MATS.tabletGlow}>
+          <mesh position={[0, 0, glbGrip ? -0.012 : 0.012]} material={TOOL_MATS.tabletGlow}>
             <boxGeometry args={[0.15, 0.2, 0.005]} />
           </mesh>
         </group>
@@ -606,6 +662,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   const contactLocalRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const walkCadenceRef = useRef<number>(1);
   const crouchRef = useRef<number>(0);
+  const craftClockRef = useRef<number>(indexOffset * 1.7);
   const carryTransferRef = useRef<CarryTransferKinematicsState>(createNeutralCarryTransferState());
   const proceduralCarryHolderRef = useRef<THREE.Group | null>(null);
 
@@ -1313,31 +1370,58 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         proceduralCarryHolderRef.current.visible = false;
       }
     }
+    if (!isIdle) {
+      craftClockRef.current += dt;
+    }
+
     let aimElev = 0; // + = up, - = down
     let horizDist = 0.45;
     let isLowFloorTarget = false;
-    if (activeWorkTarget && !isWalking && !isIdle) {
+    if (activeWorkTarget && !isWalking && !isStepFinished) {
       const dx = activeWorkTarget[0] - st.pos.x;
       const dz = activeWorkTarget[2] - st.pos.z;
       horizDist = Math.hypot(dx, dz);
       const targetRelY = (activeWorkTarget[1] - st.pos.y) / scale;
-      isLowFloorTarget = isKneeling && targetRelY < 0.32;
-      const shoulderY = st.pos.y + (isLowFloorTarget ? 0.68 : isKneeling ? 0.84 : 1.24) * scale;
+      const poseKneel = currentPose === 'kneel';
+      isLowFloorTarget = poseKneel && targetRelY < 0.32;
+      const shoulderY = st.pos.y + (isLowFloorTarget ? 0.68 : poseKneel ? 0.84 : 1.24) * scale;
       const dy = activeWorkTarget[1] - shoulderY;
       aimElev = THREE.MathUtils.clamp(Math.atan2(dy, Math.max(0.18, horizDist)), -1.32, 1.15);
 
-      // Transform world contact point into worker-local space so WorkParticles3D erupts RIGHT ON THE JOINT!
-      const cosY = Math.cos(-st.yaw);
-      const sinY = Math.sin(-st.yaw);
-      const lx = (dx * cosY - dz * sinY) / scale;
-      const lz = (dx * sinY + dz * cosY) / scale;
-      contactLocalRef.current.set(
-        THREE.MathUtils.clamp(lx, -0.45, 0.45),
-        THREE.MathUtils.clamp(targetRelY, 0.04, 2.25),
-        THREE.MathUtils.clamp(lz, 0.16, 0.78)
-      );
+      if (!isIdle) {
+        // Transform world contact point into worker-local space so WorkParticles3D erupts RIGHT ON THE JOINT!
+        const cosY = Math.cos(-st.yaw);
+        const sinY = Math.sin(-st.yaw);
+        const lx = (dx * cosY - dz * sinY) / scale;
+        const lz = (dx * sinY + dz * cosY) / scale;
+        contactLocalRef.current.set(
+          THREE.MathUtils.clamp(lx, -0.45, 0.45),
+          THREE.MathUtils.clamp(targetRelY, 0.04, 2.25),
+          THREE.MathUtils.clamp(lz, 0.16, 0.78)
+        );
+      } else {
+        contactLocalRef.current.set(0, 0, 0);
+      }
     } else {
       contactLocalRef.current.set(0, 0, 0);
+    }
+
+    if (
+      !isStepFinished &&
+      !isWalking &&
+      carryTransferRef.current.phase === 'none' &&
+      carryTransferRef.current.carry === 'none'
+    ) {
+      const neutral = createNeutralCarryTransferState();
+      neutral.joints = evaluateCraftWorkKinematics({
+        action: currentAction,
+        pose: currentPose,
+        timeSec: craftClockRef.current,
+        aimElev,
+        horizDist,
+        isLowFloorTarget,
+      });
+      carryTransferRef.current = neutral;
     }
 
     if (pelvisRef.current) {
@@ -1778,7 +1862,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           carryTransferRef={carryTransferRef}
           toolNode={
             hudState.carrying === 'none' && !hudState.placing ? (
-              <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} />
+              <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} glbGrip />
             ) : null
           }
           carriedNode={

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import {
   CARRY_PHYSICS,
   PICKUP_HOIST_DURATION_SEC,
@@ -9,8 +10,10 @@ import {
 import type { CarriedMaterialType } from '../src/data/workerBuildTracks';
 import {
   evaluateCarryTransferKinematics,
+  evaluateCraftWorkKinematics,
   getShoulderRestSpec,
 } from '../src/components/three/carryBiomechanics';
+import type { WorkerAction } from '../src/data/workerAssignments';
 
 describe('Three-Phase Pickup -> Right-Shoulder Carry -> Put-Down Biomechanics', () => {
   it('assigns shoulderCarry to all elongated linear building materials with wide hard-hat clearance', () => {
@@ -180,6 +183,188 @@ describe('Three-Phase Pickup -> Right-Shoulder Carry -> Put-Down Biomechanics', 
     assert.ok(
       Math.abs(studEnd.propRot[0] - Math.PI * 0.5) < 0.04,
       `Wall stud putdown must tilt timber upright to ~90 deg, got rx=${studEnd.propRot[0]}`
+    );
+  });
+
+  it('drives active 3D target-aimed skeletal craft kinematics across all 8 WorkerActions and floor/wall/overhead poses', () => {
+    const actions: WorkerAction[] = [
+      'drill',
+      'hammer',
+      'trowel',
+      'roller',
+      'pipe',
+      'measure',
+      'inspect',
+      'pour',
+    ];
+
+    for (const action of actions) {
+      let minArmR = Infinity;
+      let maxArmR = -Infinity;
+      let minAux = Infinity;
+      let maxAux = -Infinity;
+
+      for (let s = 0; s < 16; s++) {
+        const pose = evaluateCraftWorkKinematics({
+          action,
+          pose: 'stand',
+          timeSec: s * 0.22,
+          aimElev: 0.05,
+          horizDist: 0.52,
+        });
+        assert.equal(pose.upperBodyWeight, 1.0);
+        // Right upper arm must always be raised actively in front of body (< -0.30 rad), never hanging limp at 0!
+        assert.ok(
+          pose.upperArmRRot[0] < -0.3,
+          `Action '${action}' allowed right arm to hang limp: upperArmR.x=${pose.upperArmRRot[0]}`
+        );
+        // Elbows must always stay naturally bent forward (< -0.12 rad), never hyper-extended backward
+        assert.ok(pose.forearmRRot[0] <= -0.12 && pose.forearmLRot[0] <= -0.14);
+
+        minArmR = Math.min(minArmR, pose.upperArmRRot[0]);
+        maxArmR = Math.max(maxArmR, pose.upperArmRRot[0]);
+        minAux = Math.min(minAux, pose.upperArmRRot[2] + pose.headRot[1]);
+        maxAux = Math.max(maxAux, pose.upperArmRRot[2] + pose.headRot[1]);
+      }
+
+      const totalMotionSpan = (maxArmR - minArmR) + (maxAux - minAux);
+      assert.ok(
+        totalMotionSpan > 0.16,
+        `Action '${action}' must exhibit visible active craft movement over time, got span=${totalMotionSpan.toFixed(3)} rad`
+      );
+    }
+
+    // Target-height aiming verification: overhead reach vs chest wall vs kneeling floor joint
+    const floorKneel = evaluateCraftWorkKinematics({
+      action: 'roller',
+      pose: 'kneel',
+      timeSec: 0,
+      aimElev: -0.85,
+      horizDist: 0.48,
+      isLowFloorTarget: true,
+    });
+    const wallStand = evaluateCraftWorkKinematics({
+      action: 'roller',
+      pose: 'stand',
+      timeSec: 0,
+      aimElev: 0.0,
+      horizDist: 0.5,
+    });
+    const ceilingReach = evaluateCraftWorkKinematics({
+      action: 'drill',
+      pose: 'reach',
+      timeSec: 0,
+      aimElev: 0.85,
+      horizDist: 0.45,
+    });
+
+    assert.ok(
+      ceilingReach.upperArmRRot[0] < wallStand.upperArmRRot[0] - 0.45,
+      `Overhead reach (${ceilingReach.upperArmRRot[0]}) must raise arms significantly higher than chest work (${wallStand.upperArmRRot[0]})`
+    );
+    assert.ok(
+      floorKneel.spineRot[0] > wallStand.spineRot[0] + 0.15,
+      'Kneeling floor work must lean spine forward toward the slab'
+    );
+  });
+
+  it('orients hammer thumb-side up with forward striking poll, backward claw, and 3-joint proximal-to-distal wrist snap', () => {
+    // Exact Three.js forward-kinematics chain matching worker_rigged.glb Hand_R + GlbWorkerModel portal + HandheldTool('hammer', glbGrip=true):
+    // In worker_rigged.glb rest pose (facing +Z, +Y up):
+    //   Hand_R local +X = (1, 0, 0), +Y (wrist->knuckles) = (0, -0.9806, +0.1961), +Z (pinky-back) = (0, -0.1961, -0.9806)
+    const handBindMat = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(0, -0.98058, 0.19612),
+      new THREE.Vector3(0, -0.19612, -0.98058)
+    );
+    const portalQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI * 0.52, 0, 0, 'XYZ'));
+    const hammerLocalQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, 0, 'XYZ'));
+
+    const evalHammerVectors = (timeSec: number, aimElev: number) => {
+      const k = evaluateCraftWorkKinematics({
+        action: 'hammer',
+        pose: 'stand',
+        timeSec,
+        aimElev,
+        horizDist: 0.52,
+      });
+
+      // Sagittal pitch chain (+X_world axis across Spine -> Chest -> UpperArm_R -> Forearm_R -> Hand_R)
+      const totalChainPitch =
+        k.spineRot[0] +
+        k.chestRot[0] +
+        k.upperArmRRot[0] +
+        k.forearmRRot[0] +
+        k.handRRot[0];
+
+      const chainQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), totalChainPitch);
+      const handWorldQuat = new THREE.Quaternion()
+        .setFromRotationMatrix(handBindMat)
+        .premultiply(chainQuat)
+        .multiply(portalQuat)
+        .multiply(hammerLocalQuat);
+
+      // In HandheldTool('hammer'): +Y is grip->head shaft, +Z is head->flat striking poll, -Z is curved V-claw
+      const shaftDir = new THREE.Vector3(0, 1, 0).applyQuaternion(handWorldQuat).normalize();
+      const strikeFaceDir = new THREE.Vector3(0, 0, 1).applyQuaternion(handWorldQuat).normalize();
+      const clawDir = new THREE.Vector3(0, 0, -1).applyQuaternion(handWorldQuat).normalize();
+
+      return { k, shaftDir, strikeFaceDir, clawDir };
+    };
+
+    // 1. Mid-pose wall stud check: hammer shaft MUST emerge UPWARD out the thumb side (+Y_world > 0.6), NEVER upside-down out pinky!
+    //    And flat striking poll MUST face FORWARD (+Z_world > 0.6) while curved claw faces BACKWARD (-Z_world < -0.6)!
+    const wallMid = evalHammerVectors(0.18 / 1.35, 0.05);
+    assert.ok(
+      wallMid.shaftDir.y > 0.6,
+      `Hammer shaft must point UPWARD out thumb side of fist (never upside-down!), got shaftDir.y=${wallMid.shaftDir.y.toFixed(3)}`
+    );
+    assert.ok(
+      wallMid.strikeFaceDir.z > 0.6 && wallMid.clawDir.z < -0.6,
+      `Hammer striking poll must face forward (+Z=${wallMid.strikeFaceDir.z.toFixed(3)}) and claw backward (Z=${wallMid.clawDir.z.toFixed(3)})`
+    );
+
+    // 2. Low stake-driving check (Sindre Step 1 batter-board stake, aimElev = -0.52):
+    //    - Wind-up peak (cyc ≈ 0.586 -> t = 0.586 / 1.35): wrist cocked back (< -0.40 rad), elbow deeply flexed (< -1.10 rad)
+    //    - Impact instant (cyc ≈ 0.796 -> t = 0.796 / 1.35, right as the lagging wrist finishes snapping!):
+    //      wrist snapped forward (> +0.42 rad), striking poll driving FORWARD & DOWNWARD onto stake top!
+    const windup = evalHammerVectors(0.586 / 1.35, -0.52);
+    const midWhip = evalHammerVectors(0.68 / 1.35, -0.52);
+    const impact = evalHammerVectors(0.796 / 1.35, -0.52);
+
+    assert.ok(windup.k.handRRot[0] < -0.4, `Wrist must cock hammer back during wind-up, got ${windup.k.handRRot[0]}`);
+    // Verify proximal-to-distal whip lag: midway downswing (0.68), shoulder has advanced further toward impact than lagging wrist
+    const shProgress =
+      (windup.k.upperArmRRot[0] - midWhip.k.upperArmRRot[0]) /
+      (windup.k.upperArmRRot[0] - impact.k.upperArmRRot[0]);
+    const wrProgress =
+      (midWhip.k.handRRot[0] - windup.k.handRRot[0]) /
+      (impact.k.handRRot[0] - windup.k.handRRot[0]);
+    assert.ok(
+      shProgress > wrProgress + 0.15,
+      `Shoulder (${shProgress.toFixed(2)}) must lead wrist (${wrProgress.toFixed(2)}) during proximal-to-distal whip`
+    );
+    assert.ok(impact.k.handRRot[0] > 0.42, `Wrist must snap hammer forward through impact, got ${impact.k.handRRot[0]}`);
+    assert.ok(
+      impact.k.handRRot[0] - windup.k.handRRot[0] > 0.78,
+      'Carpenter wrist snap must exceed 45 degrees (0.78 rad) from cocked wind-up to impact'
+    );
+    assert.ok(
+      windup.k.forearmRRot[0] < impact.k.forearmRRot[0] - 0.55,
+      'Elbow must flex deeply on wind-up and whip open into impact'
+    );
+    assert.ok(
+      impact.strikeFaceDir.y < -0.35 && impact.strikeFaceDir.z > 0.35,
+      `At stake impact, flat striking poll must drive downward & forward onto stake top, got (${impact.strikeFaceDir.y.toFixed(3)}, ${impact.strikeFaceDir.z.toFixed(3)})`
+    );
+    assert.ok(
+      impact.shaftDir.z > 0.5,
+      `At stake impact, hammer shaft must swing forward toward stake (never backward), got shaftDir.z=${impact.shaftDir.z.toFixed(3)}`
+    );
+    // Left arm must stay in a natural low athletic counter-guard (not floating up in front of face!)
+    assert.ok(
+      impact.k.upperArmLRot[0] > -0.55,
+      `Left arm during low standing stake-driving must stay in calm counter-guard, got upperArmL.x=${impact.k.upperArmLRot[0]}`
     );
   });
 });
