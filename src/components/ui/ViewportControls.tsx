@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Thermometer,
+  Waves,
   Zap,
 } from 'lucide-react';
 import {
@@ -78,6 +79,7 @@ interface ViewportControlsProps {
   onToggleHotspots: () => void;
   activeHotspot: DetailHotspot | null;
   onSelectHotspot: (hs: DetailHotspot) => void;
+  onFocusPond?: () => void;
   onResetCamera: () => void;
   isPlaying: boolean;
   onTogglePlay: () => void;
@@ -157,6 +159,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
   onToggleHotspots,
   activeHotspot,
   onSelectHotspot,
+  onFocusPond,
   onResetCamera,
   isPlaying,
   onTogglePlay,
@@ -188,7 +191,16 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
   }, [openMenu]);
 
   const cycleMicroSpeed = () => {
-    const next = microSpeed === 1 ? 2 : microSpeed === 2 ? 0.5 : 1;
+    const next =
+      microSpeed === 1
+        ? 2
+        : microSpeed === 2
+        ? 5
+        : microSpeed === 5
+        ? 10
+        : microSpeed === 10
+        ? 0.5
+        : 1;
     setMicroSpeed(next);
     liveBuildSync.speed = next;
   };
@@ -249,9 +261,20 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               {simShowCallouts ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
             </button>
 
+            {onFocusPond && (
+              <button
+                onClick={onFocusPond}
+                title="Fly kamera til skogsdammen med refleksjoner og bølger (P)"
+                className="flex items-center gap-1 rounded-lg bg-cyan-500/20 px-1.5 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition hover:bg-cyan-400 hover:text-slate-950 sm:px-2"
+              >
+                <Waves className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dam</span>
+              </button>
+            )}
+
             <button
               onClick={onResetCamera}
-              title="Nullstill kamera (R)"
+              title="Nullstill kamera til huset (R)"
               className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -422,9 +445,20 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               <MapPin className="h-3.5 w-3.5" />
             </button>
 
+            {onFocusPond && (
+              <button
+                onClick={onFocusPond}
+                title="Fly kamera til skogsdammen med refleksjoner og bølger (P)"
+                className="flex items-center gap-1 rounded-lg bg-cyan-500/20 px-1.5 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition hover:bg-cyan-400 hover:text-slate-950 sm:px-2"
+              >
+                <Waves className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dam</span>
+              </button>
+            )}
+
             <button
               onClick={onResetCamera}
-              title="Nullstill kamera (R)"
+              title="Nullstill kamera til huset (R)"
               className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -559,6 +593,17 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               })}
             </div>
           )}
+
+          <div className="hidden items-center gap-1.5 self-start rounded-lg border border-slate-800/80 bg-slate-950/75 px-2.5 py-1 text-[10px] font-medium text-slate-300 backdrop-blur md:flex">
+            <span className="font-mono text-cyan-300">↑↓←→</span>
+            <span>Gå rundt i terrenget (Shift = raskere)</span>
+            <span className="text-slate-600">·</span>
+            <span className="font-mono text-cyan-300">P</span>
+            <span>Dam</span>
+            <span className="text-slate-600">·</span>
+            <span className="font-mono text-sky-300">R</span>
+            <span>Huset</span>
+          </div>
         </div>
 
         {/* Top-Right: 3D Tool Buttons */}
@@ -626,9 +671,20 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               <MapPin className="h-3.5 w-3.5" />
             </button>
 
+            {onFocusPond && (
+              <button
+                onClick={onFocusPond}
+                title="Fly kamera til skogsdammen med refleksjoner og bølger (P)"
+                className="flex items-center gap-1 rounded-lg bg-cyan-500/20 px-1.5 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition hover:bg-cyan-400 hover:text-slate-950 sm:px-2"
+              >
+                <Waves className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dam</span>
+              </button>
+            )}
+
             <button
               onClick={onResetCamera}
-              title="Nullstill kamera (R)"
+              title="Nullstill kamera til huset (R)"
               className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -788,7 +844,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               </button>
               <button
                 onClick={cycleMicroSpeed}
-                title="Endre byggehastighet (0,5× / 1× / 2×)"
+                title="Endre byggehastighet (1× = ekte gangtempo, eller 2× / 5× / 10× / 0,5×)"
                 className="rounded-md border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300 hover:border-amber-400 hover:text-amber-200"
               >
                 {microSpeed}×
@@ -798,7 +854,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
               type="range"
               min={0}
               max={1}
-              step={0.01}
+              step={0.002}
               value={stepMicroProgress}
               onChange={(e) => onScrubStepMicro(parseFloat(e.target.value))}
               className="h-1.5 min-w-0 flex-1 cursor-pointer accent-orange-400"
@@ -839,7 +895,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = React.memo(({
       {/* Bottom-left camera & shortcut hint (only when micro HUD is hidden) */}
       {!workersEnabled && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-lg border border-slate-800/70 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur md:block">
-          Roter/Zoom · ←/→: Steg · F: Kun nytt · M: CAD-mål · X: Snitt · R: Nullstill
+          ↑↓←→: Gå rundt · Alt+←/→: Steg · P: Dam · F: Kun nytt · M: CAD-mål · X: Snitt · R: Nullstill
         </div>
       )}
     </>

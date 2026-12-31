@@ -16,10 +16,12 @@ En interaktiv 3D-webapplikasjon som viser hvordan en moderne norsk enebolig i 1,
 - **Bit-for-bit bygging med animerte 3D-arbeidere:**
   - Riggede Blender-arbeidere følger en 4-stegs arbeidssyklus: *hente materiale ved stabel → bære emnet synlig inn på byggeplassen → plassere på plass → skru/spikre/mure* (L-element blokk for blokk, EPS plate for plate, stender for stender, roterende anker- og karmskruer, bjelkesko for bjelkesko, takstein, mønepanner og gulvflis for flis).
   - Vegg-sikker navigasjon hindrer arbeiderne i å gå gjennom vegger, og stillas/kjøretøy er plassert med realistiske klaringer.
-- **Autentiske Blender 3D-modeller & kuraterte PBR-teksturer:**
+- **Autentiske Blender 3D-modeller, sanntids GPU-grafikk & kuraterte PBR-teksturer:**
   - Komplett 4-akslet **betongpumpebil** (Steg 3) og 4-akslet **mobilkran** (Steg 8), rigget arbeidermodell og nordiske gran- og bjørketrær generert via headless Blender-skript.
-  - Eget bibliotek med dommer-utvalgte, sømløse fototeksturer i `public/textures/preferred/` kombinert med bump- og roughness-maps.
-- **Interaktive verktøy i visningen:**
+  - Eget bibliotek med dommer-utvalgte, sømløse fototeksturer og OpenGL tangent-space normal maps (`*_normal.png`) i `public/textures/preferred/`, kombinert med 2D/3D prosedural støy, fysisk subsurface scattering (SSS), 75 000 GPU-instansierte 3D-gressstrå, koherent GPU-vertexvind, skogsdam med Gerstner-bølger, kaustikk og sanntids planare refleksjoner, GPU-partikkelinsekter, 16-bit HDR emissive bloom og tynnlinse bokeh dybdeskarphet (Depth of Field).
+  - Se fullstendig teknisk dokumentasjon i **[docs/GRAPHICS_AND_SIMULATION_TECHNIQUES.md](docs/GRAPHICS_AND_SIMULATION_TECHNIQUES.md)**.
+- **Interaktive verktøy & fri vandring i 3D-scenen:**
+  - Gå fritt rundt i terrenget med **piltastene (`↑ ↓ ← →`, `Shift` for raskere tempo)** eller hopp rett til skogsdammen med **`Dam`-knappen (`P`)**.
   - Snittvisning (cutaway), lagkontroll (terreng, grunnmur, membraner, bindingsverk, beslag, klimaskall, teknisk, interiør), CAD-mål, «Kun nytt»-fokus, dagslys/kveldslys, klimasonevelger (snølast/frostfri dybde/U-verdikrav), TEK17-kalkulator og sjekklister.
   - Responsiv layout for både desktop og mobil.
 
@@ -59,18 +61,34 @@ En interaktiv 3D-webapplikasjon som viser hvordan en moderne norsk enebolig i 1,
 ## Prosjektstruktur
 
 ```text
+├── docs/
+│   └── GRAPHICS_AND_SIMULATION_TECHNIQUES.md  # Detaljert teknisk referanse for alle 3D-shadere, post-prosessering & fysikk
 ├── public/
 │   ├── models/                    # Eksporterte Blender GLB-modeller (arbeider, gran, bjørk, mobilkran, betongpumpebil)
 │   └── textures/
-│       └── preferred/             # Dommer-valgte PBR-fototeksturer + manifest.json
+│       └── preferred/             # Dommer-valgte PBR-fototeksturer + *_normal.png + manifest.json
 ├── scripts/
+│   ├── run-tests.mjs              # esbuild + Node test-runner for alle 15 testsuiter
 │   └── blender/
 │       ├── generate_assets.py     # Genererer worker_rigged.glb, nordic_spruce.glb og nordic_birch.glb
-│       └── generate_crane.py      # Genererer mobile_crane.glb og concrete_pump_truck.glb
+│       ├── generate_crane.py      # Genererer mobile_crane.glb og concrete_pump_truck.glb
+│       └── generate_normal_maps.py # Baker OpenGL tangent-space normal maps
+├── tests/                         # 16 automatiserte testsuiter (60 enhets-, GLSL-, fysikk- og regresjonstester)
 └── src/
     ├── components/
     │   ├── three/
     │   │   ├── steps/             # FoundationSteps, FramingSteps, EnvelopeSteps, SystemsAndInteriorSteps
+    │   │   ├── DepthOfFieldPass.ts
+    │   │   ├── EmissiveBloomPostProcessing.tsx
+    │   │   ├── GpuInsects3D.tsx
+    │   │   ├── InstancedGrass3D.tsx
+    │   │   ├── NordicAtmosphericSky.tsx
+    │   │   ├── NordicGardenPond3D.tsx
+    │   │   ├── NordicSiteEnvironment.tsx
+    │   │   ├── proceduralNoise.ts
+    │   │   ├── subsurfaceScattering.ts
+    │   │   ├── vertexWind.ts
+    │   │   ├── keyboardWalkNavigation.ts
     │   │   ├── BuildSequencePrimitives.tsx
     │   │   ├── ConstructionWorker3D.tsx
     │   │   ├── GlbWorkerModel.tsx
@@ -79,7 +97,7 @@ En interaktiv 3D-webapplikasjon som viser hvordan en moderne norsk enebolig i 1,
     │   │   ├── materials.ts
     │   │   └── workerNavigation.ts
     │   └── ui/                    # Sidebar, InspectorPanel, BottomTimeline, ViewportControls, kalkulator
-    ├── data/                      # tek17Steps, stepMicroPhases, workerBuildTracks, workerAssignments, climateZones
+    ├── data/                      # tek17Steps, stepMicroPhases, materialDepots, workerBuildTracks, climateZones
     └── types/                     # TypeScript-typer for TEK17-data og lagvisning
 ```
 
@@ -100,10 +118,17 @@ npm install
 # 2. Start lokal utviklingsserver (http://localhost:5173)
 npm run dev
 
-# 3. TypeScript-sjekk og produksjonsbygg
+# 3. Kjør hele anti-regresjonspakken (16 suiter / 60 tester: GLSL-validering, shadere, fysikk, kollisjon, GLB-assets & dokumentasjonssynk)
+npm test
+
+# 4. Dyp kollisjons-stresstest (> 325 000 simulerte rammer over alle 16 steg) + full typesjekk
+npm run test:deep
+npm run typecheck
+
+# 5. TypeScript-sjekk og produksjonsbygg
 npm run build
 
-# 4. Forhåndsvis produksjonsbygget lokalt
+# 6. Forhåndsvis produksjonsbygget lokalt
 npm run preview
 ```
 
@@ -116,6 +141,16 @@ npm run preview
 # Komplett mobilkran og betongpumpebil
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python scripts/blender/generate_crane.py -- --out public/models
 ```
+
+---
+
+## Beskyttelse mot regresjoner (Testing & Dokumentasjon)
+
+Alle 3D-grafikk-, shader-, post-prosesserings-, navigasjons- og TEK17-teknikker er låst mot utilsiktede regresjoner gjennom både automatiserte tester (`tests/`) og levende dokumentasjon (`docs/GRAPHICS_AND_SIMULATION_TECHNIQUES.md`):
+
+- **Statisk GLSL- og ShaderChunk-validering (`tests/pipelineIntegrationGuards.test.ts`):** Kompilerer og ekspanderer alle 18 egendefinerte og sammensatte (`onBeforeCompile`) vertex- og fragment-shadere mot Three.js `ShaderChunk`, verifiserer balanserte klammer/parenteser, sjekker mot dupliserte `uniform`/`varying`-deklarasjoner og håndhever nøyaktig lineær HDR post-prosesseringsrekkefølge (`4× MSAA Depth Capture → Soft-Knee Bloom → Vogel-Disk Bokeh DoF → ACES OutputPass`).
+- **CPU/GPU-speilede fysikk- og optikktester:** Verifiserer periodisk 2D/3D støy, Scharr normal maps, Subsurface Scattering, 75 000 instansierte gressstrå, vertexvind + 4K skyggesynk, Gerstner-bølger, kaustikk-avgrensning, planare refleksjoner med Lengyel skrått klippeplan, 640 GPU-partikkelinsekter, piltast-vandring i terrenget og null vegg-/arbeiderkollisjoner.
+- **Levende dokumentasjonsvakt:** `npm test` feiler automatisk dersom en teknikk fjernes fra `docs/GRAPHICS_AND_SIMULATION_TECHNIQUES.md`, dersom en filsti i dokumentasjonen blir utdatert, eller dersom en ny testsuite legges til uten å dokumenteres.
 
 ---
 

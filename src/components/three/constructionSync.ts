@@ -27,11 +27,34 @@ export interface LiveBuildProgress {
   completedPulse: number;
 }
 
+export const STEP_DURATION_SECONDS: Record<number, number> = {
+  1: 890,
+  2: 1700,
+  3: 575,
+  4: 368,
+  5: 2490,
+  6: 1520,
+  7: 575,
+  8: 310,
+  9: 2150,
+  10: 2180,
+  11: 1210,
+  12: 1120,
+  13: 357,
+  14: 1585,
+  15: 1980,
+  16: 1860,
+};
+
+export function getStepDurationSec(stepId: number): number {
+  return STEP_DURATION_SECONDS[stepId] ?? 900;
+}
+
 export const liveBuildSync: LiveBuildProgress = {
   stepProgress: 0,
   playing: true,
   speed: 1,
-  stepDurationSec: 34.0,
+  stepDurationSec: STEP_DURATION_SECONDS[1],
   stepElapsed: 0,
   installedCount: 0,
   activePieceProgress: 0,
@@ -39,9 +62,12 @@ export const liveBuildSync: LiveBuildProgress = {
   completedPulse: 0,
 };
 
-export function resetLiveBuildSync(startProgress = 0) {
+export function resetLiveBuildSync(startProgress = 0, stepId?: number) {
   liveBuildSync.stepProgress = startProgress;
   liveBuildSync.playing = true;
+  if (typeof stepId === 'number') {
+    liveBuildSync.stepDurationSec = getStepDurationSec(stepId);
+  }
   liveBuildSync.stepElapsed = 0;
   liveBuildSync.installedCount = 0;
   liveBuildSync.activePieceProgress = 0;

@@ -4,8 +4,18 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { TRADE_STYLES, WorkerTrade } from '../../data/workerAssignments';
+import { SSS_PRESETS, applySubsurfaceScattering } from './subsurfaceScattering';
+import type { CarryTransferKinematicsState, Vec3Tuple } from './carryBiomechanics';
 
 export type CustomWorkerManifest = Record<string, string>;
+
+export type GlbCarryAnimMode =
+  | 'none'
+  | 'heavy'
+  | 'shoulder'
+  | 'medium'
+  | 'light_onehand'
+  | 'light_bulk';
 
 let cachedManifestPromise: Promise<CustomWorkerManifest> | null = null;
 
@@ -38,9 +48,58 @@ interface GlbRigProps {
   isWalking: boolean;
   isKneeling: boolean;
   isCarrying?: boolean;
+  carryAnimMode?: GlbCarryAnimMode;
   isPaused?: boolean;
+  /** Real-time multiplier so footstep frequency matches actual ground speed m/s (zero boot skating!) */
+  walkCadenceRef?: React.MutableRefObject<number>;
+  /** 0..1 pickup/putdown knee-bend squat factor when lifting heavy material from a pile */
+  crouchRef?: React.MutableRefObject<number>;
+  /** 60 FPS three-phase pickup -> shoulder-carry -> put-down kinematics & joint override state */
+  carryTransferRef?: React.MutableRefObject<CarryTransferKinematicsState>;
   toolNode?: React.ReactNode;
   carriedNode?: React.ReactNode;
+}
+
+const RIG_BONE_NAMES = [
+  'Pelvis',
+  'Spine',
+  'Chest',
+  'Neck',
+  'Head',
+  'UpperArm_L',
+  'Forearm_L',
+  'Hand_L',
+  'UpperArm_R',
+  'Forearm_R',
+  'Hand_R',
+  'Thigh_L',
+  'Shin_L',
+  'Foot_L',
+  'Thigh_R',
+  'Shin_R',
+  'Foot_R',
+] as const;
+
+type RigBoneName = (typeof RIG_BONE_NAMES)[number];
+
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const _deltaQuat = new THREE.Quaternion();
+const _targetQuat = new THREE.Quaternion();
+
+function applyBoneEulerOverride(
+  bone: THREE.Object3D | undefined,
+  bindQuat: THREE.Quaternion | undefined,
+  rot: Vec3Tuple,
+  weight: number
+): void {
+  if (!bone || !bindQuat || weight <= 1e-4) return;
+  _tmpEuler.set(rot[0], rot[1], rot[2], 'XYZ');
+  _targetQuat.copy(bindQuat).multiply(_deltaQuat.setFromEuler(_tmpEuler));
+  if (weight >= 0.999) {
+    bone.quaternion.copy(_targetQuat);
+  } else {
+    bone.quaternion.slerp(_targetQuat, weight);
+  }
 }
 
 /**
@@ -48,8 +107,8 @@ interface GlbRigProps {
  * - Uses `SkeletonUtils.clone` so multiple workers animate independently with zero shared-bone conflicts
  * - Auto-normalizes height cleanly to 1.76 m and seats boot soles flush at Y = 0.00
  * - Clones & tints trade-specific materials (`JacketMat`, `PantsMat`, `HelmetMat`, `AccentMat`) cleanly per trade
- * - Smoothly crossfades embedded Blender NLA clips (`Carry`, `Walk`, `Kneel`, `Work`)
- * - Portals live Three.js `<HandheldTool>` directly onto the `Hand_R` bone & `<CarriedMaterialProp>` onto `Chest`!
+ * - Smoothly crossfades embedded Blender NLA clips (`CarryHeavy`, `CarryShoulder`, `CarryLight`, `CarryLightBulk`, `Carry`, `Walk`, `Kneel`, `Work`)
+ * - Applies continuous 60 FPS skeletal pickup, right-shoulder grip, and put-down kinematics while keeping boots planted flat on the floor!
  */
 const GlbRigInner: React.FC<GlbRigProps> = ({
   url,
@@ -57,14 +116,18 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
   isWalking,
   isKneeling,
   isCarrying = false,
+  carryAnimMode = 'none',
   isPaused = false,
+  walkCadenceRef,
+  carryTransferRef,
   toolNode,
   carriedNode,
 }) => {
   const group = useRef<THREE.Group | null>(null);
+  const carriedHolderRef = useRef<THREE.Group | null>(null);
   const { scene, animations } = useGLTF(url);
 
-  const { normalized, clonedMats, handRBone, chestBone } = useMemo(() => {
+  const { normalized, clonedMats, handRBone, rigBones, bindQuats, pelvisBindPos } = useMemo(() => {
     const clone = cloneSkinned(scene) as THREE.Group;
     clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
@@ -98,6 +161,22 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
           else if (m.name === 'HelmetMat') m.color.set(style.helmetColor);
           else if (m.name === 'AccentMat') m.color.set(style.accentColor);
         }
+        if (m.name === 'SkinMat') {
+          applySubsurfaceScattering(m, SSS_PRESETS.skin);
+        } else if (m.name === 'HelmetMat') {
+          applySubsurfaceScattering(m, {
+            ...SSS_PRESETS.hdpePlastic,
+            scatterColor: style ? style.helmetColor : '#fef3c7',
+          });
+        } else if (m.name === 'JacketMat' || m.name === 'PantsMat') {
+          applySubsurfaceScattering(m, {
+            ...SSS_PRESETS.wovenTextile,
+            scatterColor: m.color.clone(),
+            strength: 0.28,
+            translucency: 0.2,
+            thinPass: 0.06,
+          });
+        }
       }
       matCache.set(orig, m);
       return m;
@@ -116,14 +195,24 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
       }
     });
 
-    const handR = clone.getObjectByName('Hand_R') ?? null;
-    const chest = clone.getObjectByName('Chest') ?? null;
+    const bones: Partial<Record<RigBoneName, THREE.Object3D>> = {};
+    const bQuats: Partial<Record<RigBoneName, THREE.Quaternion>> = {};
+    for (const bName of RIG_BONE_NAMES) {
+      const obj = clone.getObjectByName(bName);
+      if (obj) {
+        bones[bName] = obj;
+        bQuats[bName] = obj.quaternion.clone();
+      }
+    }
+    const pBindPos = bones.Pelvis ? bones.Pelvis.position.clone() : new THREE.Vector3(0, 0.89, 0);
 
     return {
       normalized: clone,
       clonedMats: Array.from(matCache.values()),
-      handRBone: handR,
-      chestBone: chest,
+      handRBone: bones.Hand_R ?? null,
+      rigBones: bones,
+      bindQuats: bQuats,
+      pelvisBindPos: pBindPos,
     };
   }, [scene, trade]);
 
@@ -133,7 +222,6 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
     };
   }, [clonedMats]);
 
-  // Bind THREE.AnimationMixer directly to the cloned SkeletonUtils rig (100% deterministic, zero ref-timing race!)
   const { mixer, actions } = useMemo(() => {
     const m = new THREE.AnimationMixer(normalized);
     const map: Record<string, THREE.AnimationAction> = {};
@@ -142,6 +230,8 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
     });
     return { mixer: m, actions: map };
   }, [normalized, animations]);
+
+  const activeClipRef = useRef<string | null>(null);
 
   useEffect(() => {
     activeClipRef.current = null;
@@ -152,33 +242,93 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
   }, [mixer, normalized]);
 
   useFrame((_, rawDelta) => {
-    mixer.update(Math.min(rawDelta, 0.05));
+    const dt = Math.min(rawDelta, 0.05);
+    const cadence = isPaused ? 0 : isWalking ? (walkCadenceRef ? walkCadenceRef.current : 1) : isCarrying ? 0 : 1;
+    mixer.update(dt * cadence);
+
+    const ct = carryTransferRef?.current;
+    if (ct && ct.phase !== 'none' && ct.carry !== 'none') {
+      const j = ct.joints;
+      const lbW = j.lowerBodyWeight;
+      const ubW = j.upperBodyWeight;
+
+      if (lbW > 1e-4 && rigBones.Pelvis) {
+        rigBones.Pelvis.position.set(
+          THREE.MathUtils.lerp(rigBones.Pelvis.position.x, pelvisBindPos.x + j.pelvisOffset[0], lbW),
+          THREE.MathUtils.lerp(rigBones.Pelvis.position.y, pelvisBindPos.y + j.pelvisOffset[1], lbW),
+          THREE.MathUtils.lerp(rigBones.Pelvis.position.z, pelvisBindPos.z + j.pelvisOffset[2], lbW)
+        );
+        applyBoneEulerOverride(rigBones.Pelvis, bindQuats.Pelvis, j.pelvisRot, lbW);
+        applyBoneEulerOverride(rigBones.Thigh_L, bindQuats.Thigh_L, j.thighLRot, lbW);
+        applyBoneEulerOverride(rigBones.Shin_L, bindQuats.Shin_L, j.shinLRot, lbW);
+        applyBoneEulerOverride(rigBones.Foot_L, bindQuats.Foot_L, j.footLRot, lbW);
+        applyBoneEulerOverride(rigBones.Thigh_R, bindQuats.Thigh_R, j.thighRRot, lbW);
+        applyBoneEulerOverride(rigBones.Shin_R, bindQuats.Shin_R, j.shinRRot, lbW);
+        applyBoneEulerOverride(rigBones.Foot_R, bindQuats.Foot_R, j.footRRot, lbW);
+      }
+
+      if (ubW > 1e-4) {
+        applyBoneEulerOverride(rigBones.Spine, bindQuats.Spine, j.spineRot, ubW);
+        applyBoneEulerOverride(rigBones.Chest, bindQuats.Chest, j.chestRot, ubW);
+        applyBoneEulerOverride(rigBones.Head, bindQuats.Head, j.headRot, ubW);
+        applyBoneEulerOverride(rigBones.UpperArm_L, bindQuats.UpperArm_L, j.upperArmLRot, ubW);
+        applyBoneEulerOverride(rigBones.Forearm_L, bindQuats.Forearm_L, j.forearmLRot, ubW);
+        applyBoneEulerOverride(rigBones.Hand_L, bindQuats.Hand_L, j.handLRot, ubW);
+        applyBoneEulerOverride(rigBones.UpperArm_R, bindQuats.UpperArm_R, j.upperArmRRot, ubW);
+        applyBoneEulerOverride(rigBones.Forearm_R, bindQuats.Forearm_R, j.forearmRRot, ubW);
+        applyBoneEulerOverride(rigBones.Hand_R, bindQuats.Hand_R, j.handRRot, ubW);
+      }
+    }
+
+    if (carriedHolderRef.current) {
+      if (ct && ct.propVisible && ct.carry !== 'none') {
+        carriedHolderRef.current.visible = true;
+        carriedHolderRef.current.position.set(ct.propPos[0], ct.propPos[1], ct.propPos[2]);
+        carriedHolderRef.current.rotation.set(ct.propRot[0], ct.propRot[1], ct.propRot[2]);
+      } else {
+        carriedHolderRef.current.visible = false;
+      }
+    }
   });
 
   const hasClips = animations && animations.length > 0;
-  const activeClipRef = useRef<string | null>(null);
 
   useEffect(() => {
     const names = Object.keys(actions);
     if (names.length === 0) return;
 
-    // Search patterns in strict priority order (e.g. 'kneel' MUST beat fallback 'work'!)
-    const pick = (patterns: string[]) => {
-      for (const p of patterns) {
+    const exactOrSub = (exactList: string[], subPatterns: string[]) => {
+      for (const ex of exactList) {
+        const hit = names.find((n) => n.toLowerCase() === ex.toLowerCase());
+        if (hit) return hit;
+      }
+      for (const p of subPatterns) {
         const hit = names.find((n) => n.toLowerCase().includes(p));
         if (hit) return hit;
       }
       return undefined;
     };
 
-    const targetName =
-      isCarrying && isWalking
-        ? pick(['carry', 'hold', 'walk']) ?? names[0]
-        : isWalking
-        ? pick(['walk', 'run', 'move', 'stride']) ?? names[0]
-        : isKneeling
-        ? pick(['kneel', 'crouch', 'squat', 'work']) ?? names[0]
-        : pick(['work', 'hammer', 'drill', 'type', 'idle']) ?? names[0];
+    let targetName: string;
+    if (isCarrying) {
+      if (carryAnimMode === 'heavy') {
+        targetName = exactOrSub(['CarryHeavy'], ['carryheavy', 'carry', 'walk']) ?? names[0];
+      } else if (carryAnimMode === 'shoulder') {
+        targetName = exactOrSub(['CarryShoulder'], ['carryshoulder', 'carryheavy', 'carry']) ?? names[0];
+      } else if (carryAnimMode === 'light_onehand') {
+        targetName = exactOrSub(['CarryLight'], ['carrylight', 'walk']) ?? names[0];
+      } else if (carryAnimMode === 'light_bulk') {
+        targetName = exactOrSub(['CarryLightBulk'], ['carrylightbulk', 'carry', 'walk']) ?? names[0];
+      } else {
+        targetName = exactOrSub(['Carry'], ['carry', 'hold', 'walk']) ?? names[0];
+      }
+    } else if (isWalking) {
+      targetName = exactOrSub(['Walk'], ['walk', 'run', 'move', 'stride']) ?? names[0];
+    } else if (isKneeling) {
+      targetName = exactOrSub(['Kneel'], ['kneel', 'crouch', 'squat', 'work']) ?? names[0];
+    } else {
+      targetName = exactOrSub(['Work'], ['work', 'hammer', 'drill', 'type', 'idle']) ?? names[0];
+    }
 
     const prevName = activeClipRef.current;
     const nextAct = actions[targetName];
@@ -191,7 +341,7 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
         if (isPaused) {
           act.stop();
         } else if (act.isRunning()) {
-          act.fadeOut(0.14);
+          act.fadeOut(0.16);
         }
       });
 
@@ -200,18 +350,16 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
       nextAct.reset();
       nextAct.setEffectiveWeight(1);
       if (!isPaused && prevName) {
-        nextAct.fadeIn(0.14);
+        nextAct.fadeIn(0.16);
       }
       nextAct.play();
       activeClipRef.current = targetName;
     }
 
-    nextAct.timeScale = isPaused ? 0 : 1;
-    // Force immediate skeletal evaluation even on paused/scrubbed frames
+    nextAct.timeScale = isPaused || (isCarrying && !isWalking) ? 0 : 1;
     mixer.update(0.016);
-  }, [mixer, actions, isWalking, isKneeling, isCarrying, isPaused]);
+  }, [mixer, actions, isWalking, isKneeling, isCarrying, carryAnimMode, isPaused]);
 
-  // Fallback gentle tilt if a custom static `.glb` has no embedded armature clips
   const staticTilt = !hasClips && isKneeling ? 0.28 : 0;
   const staticDrop = !hasClips && isKneeling ? -0.18 : 0;
 
@@ -226,12 +374,9 @@ const GlbRigInner: React.FC<GlbRigProps> = ({
           </group>,
           handRBone
         )}
-      {carriedNode &&
-        chestBone &&
-        createPortal(
-          <group position={[0, -0.1, 0.08]}>{carriedNode}</group>,
-          chestBone
-        )}
+      <group ref={carriedHolderRef} visible={false}>
+        {carriedNode}
+      </group>
     </group>
   );
 };
@@ -244,7 +389,11 @@ export const GlbWorkerModel: React.FC<GlbRigProps & { fallback: React.ReactNode 
   isWalking,
   isKneeling,
   isCarrying,
+  carryAnimMode,
   isPaused,
+  walkCadenceRef,
+  crouchRef,
+  carryTransferRef,
   toolNode,
   carriedNode,
   fallback,
@@ -256,7 +405,11 @@ export const GlbWorkerModel: React.FC<GlbRigProps & { fallback: React.ReactNode 
       isWalking={isWalking}
       isKneeling={isKneeling}
       isCarrying={isCarrying}
+      carryAnimMode={carryAnimMode}
       isPaused={isPaused}
+      walkCadenceRef={walkCadenceRef}
+      crouchRef={crouchRef}
+      carryTransferRef={carryTransferRef}
       toolNode={toolNode}
       carriedNode={carriedNode}
     />

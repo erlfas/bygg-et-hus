@@ -7,77 +7,88 @@
       "material": "C24 høvlet konstruksjonsgran (stendere, bjelkelag, takstoler)",
       "winner": "Variant A",
       "score": 9.3,
-      "reason": "Kontinuerlig høvlet norsk gran med små faste kvister uten panelskjøter — ideelt for konstruksjonsvirke."
+      "reason": "Kontinuerlig høvlet norsk gran med små faste kvister uten panelskjøter — ideelt for konstruksjonsvirke.",
+      "normalMap": "spruce_wood_normal.png"
     },
     {
       "file": "oak_parquet.jpg",
       "material": "Nordisk 1-stavs hvitpigmentert matt eikeparkett & eiketrapp",
       "winner": "Variant B",
       "score": 9.5,
-      "reason": "Autentiske brede 1-stavs nordiske eikebord med helt flat belysning og sømløse skjøter."
+      "reason": "Autentiske brede 1-stavs nordiske eikebord med helt flat belysning og sømløse skjøter.",
+      "normalMap": "oak_parquet_normal.png"
     },
     {
       "file": "subfloor_osb.jpg",
       "material": "22 mm P6 fuktbestandig gulvsponplate",
       "winner": "Variant B",
       "score": 9.5,
-      "reason": "Tett, autentisk P6 gulvspon-struktur med sømløs omnidireksjonell flisbarhet uten kunstig banding."
+      "reason": "Tett, autentisk P6 gulvspon-struktur med sømløs omnidireksjonell flisbarhet uten kunstig banding.",
+      "normalMap": "subfloor_osb_normal.png"
     },
     {
       "file": "gravel_pukk.jpg",
       "material": "16–22 mm vasket norsk granittpukk (kapillærbrytende lag)",
       "winner": "Variant A",
       "score": 9.2,
-      "reason": "Skarpkantet vasket 16–22 mm norsk granittpukk med jevn kornstørrelse og flat overskyet belysning."
+      "reason": "Skarpkantet vasket 16–22 mm norsk granittpukk med jevn kornstørrelse og flat overskyet belysning.",
+      "normalMap": "gravel_pukk_normal.png"
     },
     {
       "file": "radon_membrane.jpg",
       "material": "0,40 mm mørk skifergrå HDPE radonsperre-geomembran",
       "winner": "Variant B",
       "score": 9.0,
-      "reason": "Autentisk matt antrasitt/skifergrå 0,40 mm HDPE radonsperre uten moiré og uten urealistisk blåfarge."
+      "reason": "Autentisk matt antrasitt/skifergrå 0,40 mm HDPE radonsperre uten moiré og uten urealistisk blåfarge.",
+      "normalMap": "radon_membrane_normal.png"
     },
     {
       "file": "mineral_wool.jpg",
       "material": "Norsk Rockwool steinull / mineralull-isolasjon",
       "winner": "Candidate B",
       "score": 9.3,
-      "reason": "Umiddelbart gjenkjennelig norsk steinull med tette mineralullfibre og mørke basaltkorn."
+      "reason": "Umiddelbart gjenkjennelig norsk steinull med tette mineralullfibre og mørke basaltkorn.",
+      "normalMap": "mineral_wool_normal.png"
     },
     {
       "file": "cladding.jpg",
       "material": "Stående hvitmalt norsk ytterkledning",
       "winner": "QA Verified",
       "score": 9.5,
-      "reason": "Autentisk norsk stående kledning med svak trestruktur, flat belysning og jevne bord."
+      "reason": "Autentisk norsk stående kledning med svak trestruktur, flat belysning og jevne bord.",
+      "normalMap": "cladding_normal.png"
     },
     {
       "file": "impregnated_wood.jpg",
       "material": "CU-trykkimpregnert klasse AB trevirke (bunnsvill & terrasse)",
       "winner": "QA Verified",
       "score": 9.2,
-      "reason": "Autentisk olivenbrun CU-impregnert trestruktur med skyggefri belysning og sømløs kontinuitet."
+      "reason": "Autentisk olivenbrun CU-impregnert trestruktur med skyggefri belysning og sømløs kontinuitet.",
+      "normalMap": "impregnated_wood_normal.png"
     },
     {
       "file": "concrete.jpg",
       "material": "Stålglattet B30 konstruksjonsbetong",
       "winner": "QA Verified",
       "score": 9.0,
-      "reason": "Nøytralgrå stålglattet betong med naturlig variasjon og ren sømløs flisbarhet."
+      "reason": "Nøytralgrå stålglattet betong med naturlig variasjon og ren sømløs flisbarhet.",
+      "normalMap": "concrete_normal.png"
     },
     {
       "file": "rooftile.jpg",
       "material": "Dobbelkrum antrasitt betongtakstein",
       "winner": "QA Verified",
       "score": 9.2,
-      "reason": "Autentisk norsk dobbelkrum betongtakstein med jevn ortografisk belysning og presis radjustering."
+      "reason": "Autentisk norsk dobbelkrum betongtakstein med jevn ortografisk belysning og presis radjustering.",
+      "normalMap": "rooftile_normal.png"
     },
     {
       "file": "bathtile.jpg",
       "material": "Moderne norske 60×60 matt greige baderomsfliser",
       "winner": "QA Verified",
       "score": 9.0,
-      "reason": "Autentiske norske greige kalksteinsinspirerte porcellanato-fliser med rene fuger og flat belysning."
+      "reason": "Autentiske norske greige kalksteinsinspirerte porcellanato-fliser med rene fuger og flat belysning.",
+      "normalMap": "bathtile_normal.png"
     }
   ]
 }

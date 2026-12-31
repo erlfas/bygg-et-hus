@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { liveBuildSync } from './constructionSync';
+import { getInstantaneousStepRateSec } from './stepPacingEngine';
 
 type RevealStyle = 'drop' | 'rise' | 'scaleY' | 'scaleX' | 'scaleZ' | 'pop';
 
@@ -156,21 +157,23 @@ export const BuildPieceSequence: React.FC<BuildPieceSequenceProps> = ({
     const pieceStep = span / Math.max(1, total);
     const pStart = start + index * pieceStep;
 
-    // Synchronize placement with worker's 4-beat material-fetch choreography:
-    // 0..44% of slice: worker fetches material from stack & carries it onto build area (piece HIDDEN)
-    // 44..60%: worker lowers & seats piece cleanly into its exact slot -> 60..100%: piece 100% solid while worker screws/nails/tapes!
+    // Synchronize placement with worker's 5-beat pickup -> shoulder-carry -> put-down choreography:
+    // 0..44% of slice: worker walks to stack, hoists material onto shoulder & carries it to seg.standPos (piece HIDDEN)
+    // 44..53%: worker unshoulders & lowers material in both hands down to seg.workPos (piece STILL HIDDEN until hands arrive!)
+    // 53..60%: seamless handoff & final settle into exact slot -> 60..100%: piece 100% solid while worker nails/screws!
     const arriveAt = pStart + pieceStep * 0.44;
-    const lockDur = Math.max(pieceStep * 0.16, 0.008);
+    const handoffAt = arriveAt + pieceStep * 0.09;
+    const lockDur = Math.max(pieceStep * 0.07, 0.0012);
 
-    if (p <= arriveAt) {
+    if (p <= handoffAt) {
       g.visible = false;
       return;
     }
 
     g.visible = true;
-    const rawT = Math.min(1, (p - arriveAt) / lockDur);
+    const rawT = Math.min(1, (p - handoffAt) / lockDur);
     const ease = 1 - Math.pow(1 - rawT, 3);
-    g.position.set(px, py + (1 - ease) * dropY, pz);
+    g.position.set(px, py + (1 - ease) * Math.min(dropY, 0.045), pz);
     if (spinY) {
       g.rotation.y = (1 - ease) * Math.PI * 4;
     }
@@ -244,15 +247,16 @@ export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
 
     const span = Math.max(0.002, end - start);
     const arriveAt = start + span * 0.44;
-    const seatDur = Math.max(span * 0.16, 0.008);
+    const handoffAt = unrollAxis ? arriveAt + span * 0.07 : arriveAt + span * 0.09;
+    const seatDur = Math.max(span * (unrollAxis ? 0.13 : 0.07), 0.0012);
 
-    if (p <= arriveAt) {
+    if (p <= handoffAt) {
       g.visible = false;
       return;
     }
 
     g.visible = true;
-    const rawT = Math.min(1, (p - arriveAt) / seatDur);
+    const rawT = Math.min(1, (p - handoffAt) / seatDur);
     const ease = 1 - Math.pow(1 - rawT, 3);
     g.scale.set(1, 1, 1);
 
@@ -264,9 +268,9 @@ export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
       else g.scale.z = s;
     } else {
       g.position.set(
-        ox + (1 - ease) * seatOffset[0],
-        oy + (1 - ease) * seatOffset[1],
-        oz + (1 - ease) * seatOffset[2]
+        ox + (1 - ease) * seatOffset[0] * 0.45,
+        oy + (1 - ease) * Math.min(seatOffset[1], 0.045),
+        oz + (1 - ease) * seatOffset[2] * 0.45
       );
     }
   });
@@ -287,22 +291,25 @@ export const WorkerBuiltElement: React.FC<WorkerBuiltElementProps> = ({
  * smoothly from 0 -> 1 whenever House Mode + Workers Mode + Playing are active.
  */
 export const BuildSequenceClock: React.FC<{
+  step?: number;
   enabled: boolean;
   onSyncHud?: (progress: number) => void;
-}> = ({ enabled, onSyncHud }) => {
+}> = ({ step = 1, enabled, onSyncHud }) => {
   const lastUiRef = useRef(-1);
 
   useFrame((_, rawDelta) => {
     if (!enabled) return;
     const dt = Math.max(0, Math.min(rawDelta, 0.06));
+    const liveRateSec = getInstantaneousStepRateSec(step, liveBuildSync.stepProgress);
+    liveBuildSync.stepDurationSec = liveRateSec;
     if (liveBuildSync.playing && liveBuildSync.stepProgress < 1) {
       liveBuildSync.stepProgress = Math.min(
         1,
-        liveBuildSync.stepProgress + (dt * liveBuildSync.speed) / liveBuildSync.stepDurationSec
+        liveBuildSync.stepProgress + (dt * liveBuildSync.speed) / liveRateSec
       );
     }
     if (onSyncHud) {
-      const rounded = Math.round(liveBuildSync.stepProgress * 100);
+      const rounded = Math.round(liveBuildSync.stepProgress * 500);
       if (rounded !== lastUiRef.current) {
         lastUiRef.current = rounded;
         onSyncHud(liveBuildSync.stepProgress);

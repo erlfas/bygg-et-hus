@@ -20,7 +20,22 @@ import { FloorPourSimulatorScene } from './FloorPourSimulatorScene';
 import { ConstructionWorker3D } from './ConstructionWorker3D';
 import { BathroomSiteProps3D, HouseSiteProps3D } from './SiteProps3D';
 import { NordicSiteEnvironment } from './NordicSiteEnvironment';
+import {
+  NORDIC_HORIZON_FOG_HEX,
+  NORDIC_SUN_POSITION,
+  NORDIC_TWILIGHT_FOG_HEX,
+  NordicAtmosphericSky,
+  createNordicSkyMaterial,
+} from './NordicAtmosphericSky';
 import { BuildSequenceClock } from './BuildSequencePrimitives';
+import { advanceSharedVertexWindClock } from './vertexWind';
+import { EmissiveBloomPostProcessing } from './EmissiveBloomPostProcessing';
+import {
+  KeyboardWalkVelocityState,
+  getNordicWalkSurfaceY,
+  stepKeyboardWalkCamera,
+} from './keyboardWalkNavigation';
+import { ShadowGroup } from './StepGroup';
 import {
   getBathroomWorkersForStep,
   getFloorSimWorkersForStage,
@@ -31,14 +46,30 @@ interface CameraRigProps {
   targetPos: [number, number, number];
   targetLookAt: [number, number, number];
   transitionKey: string;
+  enableKeyboardWalk?: boolean;
+  trackTerrain?: boolean;
 }
 
-const CameraRig: React.FC<CameraRigProps> = ({ targetPos, targetLookAt, transitionKey }) => {
+const CameraRig: React.FC<CameraRigProps> = ({
+  targetPos,
+  targetLookAt,
+  transitionKey,
+  enableKeyboardWalk = false,
+  trackTerrain = false,
+}) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const { camera, size } = useThree();
   const isTransitioning = useRef(false);
   const goalPos = useRef(new THREE.Vector3(...targetPos));
   const goalLook = useRef(new THREE.Vector3(...targetLookAt));
+  const pressedKeysRef = useRef({
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    shift: false,
+  });
+  const walkVelRef = useRef<KeyboardWalkVelocityState>({ forwardVel: 0, turnVel: 0 });
 
   // Widen vertical FOV on portrait mobile screens so the full house & macro callouts fit naturally
   useEffect(() => {
@@ -54,6 +85,8 @@ const CameraRig: React.FC<CameraRigProps> = ({ targetPos, targetLookAt, transiti
   useEffect(() => {
     goalPos.current.set(...targetPos);
     goalLook.current.set(...targetLookAt);
+    walkVelRef.current.forwardVel = 0;
+    walkVelRef.current.turnVel = 0;
     isTransitioning.current = true;
   }, [
     transitionKey,
@@ -65,18 +98,107 @@ const CameraRig: React.FC<CameraRigProps> = ({ targetPos, targetLookAt, transiti
     targetLookAt[2],
   ]);
 
-  useFrame((_, delta) => {
-    if (!isTransitioning.current || !controlsRef.current) return;
-    const step = 1 - Math.exp(-5.2 * delta);
-    camera.position.lerp(goalPos.current, step);
-    controlsRef.current.target.lerp(goalLook.current, step);
-    controlsRef.current.update();
+  useEffect(() => {
+    if (!enableKeyboardWalk) {
+      pressedKeysRef.current = { up: false, down: false, left: false, right: false, shift: false };
+      walkVelRef.current = { forwardVel: 0, turnVel: 0 };
+      return;
+    }
 
-    if (
-      camera.position.distanceTo(goalPos.current) < 0.04 &&
-      controlsRef.current.target.distanceTo(goalLook.current) < 0.04
-    ) {
-      isTransitioning.current = false;
+    const isEditableElement = (el: EventTarget | null) =>
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLSelectElement ||
+      (el instanceof HTMLElement && el.isContentEditable);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableElement(e.target)) return;
+      if (e.key === 'Shift') {
+        pressedKeysRef.current.shift = true;
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight'
+      ) {
+        e.preventDefault();
+        pressedKeysRef.current.shift = e.shiftKey;
+        if (e.key === 'ArrowUp') pressedKeysRef.current.up = true;
+        if (e.key === 'ArrowDown') pressedKeysRef.current.down = true;
+        if (e.key === 'ArrowLeft') pressedKeysRef.current.left = true;
+        if (e.key === 'ArrowRight') pressedKeysRef.current.right = true;
+        // Immediately hand camera control over to the user when walking
+        isTransitioning.current = false;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      pressedKeysRef.current.shift = e.shiftKey;
+      if (e.key === 'ArrowUp') pressedKeysRef.current.up = false;
+      else if (e.key === 'ArrowDown') pressedKeysRef.current.down = false;
+      else if (e.key === 'ArrowLeft') pressedKeysRef.current.left = false;
+      else if (e.key === 'ArrowRight') pressedKeysRef.current.right = false;
+    };
+
+    const onBlur = () => {
+      pressedKeysRef.current = { up: false, down: false, left: false, right: false, shift: false };
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [enableKeyboardWalk]);
+
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    if (enableKeyboardWalk) {
+      const keys = pressedKeysRef.current;
+      const forward = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+      const turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+      const walked = stepKeyboardWalkCamera(
+        camera.position,
+        controls.target,
+        { forward, turn, sprint: keys.shift },
+        walkVelRef.current,
+        delta,
+        { trackTerrain }
+      );
+      if (walked) {
+        controls.update();
+      }
+    }
+
+    if (isTransitioning.current) {
+      const step = 1 - Math.exp(-5.2 * delta);
+      camera.position.lerp(goalPos.current, step);
+      controls.target.lerp(goalLook.current, step);
+      controls.update();
+
+      if (
+        camera.position.distanceTo(goalPos.current) < 0.04 &&
+        controls.target.distanceTo(goalLook.current) < 0.04
+      ) {
+        isTransitioning.current = false;
+      }
+    }
+
+    if (enableKeyboardWalk) {
+      const minSurfaceY =
+        (trackTerrain ? getNordicWalkSurfaceY(camera.position.x, camera.position.z) : -0.9) + 0.36;
+      if (camera.position.y < minSurfaceY) {
+        camera.position.y = minSurfaceY;
+      }
     }
   });
 
@@ -88,7 +210,7 @@ const CameraRig: React.FC<CameraRigProps> = ({ targetPos, targetLookAt, transiti
       dampingFactor={0.08}
       minDistance={0.6}
       maxDistance={28}
-      maxPolarAngle={Math.PI / 2 - 0.03}
+      maxPolarAngle={enableKeyboardWalk ? Math.PI * 0.82 : Math.PI / 2 - 0.03}
       onStart={() => {
         isTransitioning.current = false;
       }}
@@ -133,6 +255,26 @@ const MACRO_CAM_WALL: [number, number, number] = [4.9, 1.9, 5.2];
 const MACRO_CAM_DEFAULT: [number, number, number] = [4.6, 2.4, 5.0];
 const MACRO_CAM_TARGET: [number, number, number] = [0, 0.05, 0];
 const CUTAWAY_PLANE_GEOM = new THREE.PlaneGeometry(12.5, 9.5);
+const STUDIO_SHADOW_PLANE_GEOM = new THREE.PlaneGeometry(48, 48);
+const STUDIO_SHADOW_MAT = new THREE.ShadowMaterial({ opacity: 0.42, color: '#020617' });
+const ENV_SKY_BAKE_GEOM = new THREE.SphereGeometry(45, 32, 20);
+
+const VertexWindClockDriver: React.FC = () => {
+  useFrame((_, rawDelta) => {
+    advanceSharedVertexWindClock(rawDelta);
+  });
+  return null;
+};
+
+const NordicEnvironmentSkyBake: React.FC<{ daylight: boolean }> = React.memo(({ daylight }) => {
+  const mat = useMemo(() => createNordicSkyMaterial(daylight), [daylight]);
+  useEffect(() => {
+    return () => {
+      mat.dispose();
+    };
+  }, [mat]);
+  return <mesh geometry={ENV_SKY_BAKE_GEOM} material={mat} />;
+});
 const CUTAWAY_PLANE_MAT = new THREE.MeshBasicMaterial({
   color: '#38bdf8',
   transparent: true,
@@ -202,80 +344,105 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
 
   return (
     <Canvas
-      shadows
+      shadows="soft"
       dpr={[1, 2]}
       gl={{
         antialias: true,
         localClippingEnabled: true,
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.06,
+        toneMappingExposure: 1.04,
       }}
-      camera={{ position: [10.5, 6.2, 10.2], fov: 42, near: 0.05, far: 120 }}
+      camera={{ position: [10.5, 6.2, 10.2], fov: 42, near: 0.05, far: 260 }}
       className="h-full w-full"
     >
       <color
         attach="background"
-        args={[mode === 'house' && daylightMode ? '#c8dced' : mode === 'house' ? '#0f172a' : '#0b1220']}
+        args={[
+          mode === 'house' && daylightMode
+            ? NORDIC_HORIZON_FOG_HEX
+            : mode === 'house'
+              ? NORDIC_TWILIGHT_FOG_HEX
+              : '#0b1220',
+        ]}
       />
       <fog
         attach="fog"
         args={[
-          mode === 'house' && daylightMode ? '#d4e4f2' : mode === 'house' ? '#0f172a' : '#0b1220',
-          24,
-          62,
+          mode === 'house' && daylightMode
+            ? NORDIC_HORIZON_FOG_HEX
+            : mode === 'house'
+              ? NORDIC_TWILIGHT_FOG_HEX
+              : '#0b1220',
+          mode === 'house' ? 32 : 24,
+          mode === 'house' ? 76 : 62,
         ]}
       />
 
-      {/* Offline Procedural Nordic Daylight HDRI Environment (photorealistic reflections on bolts, glass & tiles!) */}
-      <Environment resolution={256} frames={1}>
+      {/* Global GPU Vertex Wind Clock — drives coherent travelling wind gusts across grass, trees, shrubs, ribbons & banners */}
+      <VertexWindClockDriver />
+
+      {/* 16-bit HalfFloat Linear HDR + 4× MSAA Soft-Knee Emissive Bloom & Vogel-Disk Bokeh Depth-of-Field */}
+      <EmissiveBloomPostProcessing daylight={mode === 'house' && daylightMode} mode={mode} />
+
+      {/* Real Panoramic Atmospheric Sky & Volumetric Cloudscape in House Mode (Daylight & Nordic Twilight!) */}
+      {mode === 'house' && <NordicAtmosphericSky daylight={daylightMode} />}
+
+      {/* Offline Procedural Nordic Sky + Daylight HDRI Environment (specular reflections on steel, glass & tiles without washing out shadows!) */}
+      <Environment
+        key={mode === 'house' && !daylightMode ? 'nordic-env-twilight' : 'nordic-env-daylight'}
+        resolution={256}
+        frames={1}
+        environmentIntensity={mode === 'house' && daylightMode ? 0.36 : 0.42}
+      >
+        <NordicEnvironmentSkyBake daylight={mode !== 'house' || daylightMode} />
         <Lightformer
           form="rect"
-          intensity={2.2}
-          color="#f8fafc"
-          position={[8, 12, 8]}
-          rotation={[-Math.PI / 4, Math.PI / 4, 0]}
-          scale={[14, 14, 1]}
-        />
-        <Lightformer
-          form="ring"
-          intensity={1.3}
-          color="#bae6fd"
-          position={[-8, 9, -6]}
-          rotation={[Math.PI / 3, -Math.PI / 4, 0]}
-          scale={12}
+          intensity={1.65}
+          color="#fff7ed"
+          position={[-10, 12, 9]}
+          rotation={[-Math.PI / 4, -Math.PI / 4, 0]}
+          scale={[12, 12, 1]}
         />
         <Lightformer
           form="rect"
-          intensity={0.75}
-          color="#fef3c7"
+          intensity={0.55}
+          color="#dbeafe"
           position={[0, -6, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={[24, 24, 1]}
         />
       </Environment>
 
+      {/* Cool Nordic sky hemisphere fill balanced against warm cross-angled directional sunlight for crisp architectural shadow contrast */}
       <hemisphereLight
         args={[
-          daylightMode && mode === 'house' ? '#e8f4ff' : mode === 'house' ? '#93c5fd' : '#e0f2fe',
-          daylightMode && mode === 'house' ? '#5e7356' : mode === 'house' ? '#1e293b' : '#334155',
-          daylightMode && mode === 'house' ? 1.05 : mode === 'house' ? 0.58 : 0.85,
+          daylightMode && mode === 'house' ? '#c7e0f7' : mode === 'house' ? '#93c5fd' : '#dbeafe',
+          daylightMode && mode === 'house' ? '#4a5d43' : mode === 'house' ? '#0f172a' : '#1e293b',
+          daylightMode && mode === 'house' ? 0.46 : mode === 'house' ? 0.36 : 0.48,
         ]}
       />
       <directionalLight
-        position={[11, 16, 10]}
-        intensity={daylightMode && mode === 'house' ? 2.1 : mode === 'house' ? 1.15 : 1.75}
-        color={daylightMode && mode === 'house' ? '#fff7ea' : mode === 'house' ? '#dbeafe' : '#ffffff'}
+        position={mode === 'house' ? [...NORDIC_SUN_POSITION] : [-5.5, 7.5, 4.8]}
+        intensity={daylightMode && mode === 'house' ? 2.85 : mode === 'house' ? 1.85 : 2.4}
+        color={daylightMode && mode === 'house' ? '#fff5e4' : mode === 'house' ? '#e2e8f0' : '#fffaf0'}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-left={-13.5}
-        shadow-camera-right={13.5}
-        shadow-camera-top={13.5}
-        shadow-camera-bottom={-13.5}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.035}
+        shadow-mapSize-width={4096}
+        shadow-mapSize-height={4096}
+        shadow-camera-near={1}
+        shadow-camera-far={mode === 'house' ? 48 : 24}
+        shadow-camera-left={mode === 'house' ? -16.5 : -5.4}
+        shadow-camera-right={mode === 'house' ? 16.5 : 5.4}
+        shadow-camera-top={mode === 'house' ? 16.5 : 5.4}
+        shadow-camera-bottom={mode === 'house' ? -16.5 : -5.4}
+        shadow-bias={-0.00018}
+        shadow-normalBias={0.014}
+        shadow-radius={2.2}
       />
-      <directionalLight position={[-10, 8, -9]} intensity={mode === 'house' && !daylightMode ? 0.42 : 0.55} color="#bae6fd" />
+      <directionalLight
+        position={[10, 7, -11]}
+        intensity={mode === 'house' && !daylightMode ? 0.24 : 0.22}
+        color="#bfdbfe"
+      />
       {/* Warm Evening Architectural Accent Lights (porch sconce + facade sconces + warm living-room hearth glow) in Dark/Studio Mode */}
       {mode === 'house' && !daylightMode && currentStepData.id >= 11 && (
         <>
@@ -299,6 +466,8 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             targetPos={cameraRequest.pos}
             targetLookAt={cameraRequest.target}
             transitionKey={cameraRequest.key}
+            enableKeyboardWalk
+            trackTerrain={daylightMode}
           />
 
           <HouseModel
@@ -310,12 +479,17 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
           />
 
           <BuildSequenceClock
+            step={currentStepData.id}
             enabled={mode === 'house' && workersEnabled}
             onSyncHud={onSyncStepProgress}
           />
 
-          {/* Realistic Norwegian Construction Site Props (Scaffolding, Miter Saw, Laser Tripod, Wheelbarrow!) */}
-          {workersEnabled && <HouseSiteProps3D step={currentStepData.id} />}
+          {/* Realistic Norwegian Construction Site Props (Scaffolding, Unloaded Material Piles, Miter Saw, Crane, Pump Truck!) */}
+          {workersEnabled && (
+            <ShadowGroup watchKey={currentStepData.id}>
+              <HouseSiteProps3D step={currentStepData.id} />
+            </ShadowGroup>
+          )}
 
           {/* Lush Nordic Building Plot with Meadow, Gravel Pad & Spruce Trees in Daylight Mode! */}
           <NordicSiteEnvironment daylight={daylightMode} />
@@ -338,18 +512,27 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
           ))}
 
           {!daylightMode && (
-            <Grid
-              position={[0, -0.9, 0]}
-              args={[34, 34]}
-              cellSize={0.6}
-              cellThickness={0.5}
-              cellColor="#1e293b"
-              sectionSize={3.0}
-              sectionThickness={1.1}
-              sectionColor="#334155"
-              fadeDistance={28}
-              fadeStrength={1.2}
-            />
+            <>
+              <mesh
+                position={[0, -0.895, 0]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                geometry={STUDIO_SHADOW_PLANE_GEOM}
+                material={STUDIO_SHADOW_MAT}
+                receiveShadow
+              />
+              <Grid
+                position={[0, -0.9, 0]}
+                args={[34, 34]}
+                cellSize={0.6}
+                cellThickness={0.5}
+                cellColor="#1e293b"
+                sectionSize={3.0}
+                sectionThickness={1.1}
+                sectionColor="#334155"
+                fadeDistance={28}
+                fadeStrength={1.2}
+              />
+            </>
           )}
 
           {cutaway.enabled && (
@@ -405,6 +588,8 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             targetPos={cameraRequest.pos}
             targetLookAt={cameraRequest.target}
             transitionKey={cameraRequest.key}
+            enableKeyboardWalk
+            trackTerrain={daylightMode}
           />
           <BathroomGuideScene
             currentStep={bathroomStepData.id}
@@ -416,7 +601,11 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             activeHotspot={activeHotspot}
             onSelectHotspot={onSelectHotspot}
           />
-          {workersEnabled && <BathroomSiteProps3D step={bathroomStepData.id} />}
+          {workersEnabled && (
+            <ShadowGroup watchKey={bathroomStepData.id}>
+              <BathroomSiteProps3D step={bathroomStepData.id} />
+            </ShadowGroup>
+          )}
           {bathroomWorkers.length > 0 && (
             <group position={[0, -0.45, 0]}>
               {bathroomWorkers.map((w, idx) => (
@@ -429,7 +618,14 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
               ))}
             </group>
           )}
-          <ContactShadows position={[0, -0.78, 0]} opacity={0.4} scale={6} blur={2.2} far={3} resolution={256} />
+          <mesh
+            position={[0, -0.785, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={STUDIO_SHADOW_PLANE_GEOM}
+            material={STUDIO_SHADOW_MAT}
+            receiveShadow
+          />
+          <ContactShadows position={[0, -0.78, 0]} opacity={0.45} scale={6} blur={2.2} far={3} resolution={256} />
           <Grid
             position={[0, -0.79, 0]}
             args={[10, 10]}
@@ -448,14 +644,18 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             targetPos={cameraRequest.pos}
             targetLookAt={cameraRequest.target}
             transitionKey={cameraRequest.key}
+            enableKeyboardWalk
+            trackTerrain={daylightMode}
           />
-          <FloorPourSimulatorScene
-            stage={simStage}
-            stageProgress={simStageProgress}
-            exaggeratedSlope={simExaggeratedSlope}
-            simulateDefect={simDefect}
-            showCallouts={simShowCallouts}
-          />
+          <ShadowGroup watchKey={`${simStage}-${simExaggeratedSlope}-${simDefect}`}>
+            <FloorPourSimulatorScene
+              stage={simStage}
+              stageProgress={simStageProgress}
+              exaggeratedSlope={simExaggeratedSlope}
+              simulateDefect={simDefect}
+              showCallouts={simShowCallouts}
+            />
+          </ShadowGroup>
           {floorSimWorkers.length > 0 && (
             <group position={[0, -0.35, 0]}>
               {floorSimWorkers.map((w, idx) => (
@@ -468,7 +668,14 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
               ))}
             </group>
           )}
-          <ContactShadows position={[0, -0.68, 0]} opacity={0.4} scale={6} blur={2.2} far={3} resolution={256} />
+          <mesh
+            position={[0, -0.685, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={STUDIO_SHADOW_PLANE_GEOM}
+            material={STUDIO_SHADOW_MAT}
+            receiveShadow
+          />
+          <ContactShadows position={[0, -0.68, 0]} opacity={0.45} scale={6} blur={2.2} far={3} resolution={256} />
           <Grid
             position={[0, -0.69, 0]}
             args={[10, 10]}
@@ -488,13 +695,22 @@ export const SceneCanvas: React.FC<SceneCanvasProps> = React.memo(({
             targetLookAt={macroCamTarget}
             transitionKey={`macro-${macroId}`}
           />
-          <MacroDetailScene
-            macroId={macroId}
-            explode={macroExplode}
-            showLabels={macroLabels}
-            wallInsulationMm={wallInsulationMm}
+          <ShadowGroup watchKey={`${macroId}-${macroExplode}-${wallInsulationMm}`}>
+            <MacroDetailScene
+              macroId={macroId}
+              explode={macroExplode}
+              showLabels={macroLabels}
+              wallInsulationMm={wallInsulationMm}
+            />
+          </ShadowGroup>
+          <mesh
+            position={[0, -1.905, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={STUDIO_SHADOW_PLANE_GEOM}
+            material={STUDIO_SHADOW_MAT}
+            receiveShadow
           />
-          <ContactShadows position={[0, -1.9, 0]} opacity={0.45} scale={9} blur={2.4} far={4} resolution={256} />
+          <ContactShadows position={[0, -1.9, 0]} opacity={0.5} scale={9} blur={2.4} far={4} resolution={256} />
           <Grid
             position={[0, -1.92, 0]}
             args={[14, 14]}

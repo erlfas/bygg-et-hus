@@ -323,6 +323,32 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           lookAt: [-2.8, 2.8, -1.85],
           tasks: ['Sjekker bjelkeinnlegg i HEB 200 stålbjelke', 'Skrur 22 mm gulvspon på nordre dekke'],
         },
+        {
+          id: 'h6-3',
+          name: 'Henrik',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-2.4, 0.0, 1.4],
+            [-2.4, 2.8, 2.85],
+          ],
+          lookAt: [-2.4, 2.66, 1.4],
+          tasks: ['Bygger utveksling & stikkbjelker rundt trapp', 'Monterer midlertidig trappehullsikring (HMS)'],
+        },
+        {
+          id: 'h6-4',
+          name: 'Oskar',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-2.4, 0.0, -1.9],
+            [-2.8, 2.8, -1.6],
+          ],
+          lookAt: [-2.4, 2.66, -1.9],
+          tasks: ['Spikrer kubbinger cc 600 i bjelkelaget', 'Legger og skrur 22 mm gulvspon vest'],
+        },
       ];
     case 7:
       return [
@@ -352,6 +378,32 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           ],
           lookAt: [-0.5, 3.6, 3.8],
           tasks: ['Forankrer knevegg 1,40 m til bjelkelag', 'Lodder toppsvill for takstolopplegg'],
+        },
+        {
+          id: 'h7-3',
+          name: 'Henrik',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [1.6, 2.8, -3.1],
+            [-3.9, 2.8, -1.2],
+          ],
+          lookAt: [0.0, 3.6, -3.8],
+          tasks: ['Reiser bakre knevegg & skjøter toppsvill', 'Bygger nordre 34° A-ramme i vestgavl'],
+        },
+        {
+          id: 'h7-4',
+          name: 'Oskar',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-3.9, 2.8, 1.2],
+            [-2.4, 2.8, 3.1],
+          ],
+          lookAt: [-4.7, 4.1, 0.0],
+          tasks: ['Reiser vestre svill, L-hjørne & knevegg', 'Bygger søndre 34° gavlramme & utveksling'],
         },
       ];
     case 8:
@@ -383,6 +435,32 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           ],
           lookAt: [-0.8, 4.25, -3.8],
           tasks: ['Monterer vindavstivende skråbånd', 'Kontrollerer cc 600 mm på 17 takstoler'],
+        },
+        {
+          id: 'h8-3',
+          name: 'Henrik',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-1.8, 2.8, -3.15],
+            [-3.9, 2.8, -1.8],
+          ],
+          lookAt: [-2.4, 5.2, -1.2],
+          tasks: ['Spikrer hanebjelkeavstivning mot knekking', 'Bygger nordvestre gavlutstikk & vindskibjelke'],
+        },
+        {
+          id: 'h8-4',
+          name: 'Oskar',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-2.4, 2.8, 3.15],
+            [-3.9, 2.8, 1.8],
+          ],
+          lookAt: [-4.7, 4.8, 1.6],
+          tasks: ['Bygger sørvestre gavlutstikk (48×148 stikk)', 'Spikrer 25×110 lengdeavstivning under sperrer'],
         },
       ];
     case 9:
@@ -558,6 +636,19 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           lookAt: [0.0, 4.6, -3.5],
           tasks: ['Isolerer knevegger, skråtak & 350 mm loft', 'Monterer vindavledere & 2. etg PE-dampsperre'],
         },
+        {
+          id: 'h12-4',
+          name: 'Oskar',
+          trade: 'snekker',
+          action: 'drill',
+          pose: 'stand',
+          waypoints: [
+            [-1.8, 2.8, -2.6],
+            [-3.8, 2.8, -1.2],
+          ],
+          lookAt: [-2.4, 4.8, -2.0],
+          tasks: ['Skrur 48×48 himlings- og kneveggslekter vest', 'Tetter dampsperre rundt 2. etg gavlvegg'],
+        },
       ];
     case 13:
       return [
@@ -618,6 +709,19 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           lookAt: [-4.2, 0.5, -1.6],
           tasks: ['Kontrollerer fall 1:50 & 25 mm oppkant', 'Trykktester veggbokser i bad'],
         },
+        {
+          id: 'h14-3',
+          name: 'Lars',
+          trade: 'tomrer',
+          action: 'drill',
+          pose: 'stand',
+          waypoints: [
+            [-3.1, 0.02, -2.2],
+            [-2.6, 0.02, -0.68],
+          ],
+          lookAt: [-3.2, 1.2, -3.55],
+          tasks: ['Skrur 15 mm konstruksjonskryssfiner bak våtromsplater', 'Monterer HC eiketerskel & servantskap i eik'],
+        },
       ];
     case 15:
       return [
@@ -659,6 +763,19 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           ],
           lookAt: [2.4, 3.4, -2.0],
           tasks: ['Legger 2. etg eikeparkett & 34° skrågips', 'Bygger soveromsvegg, dør & loftstue'],
+        },
+        {
+          id: 'h15-4',
+          name: 'Lars',
+          trade: 'tomrer',
+          action: 'hammer',
+          pose: 'kneel',
+          waypoints: [
+            [-1.2, 0.02, 1.2],
+            [-2.2, 0.02, 0.42],
+          ],
+          lookAt: [-1.8, 0.8, 0.9],
+          tasks: ['Legger eikeparkett bord for bord, dører & lister', 'Monterer barnesikringslister & nordre trappespiler'],
         },
       ];
     default:
@@ -703,6 +820,19 @@ export function getHouseWorkersForStep(step: number): WorkerAssignment[] {
           ],
           lookAt: [6.18, 0.2, 0.0],
           tasks: ['Bygger øst-terrasse (28×120) & rekkverk', 'Ferdigstiller terrassetrapp & vedskjul'],
+        },
+        {
+          id: 'h16-4',
+          name: 'Eirik',
+          trade: 'snekker',
+          action: 'hammer',
+          pose: 'stand',
+          waypoints: [
+            [-4.95, -0.86, 6.95],
+            [-5.92, -0.38, 0.55],
+          ],
+          lookAt: [-5.35, 0.4, 0.55],
+          tasks: ['Bygger spilekledd søppelskur & postkassestolpe', 'Bygger vedskjul og stabler bjørkeved kubbe for kubbe'],
         },
       ];
   }

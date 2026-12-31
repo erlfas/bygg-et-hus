@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { createHouseMaterials, disposeHouseMaterials } from './materials';
+import { applyWorldProceduralNoise } from './proceduralNoise';
+import { SSS_PRESETS, applySubsurfaceScattering } from './subsurfaceScattering';
 import { StepGroup } from './StepGroup';
 import { DetailHotspot } from '../../types/tek17';
 import { getFloorSlopeY } from './floorSlopeMath';
@@ -26,19 +28,31 @@ const BATH_MESH_COORDS = Array.from({ length: 10 }, (_, i) => Number((-0.95 + i 
 
 // Pooled materials for BathroomGuideScene (eliminates per-render inline material churn!)
 const BATH_MATS = {
-  mosaicTile: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.08 }),
-  screedTranslucent: new THREE.MeshStandardMaterial({
-    color: '#7c8594',
-    roughness: 0.86,
-    transparent: true,
-    opacity: 0.66,
-    side: THREE.DoubleSide,
-  }),
-  screedSolid: new THREE.MeshStandardMaterial({
-    color: '#7c8594',
-    roughness: 0.88,
-    side: THREE.DoubleSide,
-  }),
+  mosaicTile: applySubsurfaceScattering(
+    applyWorldProceduralNoise(
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.08 }),
+      { scale: 3.4, albedoAmp: 0.075, roughnessAmp: 0.08, microBumpAmp: 0.03, seed: 161.4 }
+    ),
+    SSS_PRESETS.porcelainGlaze
+  ),
+  screedTranslucent: applyWorldProceduralNoise(
+    new THREE.MeshStandardMaterial({
+      color: '#7c8594',
+      roughness: 0.86,
+      transparent: true,
+      opacity: 0.66,
+      side: THREE.DoubleSide,
+    }),
+    { scale: 1.85, albedoAmp: 0.11, roughnessAmp: 0.12, microBumpAmp: 0.06, seed: 165.8 }
+  ),
+  screedSolid: applyWorldProceduralNoise(
+    new THREE.MeshStandardMaterial({
+      color: '#7c8594',
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    }),
+    { scale: 1.85, albedoAmp: 0.12, roughnessAmp: 0.12, microBumpAmp: 0.07, seed: 165.8 }
+  ),
   primerCoat: new THREE.MeshStandardMaterial({
     color: '#93c5fd',
     transparent: true,
@@ -46,7 +60,10 @@ const BATH_MATS = {
     roughness: 0.22,
   }),
   levelPin: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 }),
-  peBondGreen: new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
+  peBondGreen: applySubsurfaceScattering(
+    new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
+    { ...SSS_PRESETS.epsFoam, scatterColor: '#bef264' }
+  ),
   overlayWet: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
   overlayZone0: new THREE.MeshBasicMaterial({ color: '#be123c', transparent: true, opacity: 0.34, depthWrite: false }),
   overlayZone1: new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.14, depthWrite: false }),

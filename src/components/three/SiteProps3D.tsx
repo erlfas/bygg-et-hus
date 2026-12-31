@@ -3,15 +3,53 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { liveBuildSync } from './constructionSync';
+import { getStepMaterialDepots, MaterialDepotSpec, MaterialPileVisualKind } from '../../data/materialDepots';
+import { createProceduralColorTexture } from './proceduralNoise';
+import { SSS_PRESETS, applySubsurfaceScattering } from './subsurfaceScattering';
+import {
+  PREVAILING_WIND_YAW_RAD,
+  VERTEX_WIND_PRESETS,
+  applyVertexWind,
+  getVertexWindDepthMaterial,
+} from './vertexWind';
 
 const PROP_GEOMS = {
   scaffPost: new THREE.CylinderGeometry(0.024, 0.024, 6.34, 8),
+  scaffPostGable: new THREE.CylinderGeometry(0.024, 0.024, 4.12, 8),
   scaffFoot: new THREE.BoxGeometry(0.16, 0.026, 0.16),
   scaffLadderRung: new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8),
   scaffRailLong: new THREE.CylinderGeometry(0.018, 0.018, 9.2, 8),
+  scaffRailGable: new THREE.CylinderGeometry(0.018, 0.018, 9.36, 8),
   scaffRailEnd: new THREE.CylinderGeometry(0.018, 0.018, 0.76, 8),
   lumberBoard: new THREE.BoxGeometry(2.6, 0.055, 0.19),
+  // 3D open-ended tapered conical HMS construction windsock (vindpølse) pinned at intake ring x = 0, trailing +0.78 m
+  hmsWindsock: (() => {
+    const g = new THREE.CylinderGeometry(0.036, 0.086, 0.78, 12, 16, true);
+    g.rotateZ(-Math.PI / 2);
+    g.translate(0.39, 0, 0);
+    return g;
+  })(),
+  windsockRing: (() => {
+    const g = new THREE.TorusGeometry(0.088, 0.009, 8, 18);
+    g.rotateY(Math.PI / 2);
+    return g;
+  })(),
+  // Subdivided 4-corner-tied HMS facade scaffolding weather-net banner (2.36 x 0.66 m)
+  scaffBanner: new THREE.PlaneGeometry(2.36, 0.66, 18, 6),
 };
+
+const WINDSOCK_STRIPE_TEX = createProceduralColorTexture(128, 1, 1, (_u, v) => {
+  // 5 alternating high-visibility aviation/HMS orange & white bands along windsock cylinder V axis
+  const band = Math.floor(v * 5) % 2;
+  return band === 0 ? [249, 108, 22] : [246, 248, 252];
+});
+
+const SCAFF_BANNER_TEX = createProceduralColorTexture(256, 1, 1, (u, v) => {
+  const border = u < 0.03 || u > 0.97 || v < 0.07 || v > 0.93;
+  if (border) return [234, 179, 8];
+  const stripe = v > 0.74 ? 1 : 0;
+  return stripe ? [2, 132, 199] : [241, 245, 249];
+});
 const SCAFF_LADDER_RUNGS = Array.from({ length: 14 }, (_, i) => i);
 
 // Pooled module-level materials for Site Props (cuts ~50 shader allocations on step switches!)
@@ -38,8 +76,44 @@ const PROP_MATS = {
   white: new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.42 }),
   paper: new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.85 }),
   slingPurple: new THREE.MeshStandardMaterial({ color: '#9333ea', roughness: 0.65 }),
-  laserGreen: new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 1.6 }),
+  laserGreen: new THREE.MeshStandardMaterial({
+    color: '#bbf7d0',
+    emissive: '#22c55e',
+    emissiveIntensity: 3.8,
+  }),
+  worklightLed: new THREE.MeshStandardMaterial({
+    color: '#fffbeb',
+    emissive: '#fde047',
+    emissiveIntensity: 4.2,
+  }),
+  statusRedLed: new THREE.MeshStandardMaterial({
+    color: '#fee2e2',
+    emissive: '#ef4444',
+    emissiveIntensity: 3.6,
+  }),
   insulationWrap: new THREE.MeshStandardMaterial({ color: '#e5be43', roughness: 0.72 }),
+  hmsWindsockFabric: applyVertexWind(
+    applySubsurfaceScattering(
+      new THREE.MeshStandardMaterial({
+        map: WINDSOCK_STRIPE_TEX,
+        roughness: 0.52,
+        side: THREE.DoubleSide,
+      }),
+      { ...SSS_PRESETS.wovenTextile, scatterColor: '#fb923c', translucency: 0.62, thinPass: 0.28 }
+    ),
+    VERTEX_WIND_PRESETS.hmsWindsock
+  ),
+  scaffBannerFabric: applyVertexWind(
+    applySubsurfaceScattering(
+      new THREE.MeshStandardMaterial({
+        map: SCAFF_BANNER_TEX,
+        roughness: 0.58,
+        side: THREE.DoubleSide,
+      }),
+      { ...SSS_PRESETS.wovenTextile, scatterColor: '#e2e8f0', translucency: 0.42, thinPass: 0.18 }
+    ),
+    VERTEX_WIND_PRESETS.scaffoldingBanner
+  ),
 };
 
 /**
@@ -159,87 +233,136 @@ const Wheelbarrow: React.FC<{ position: [number, number, number] }> = ({ positio
 );
 
 /**
- * Norwegian Aluminum Facade Scaffolding (Fasadestillas) along Front (+Z) Wall!
- * Gives carpenters & roofers real HMS work platforms at Y = 2.2 m and Y = 4.4 m with 1.0 m guardrails!
+ * Complete 4-Facade Norwegian Aluminum Perimeter Scaffolding (Rundtstillas — Byggforsk 520.212 / Arbeidstilsynet § 17-20):
+ * - South (+Z = 5.10) & North (-Z = -5.05) 2-tier eaves towers (decks at Y = 2.10 m & Y = 4.00 m, clear outside ±4.645 m gutters)
+ * - East (+X = 5.48) & West (-X = -5.48) 1-tier gable runs (deck at Y = 2.10 m, posts topping out at Y = 3.22 m well below Y = 4.22 m roof eaves)
+ * Guarantees every elevated roofer/carpenter AND every elevated material pallet (`s9-scaff-*`, `s10-scaff-*`) rests on solid grounded scaffolding!
  */
 const FacadeScaffolding: React.FC = () => {
   const postXs = [-4.4, -2.0, 0.4, 2.8, 4.6];
-  // World deck elevations: -0.45 + 2.55 = 2.10 m (32 cm headroom over ground workers!) & -0.45 + 4.45 = 4.00 m
-  // Positioned at Z = 5.10 so inner posts sit at Z = 4.72 m — cleanly outside the front roof eaves & gutter (Z = 4.645 m)!
+  const gablePostZs = [-4.5, -2.25, 0.0, 2.25, 4.5];
+  // World deck elevations: -0.45 + 2.55 = 2.10 m (top = 2.13 m) & -0.45 + 4.45 = 4.00 m (top = 4.03 m)
   const decksY = [2.55, 4.45];
-  return (
-    <group name="facade-scaffolding" position={[0, -0.45, 5.1]}>
-      {/* Vertical Aluminum Frames with Galvanized Base-Jack Footplates (Stillasføtter) grounded cleanly down to gravel pad (Y = -0.89 world) */}
-      {postXs.map((x) => (
-        <group key={`sp-${x}`} position={[x, 0, 0]}>
-          <mesh position={[0, 2.73, -0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
-          <mesh position={[0, 2.73, 0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
-          <mesh position={[0, -0.43, -0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
-          <mesh position={[0, -0.43, 0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
-        </group>
-      ))}
-      {/* Diagonal HMS Aluminum Sway-Braces (Diagonalstag) stiffening end bays */}
-      {[-3.2, 3.7].map((bx, bi) => (
-        <React.Fragment key={`diag-${bi}`}>
-          <mesh position={[bx, 1.35, 0.38]} rotation={[0, 0, bi === 0 ? -0.78 : 0.72]} material={PROP_MATS.alu}>
-            <cylinderGeometry args={[0.016, 0.016, 2.95, 8]} />
-          </mesh>
-          <mesh position={[bx, 3.5, 0.38]} rotation={[0, 0, bi === 0 ? 0.78 : -0.72]} material={PROP_MATS.alu}>
-            <cylinderGeometry args={[0.016, 0.016, 2.75, 8]} />
-          </mesh>
-        </React.Fragment>
-      ))}
-      {/* Mandatory HMS Wall-Tie Scaffolding Anchors (Stillasforankring mot fasade below eaves soffit, Arbeidstilsynet § 17-20 / Byggforsk 520.212!) */}
-      {[-4.4, 0.4, 4.6].map((ax, ai) => (
-        <mesh key={`stie-${ai}`} position={[ax, 2.68, -0.77]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.steel}>
-          <cylinderGeometry args={[0.02, 0.02, 0.8, 8]} />
-        </mesh>
-      ))}
-      {/* Green Approved HMS Scaffolding Inspection Card (Stillaskort — Godkjent) mounted at access ladder */}
-      <mesh position={[4.15, 1.85, 0.45]} material={PROP_MATS.greenBody}>
-        <boxGeometry args={[0.14, 0.24, 0.014]} />
-      </mesh>
-      {/* Integrated Aluminum Scaffolding Access Ladder (Stillasstige) on far-right bay */}
-      <group name="scaffolding-access-ladder" position={[4.15, 0, 0.42]}>
-        {[-0.18, 0.18].map((rx, ri) => (
-          <mesh key={`lr-${ri}`} position={[rx, 2.15, 0]} material={PROP_MATS.alu}>
-            <cylinderGeometry args={[0.016, 0.016, 5.15, 8]} />
-          </mesh>
-        ))}
-        {SCAFF_LADDER_RUNGS.map((i) => (
-          <mesh
-            key={`srg-${i}`}
-            position={[0, -0.15 + i * 0.34, 0]}
-            rotation={[0, 0, Math.PI / 2]}
-            geometry={PROP_GEOMS.scaffLadderRung}
-            material={PROP_MATS.alu}
-          />
-        ))}
-      </group>
 
-      {/* Wooden / Anti-Slip Work Decks + Full 3-Sided HMS Safety Guardrails (1.0 m) + Yellow Toe-Boards (Arbeidstilsynet § 17-20!) */}
-      {decksY.map((dy) => (
-        <group key={`sd-${dy}`} position={[0.1, dy, 0]}>
-          <mesh material={PROP_MATS.deck} castShadow receiveShadow>
-            <boxGeometry args={[9.2, 0.06, 0.78]} />
-          </mesh>
-          {/* Yellow HMS Front Toe-board (fotlist) */}
-          <mesh position={[0, 0.1, 0.37]} material={PROP_MATS.yellow}>
-            <boxGeometry args={[9.2, 0.14, 0.025]} />
-          </mesh>
-          {/* Front Mid & Top Safety Guardrails */}
-          <mesh position={[0, 0.55, 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
-          <mesh position={[0, 1.02, 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
-          {/* Left & Right End-Guardrails + End Toe-Boards (Enderekkverk på kortsider — Arbeidstilsynet § 17-20!) */}
-          {[-4.58, 4.58].map((ex, ei) => (
-            <group key={`endrail-${dy}-${ei}`} position={[ex, 0, 0]}>
-              <mesh position={[0, 0.1, 0]} material={PROP_MATS.yellow}>
-                <boxGeometry args={[0.025, 0.14, 0.76]} />
-              </mesh>
-              <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
-              <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
+  return (
+    <group name="perimeter-facade-scaffolding">
+      {/* 1. SOUTH (+Z = 5.10) & NORTH (-Z = -5.05) 2-TIER EAVES SCAFFOLDING RUNS */}
+      {(
+        [
+          { zCenter: 5.1, outSign: 1, tag: 'south' },
+          { zCenter: -5.05, outSign: -1, tag: 'north' },
+        ] as const
+      ).map(({ zCenter, outSign, tag }) => (
+        <group key={`scaff-${tag}`} name={`facade-scaffolding-${tag}`} position={[0, -0.45, zCenter]}>
+          {postXs.map((x) => (
+            <group key={`sp-${tag}-${x}`} position={[x, 0, 0]}>
+              <mesh position={[0, 2.73, -0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
+              <mesh position={[0, 2.73, 0.38]} geometry={PROP_GEOMS.scaffPost} material={PROP_MATS.alu} castShadow />
+              <mesh position={[0, -0.43, -0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
+              <mesh position={[0, -0.43, 0.38]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
             </group>
           ))}
+          {[-3.2, 3.7].map((bx, bi) => (
+            <React.Fragment key={`diag-${tag}-${bi}`}>
+              <mesh position={[bx, 1.35, outSign * 0.38]} rotation={[0, 0, bi === 0 ? -0.78 : 0.72]} material={PROP_MATS.alu}>
+                <cylinderGeometry args={[0.016, 0.016, 2.95, 8]} />
+              </mesh>
+              <mesh position={[bx, 3.5, outSign * 0.38]} rotation={[0, 0, bi === 0 ? 0.78 : -0.72]} material={PROP_MATS.alu}>
+                <cylinderGeometry args={[0.016, 0.016, 2.75, 8]} />
+              </mesh>
+            </React.Fragment>
+          ))}
+          {[-4.4, 0.4, 4.6].map((ax, ai) => (
+            <mesh key={`stie-${tag}-${ai}`} position={[ax, 2.68, -outSign * 0.77]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.steel}>
+              <cylinderGeometry args={[0.02, 0.02, 0.8, 8]} />
+            </mesh>
+          ))}
+          {outSign === 1 && (
+            <>
+              <mesh position={[4.15, 1.85, 0.45]} material={PROP_MATS.greenBody}>
+                <boxGeometry args={[0.14, 0.24, 0.014]} />
+              </mesh>
+              <mesh
+                position={[0.1, decksY[0] + 0.66, 0.405]}
+                geometry={PROP_GEOMS.scaffBanner}
+                material={PROP_MATS.scaffBannerFabric}
+                customDepthMaterial={getVertexWindDepthMaterial(PROP_MATS.scaffBannerFabric) ?? undefined}
+                castShadow
+                receiveShadow
+              />
+            </>
+          )}
+          <group name={`scaffolding-access-ladder-${tag}`} position={[4.15, 0, outSign * 0.42]}>
+            {[-0.18, 0.18].map((rx, ri) => (
+              <mesh key={`lr-${tag}-${ri}`} position={[rx, 2.15, 0]} material={PROP_MATS.alu}>
+                <cylinderGeometry args={[0.016, 0.016, 5.15, 8]} />
+              </mesh>
+            ))}
+            {SCAFF_LADDER_RUNGS.map((i) => (
+              <mesh
+                key={`srg-${tag}-${i}`}
+                position={[0, -0.15 + i * 0.34, 0]}
+                rotation={[0, 0, Math.PI / 2]}
+                geometry={PROP_GEOMS.scaffLadderRung}
+                material={PROP_MATS.alu}
+              />
+            ))}
+          </group>
+          {decksY.map((dy) => (
+            <group key={`sd-${tag}-${dy}`} position={[0.1, dy, 0]}>
+              <mesh material={PROP_MATS.deck} castShadow receiveShadow>
+                <boxGeometry args={[9.2, 0.06, 0.78]} />
+              </mesh>
+              <mesh position={[0, 0.1, outSign * 0.37]} material={PROP_MATS.yellow}>
+                <boxGeometry args={[9.2, 0.14, 0.025]} />
+              </mesh>
+              <mesh position={[0, 0.55, outSign * 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
+              <mesh position={[0, 1.02, outSign * 0.38]} rotation={[0, 0, Math.PI / 2]} geometry={PROP_GEOMS.scaffRailLong} material={PROP_MATS.alu} />
+              {[-4.58, 4.58].map((ex, ei) => (
+                <group key={`endrail-${tag}-${dy}-${ei}`} position={[ex, 0, 0]}>
+                  <mesh position={[0, 0.1, 0]} material={PROP_MATS.yellow}>
+                    <boxGeometry args={[0.025, 0.14, 0.76]} />
+                  </mesh>
+                  <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
+                  <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailEnd} material={PROP_MATS.alu} />
+                </group>
+              ))}
+            </group>
+          ))}
+        </group>
+      ))}
+
+      {/* 2. EAST (+X = 5.48) & WEST (-X = -5.48) 1-TIER GABLE SCAFFOLDING RUNS (deck top Y = 2.13 m, stays > 1.0 m below gable roof overhang!) */}
+      {(
+        [
+          { xCenter: 5.48, outSign: 1, tag: 'east' },
+          { xCenter: -5.48, outSign: -1, tag: 'west' },
+        ] as const
+      ).map(({ xCenter, outSign, tag }) => (
+        <group key={`scaff-${tag}`} name={`facade-scaffolding-${tag}`} position={[xCenter, -0.45, 0.02]}>
+          {gablePostZs.map((z) => (
+            <group key={`gp-${tag}-${z}`} position={[0, 0, z]}>
+              <mesh position={[-0.38, 1.62, 0]} geometry={PROP_GEOMS.scaffPostGable} material={PROP_MATS.alu} castShadow />
+              <mesh position={[0.38, 1.62, 0]} geometry={PROP_GEOMS.scaffPostGable} material={PROP_MATS.alu} castShadow />
+              <mesh position={[-0.38, -0.43, 0]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
+              <mesh position={[0.38, -0.43, 0]} geometry={PROP_GEOMS.scaffFoot} material={PROP_MATS.steel} />
+            </group>
+          ))}
+          {[-2.25, 2.25].map((az, ai) => (
+            <mesh key={`gtie-${tag}-${ai}`} position={[-outSign * 0.62, 2.48, az]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.steel}>
+              <cylinderGeometry args={[0.02, 0.02, 0.56, 8]} />
+            </mesh>
+          ))}
+          <group position={[0, 2.55, 0]}>
+            <mesh material={PROP_MATS.deck} castShadow receiveShadow>
+              <boxGeometry args={[0.78, 0.06, 9.36]} />
+            </mesh>
+            <mesh position={[outSign * 0.37, 0.1, 0]} material={PROP_MATS.yellow}>
+              <boxGeometry args={[0.025, 0.14, 9.36]} />
+            </mesh>
+            <mesh position={[outSign * 0.38, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailGable} material={PROP_MATS.alu} />
+            <mesh position={[outSign * 0.38, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]} geometry={PROP_GEOMS.scaffRailGable} material={PROP_MATS.alu} />
+          </group>
         </group>
       ))}
     </group>
@@ -292,6 +415,40 @@ const SitePowerAndHmsSign: React.FC<{ position: [number, number, number] }> = ({
     <mesh position={[0, 1.05, 0.145]} material={PROP_MATS.blue}>
       <boxGeometry args={[0.42, 0.56, 0.015]} />
     </mesh>
+    {/* HDR Emissive 400V Power & RCD Status Indicator LEDs on Byggestrømskap Door */}
+    <mesh position={[-0.12, 1.24, 0.158]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.laserGreen}>
+      <cylinderGeometry args={[0.016, 0.016, 0.014, 12]} />
+    </mesh>
+    <mesh position={[-0.06, 1.24, 0.158]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.statusRedLed}>
+      <cylinderGeometry args={[0.016, 0.016, 0.014, 12]} />
+    </mesh>
+
+    {/* Telescopic Yellow Tripod 50W LED Site Worklight (Arbeidslampe) aimed toward the building slab */}
+    <group position={[-0.52, 0, 0.06]} rotation={[0, -0.58, 0]}>
+      {[0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((ang, li) => (
+        <mesh
+          key={`wl-leg-${li}`}
+          position={[Math.cos(ang) * 0.14, 0.28, Math.sin(ang) * 0.14]}
+          rotation={[Math.sin(ang) * 0.28, 0, -Math.cos(ang) * 0.28]}
+          material={PROP_MATS.yellow}
+          castShadow
+        >
+          <cylinderGeometry args={[0.011, 0.013, 0.62, 8]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.96, 0]} material={PROP_MATS.yellow} castShadow>
+        <cylinderGeometry args={[0.014, 0.018, 1.28, 10]} />
+      </mesh>
+      {/* Die-cast floodlight housing + HDR emissive LED COB array */}
+      <group position={[0, 1.62, 0]} rotation={[0.24, 0, 0]}>
+        <mesh material={PROP_MATS.deepSlate} castShadow>
+          <boxGeometry args={[0.26, 0.19, 0.055]} />
+        </mesh>
+        <mesh position={[0, 0, 0.029]} material={PROP_MATS.worklightLed}>
+          <planeGeometry args={[0.21, 0.14]} />
+        </mesh>
+      </group>
+    </group>
     {/* Red CEE power sockets */}
     {[-0.1, 0.1].map((sx, i) => (
       <mesh key={i} position={[sx, 0.72, 0.12]} rotation={[Math.PI / 2, 0, 0]} material={PROP_MATS.red}>
@@ -299,11 +456,22 @@ const SitePowerAndHmsSign: React.FC<{ position: [number, number, number] }> = ({
       </mesh>
     ))}
 
-    {/* Norwegian HMS Mandatory PPE Signboard (Verneutstyr påbudt) */}
+    {/* Norwegian HMS Mandatory PPE Signboard (Verneutstyr påbudt) + Mast-Top HMS Windsock (Vindpølse) */}
     <group position={[0.9, 0, 0.15]}>
-      <mesh position={[0, 0.85, 0]} material={PROP_MATS.alu} castShadow>
-        <cylinderGeometry args={[0.022, 0.022, 1.7, 8]} />
+      <mesh position={[0, 1.24, 0]} material={PROP_MATS.alu} castShadow>
+        <cylinderGeometry args={[0.022, 0.022, 2.48, 8]} />
       </mesh>
+      {/* Swivel intake hoop + 3D striped orange/white HMS windsock undulating in prevailing Nordic wind */}
+      <group position={[0, 2.42, 0]} rotation={[0, PREVAILING_WIND_YAW_RAD, 0]}>
+        <mesh position={[0.03, 0, 0]} geometry={PROP_GEOMS.windsockRing} material={PROP_MATS.steel} castShadow />
+        <mesh
+          position={[0.035, 0, 0]}
+          geometry={PROP_GEOMS.hmsWindsock}
+          material={PROP_MATS.hmsWindsockFabric}
+          customDepthMaterial={getVertexWindDepthMaterial(PROP_MATS.hmsWindsockFabric) ?? undefined}
+          castShadow
+        />
+      </group>
       <mesh position={[0, 1.55, 0.02]} material={PROP_MATS.white} castShadow>
         <boxGeometry args={[0.62, 0.46, 0.025]} />
       </mesh>
@@ -815,31 +983,417 @@ useGLTF.preload('/models/concrete_pump_truck.glb');
 useGLTF.preload('/models/mobile_crane.glb');
 
 /**
- * Norwegian EUR-Pallet stacked with Mineral Wool Insulation Bales / Building Supplies (Steps 8–12)
+ * Temporary Wooden Site Entrance Gangway Ramp ("Byggeplass-landgang", Steps 4–15)
+ * Connects the 1st-floor doorway threshold [-1.2, 0.0, 3.98] cleanly down to the outdoor gravel yard [-1.2, -0.89, 5.58]
+ * so workers walk smoothly up and down on real planks with anti-slip cleats!
  */
-const MaterialSupplyPallet: React.FC<{ position: [number, number, number] }> = ({ position }) => (
-  <group position={position} rotation={[0, 0.2, 0]}>
-    {/* Wooden EUR-pallet base */}
-    <mesh position={[0, 0.07, 0]} material={PROP_MATS.woodB} castShadow receiveShadow>
-      <boxGeometry args={[1.2, 0.14, 0.85]} />
-    </mesh>
-    {/* Stacked shrink-wrapped yellow mineral wool bales */}
-    {[0.32, 0.68].map((by, bi) => (
-      <React.Fragment key={`bale-${bi}`}>
-        <mesh position={[-0.28, by, 0]} material={PROP_MATS.insulationWrap} castShadow>
-          <boxGeometry args={[0.52, 0.32, 0.76]} />
-        </mesh>
-        <mesh position={[0.28, by, 0]} material={PROP_MATS.insulationWrap} castShadow>
-          <boxGeometry args={[0.52, 0.32, 0.76]} />
-        </mesh>
-      </React.Fragment>
+const RAMP_CLEAT_OFFSETS = [-0.68, -0.34, 0, 0.34, 0.68];
+const TemporarySiteEntranceRamp: React.FC = React.memo(() => (
+  <group name="temporary-site-entrance-ramp" position={[-1.2, -0.445, 4.78]} rotation={[0.507, 0, 0]}>
+    {/* 5 Heavy 48×223 Spruce Gangway Planks (1.18 m wide two-way HMS site gangway so oncoming workers pass comfortably!) */}
+    {[-0.47, -0.235, 0, 0.235, 0.47].map((px, i) => (
+      <mesh key={`rp-${i}`} position={[px, 0, 0]} material={i % 2 === 1 ? PROP_MATS.woodB : PROP_MATS.woodA} castShadow receiveShadow>
+        <boxGeometry args={[0.225, 0.048, 1.86]} />
+      </mesh>
     ))}
-    {/* Blue protective tarpaulin cap strapped on top */}
-    <mesh position={[0, 0.86, 0]} material={PROP_MATS.blue} castShadow>
-      <boxGeometry args={[1.14, 0.04, 0.82]} />
+    {/* Transverse Anti-Slip Foot Cleats (Trinnlekter) + Underside Cross-Batten */}
+    {RAMP_CLEAT_OFFSETS.map((cz, ci) => (
+      <mesh key={`rc-${ci}`} position={[0, 0.032, cz]} material={PROP_MATS.woodB} castShadow>
+        <boxGeometry args={[1.16, 0.022, 0.042]} />
+      </mesh>
+    ))}
+    <mesh position={[0, -0.045, 0]} material={PROP_MATS.woodB}>
+      <boxGeometry args={[1.18, 0.048, 0.095]} />
     </mesh>
   </group>
-);
+));
+
+const DEPOT_MATS = {
+  epsWhite: new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.9 }),
+  concreteGrey: new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.86 }),
+  impregnatedGreen: new THREE.MeshStandardMaterial({ color: '#849b69', roughness: 0.8 }),
+  oakWarm: new THREE.MeshStandardMaterial({ color: '#c48f52', roughness: 0.48 }),
+  guxDark: new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.84 }),
+  wetroomGreen: new THREE.MeshStandardMaterial({ color: '#86efac', roughness: 0.82 }),
+  birchBark: new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.82 }),
+  strapBlack: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, roughness: 0.08 }),
+};
+
+const DEPOT_GEOMS = {
+  eurPalletTop: new THREE.BoxGeometry(1.24, 0.035, 0.88),
+  eurPalletBlock: new THREE.BoxGeometry(1.24, 0.095, 0.14),
+  dunnageSkid: new THREE.BoxGeometry(0.09, 0.09, 0.84),
+  longTimber: new THREE.BoxGeometry(2.35, 0.052, 0.18),
+  medBatten: new THREE.BoxGeometry(2.1, 0.038, 0.06),
+  sheetWide: new THREE.BoxGeometry(1.22, 0.042, 0.82),
+  epsPack: new THREE.BoxGeometry(1.18, 0.22, 0.78),
+  lElemVert: new THREE.BoxGeometry(1.12, 0.22, 0.09),
+  lElemBase: new THREE.BoxGeometry(1.12, 0.075, 0.28),
+  tilePack: new THREE.BoxGeometry(0.52, 0.2, 0.38),
+  rollCyl: new THREE.CylinderGeometry(0.11, 0.11, 1.08, 14),
+  pipeLong: new THREE.CylinderGeometry(0.052, 0.052, 2.2, 12),
+  birchLog: new THREE.CylinderGeometry(0.055, 0.06, 0.48, 8),
+};
+
+const EurPalletBase: React.FC = React.memo(() => (
+  <group>
+    <mesh position={[0, 0.115, 0]} geometry={DEPOT_GEOMS.eurPalletTop} material={PROP_MATS.woodB} castShadow receiveShadow />
+    {[-0.36, 0, 0.36].map((bz, bi) => (
+      <mesh key={bi} position={[0, 0.048, bz]} geometry={DEPOT_GEOMS.eurPalletBlock} material={PROP_MATS.woodA} castShadow />
+    ))}
+  </group>
+));
+
+const DunnageSkidsBase: React.FC<{ spanX?: number }> = React.memo(({ spanX = 0.88 }) => (
+  <group>
+    {[-spanX, 0, spanX].map((sx, si) => (
+      <mesh key={si} position={[sx, 0.045, 0]} geometry={DEPOT_GEOMS.dunnageSkid} material={PROP_MATS.woodB} castShadow receiveShadow />
+    ))}
+  </group>
+));
+
+/**
+ * Renders one neatly stacked, unloaded 3D building-material pile in the outdoor yard (or craned deck pallet),
+ * progressively depleting its upper tiers as `liveBuildSync.stepProgress` advances from 0% -> 100%!
+ */
+const UnloadedMaterialPile: React.FC<{ depot: MaterialDepotSpec }> = ({ depot }) => {
+  const rootGroupRef = useRef<THREE.Group | null>(null);
+  const hoistSlingsRef = useRef<THREE.Group | null>(null);
+  const tier0Ref = useRef<THREE.Group | null>(null);
+  const tier1Ref = useRef<THREE.Group | null>(null);
+  const tier2Ref = useRef<THREE.Group | null>(null);
+  const lastPRef = useRef(-1);
+
+  useFrame(() => {
+    const p = liveBuildSync.stepProgress;
+    if (p === lastPRef.current) return;
+    lastPRef.current = p;
+
+    const minP = depot.minProgress ?? 0;
+    if (rootGroupRef.current) {
+      if (minP > 0 && p < minP) {
+        // NEVER float an elevated 2nd-floor pallet in mid-air before its supporting floor joists exist!
+        rootGroupRef.current.visible = false;
+        return;
+      }
+      rootGroupRef.current.visible = true;
+
+      if (minP > 0) {
+        // Smooth crane-hoisted landing onto completed floor joists [minP .. minP + 0.02], sitting flush on joists (Y=2.772)
+        // until underlying subfloor panels finish (p -> 0.90 => Y=2.80)
+        const landRaw = THREE.MathUtils.clamp((p - minP) / 0.02, 0, 1);
+        const landEase = 1 - Math.pow(1 - landRaw, 3);
+        const subfloorSeat = THREE.MathUtils.clamp((p - 0.86) / 0.06, 0, 1);
+        const restedY = depot.pos[1] - 0.028 * (1 - subfloorSeat);
+        rootGroupRef.current.position.y = restedY + (1 - landEase) * 0.45;
+        if (hoistSlingsRef.current) {
+          hoistSlingsRef.current.visible = landRaw < 0.98;
+        }
+      }
+    }
+
+    const activeP = minP > 0 ? THREE.MathUtils.clamp((p - (minP + 0.02)) / Math.max(0.05, 1 - (minP + 0.02)), 0, 1) : p;
+
+    // Top tier consumed over 0..38%, middle tier over 38..74%, bottom tier over 74..100% (keeping realistic site surplus >= 0.25)
+    if (tier2Ref.current) {
+      const f2 = THREE.MathUtils.clamp(1 - activeP / 0.38, 0, 1);
+      tier2Ref.current.visible = f2 > 0.04;
+      tier2Ref.current.scale.y = Math.max(0.1, f2);
+    }
+    if (tier1Ref.current) {
+      const f1 = THREE.MathUtils.clamp(1 - Math.max(0, activeP - 0.36) / 0.38, 0, 1);
+      tier1Ref.current.visible = f1 > 0.04;
+      tier1Ref.current.scale.y = Math.max(0.1, f1);
+    }
+    if (tier0Ref.current) {
+      const f0 = THREE.MathUtils.clamp(1 - Math.max(0, activeP - 0.72) / 0.38, 0.28, 1);
+      tier0Ref.current.visible = true;
+      tier0Ref.current.scale.y = f0;
+    }
+  });
+
+  const renderTierContent = (kind: MaterialPileVisualKind, tierIdx: number) => {
+    switch (kind) {
+      case 'l_elements':
+        return (
+          <group>
+            {[-0.22, 0.22].map((zOff, i) => (
+              <group key={i} position={[0, 0, zOff]}>
+                <mesh position={[0, 0.11, -0.09]} geometry={DEPOT_GEOMS.lElemVert} material={DEPOT_MATS.concreteGrey} castShadow receiveShadow />
+                <mesh position={[0, 0.038, 0.04]} geometry={DEPOT_GEOMS.lElemBase} material={DEPOT_MATS.epsWhite} castShadow receiveShadow />
+              </group>
+            ))}
+          </group>
+        );
+      case 'eps_white':
+        return (
+          <group>
+            <mesh position={[0, 0.11, 0]} geometry={DEPOT_GEOMS.epsPack} material={DEPOT_MATS.epsWhite} castShadow receiveShadow />
+            {/* Blue/orange factory shrink-wrap pack stripe */}
+            <mesh position={[0, 0.11, 0]} material={tierIdx % 2 === 0 ? PROP_MATS.blue : PROP_MATS.orange}>
+              <boxGeometry args={[1.19, 0.045, 0.79]} />
+            </mesh>
+          </group>
+        );
+      case 'mineral_wool':
+        return (
+          <group>
+            {[-0.29, 0.29].map((bx, i) => (
+              <mesh key={i} position={[bx, 0.13, 0]} material={PROP_MATS.insulationWrap} castShadow receiveShadow>
+                <boxGeometry args={[0.54, 0.25, 0.78]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      case 'lumber_heavy':
+      case 'lumber_impregnated':
+      case 'lumber_cladding': {
+        const matA =
+          kind === 'lumber_impregnated'
+            ? DEPOT_MATS.impregnatedGreen
+            : kind === 'lumber_cladding'
+              ? PROP_MATS.woodB
+              : PROP_MATS.woodA;
+        const matB = kind === 'lumber_cladding' ? DEPOT_MATS.epsWhite : matA;
+        return (
+          <group>
+            {[-0.26, -0.08, 0.1, 0.28].map((zOff, i) => (
+              <mesh
+                key={i}
+                position={[0, 0.03, zOff]}
+                geometry={DEPOT_GEOMS.longTimber}
+                material={i === 3 ? matB : matA}
+                castShadow
+                receiveShadow
+              />
+            ))}
+          </group>
+        );
+      }
+      case 'lumber_battens':
+        return (
+          <group>
+            {[-0.27, -0.13, 0.01, 0.15, 0.29].map((zOff, i) => (
+              <mesh key={i} position={[0, 0.025, zOff]} geometry={DEPOT_GEOMS.medBatten} material={i % 2 === 0 ? PROP_MATS.woodA : PROP_MATS.woodB} castShadow />
+            ))}
+          </group>
+        );
+      case 'membranes_rolls':
+        return (
+          <group>
+            {[-0.24, 0.02, 0.26].map((zOff, i) => (
+              <mesh
+                key={i}
+                position={[0, 0.11, zOff]}
+                rotation={[0, 0, Math.PI / 2]}
+                geometry={DEPOT_GEOMS.rollCyl}
+                material={i === 0 ? PROP_MATS.blue : i === 1 ? PROP_MATS.darkSlate : DEPOT_MATS.epsWhite}
+                castShadow
+              />
+            ))}
+          </group>
+        );
+      case 'pipes_vvs':
+        return (
+          <group>
+            {[-0.24, 0, 0.24].map((zOff, i) => (
+              <mesh
+                key={i}
+                position={[0, 0.06, zOff]}
+                rotation={[0, 0, Math.PI / 2]}
+                geometry={DEPOT_GEOMS.pipeLong}
+                material={i === 0 ? PROP_MATS.orange : i === 1 ? PROP_MATS.red : PROP_MATS.blue}
+                castShadow
+              />
+            ))}
+          </group>
+        );
+      case 'rebar_mesh':
+        return (
+          <group>
+            {/* Welded K131 steel mesh sheet + Ø12 rebar bundle */}
+            <mesh position={[0, 0.02, -0.08]} material={PROP_MATS.steel} castShadow>
+              <boxGeometry args={[2.1, 0.022, 0.56]} />
+            </mesh>
+            {[-0.26, 0.28, 0.34].map((zOff, i) => (
+              <mesh key={i} position={[0, 0.03, zOff]} rotation={[0, 0, Math.PI / 2]} material={PROP_MATS.darkSlate} castShadow>
+                <cylinderGeometry args={[0.022, 0.022, 2.25, 8]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      case 'sheets_subfloor':
+      case 'sheets_gypsum':
+      case 'sheets_windbarrier': {
+        const sMat =
+          kind === 'sheets_subfloor'
+            ? PROP_MATS.woodB
+            : kind === 'sheets_windbarrier'
+              ? DEPOT_MATS.guxDark
+              : tierIdx === 1
+                ? DEPOT_MATS.wetroomGreen
+                : PROP_MATS.paper;
+        return (
+          <group>
+            <mesh position={[0, 0.025, 0]} geometry={DEPOT_GEOMS.sheetWide} material={sMat} castShadow receiveShadow />
+            <mesh position={[0, 0.072, 0]} geometry={DEPOT_GEOMS.sheetWide} material={sMat} castShadow receiveShadow />
+          </group>
+        );
+      }
+      case 'roof_tiles':
+        return (
+          <group>
+            {[-0.28, 0.28].map((tx, i) => (
+              <group key={i} position={[tx, 0.1, 0]}>
+                <mesh geometry={DEPOT_GEOMS.tilePack} material={PROP_MATS.darkSlate} castShadow receiveShadow />
+                <mesh material={PROP_MATS.white}>
+                  <boxGeometry args={[0.04, 0.205, 0.39]} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+      case 'windows_aframe':
+        return (
+          <group>
+            {tierIdx === 0 && (
+              <>
+                <mesh position={[0, 0.48, 0]} rotation={[0.14, 0, 0]} material={PROP_MATS.woodA} castShadow>
+                  <boxGeometry args={[1.1, 0.92, 0.08]} />
+                </mesh>
+                <mesh position={[0, 0.48, 0.11]} rotation={[-0.14, 0, 0]} material={PROP_MATS.deepSlate} castShadow>
+                  <boxGeometry args={[0.98, 0.86, 0.065]} />
+                </mesh>
+                <mesh position={[0, 0.48, 0.12]} rotation={[-0.14, 0, 0]} material={DEPOT_MATS.glass}>
+                  <boxGeometry args={[0.82, 0.7, 0.07]} />
+                </mesh>
+              </>
+            )}
+            {tierIdx > 0 && (
+              <mesh position={[0, 0.46, -0.14 - tierIdx * 0.08]} rotation={[0.14, 0, 0]} material={PROP_MATS.deepSlate} castShadow>
+                <boxGeometry args={[0.92, 0.82, 0.06]} />
+              </mesh>
+            )}
+          </group>
+        );
+      case 'parquet_trim':
+      case 'oak_joinery':
+        return (
+          <group>
+            {[-0.2, 0.2].map((zOff, i) => (
+              <mesh
+                key={i}
+                position={[0, 0.055, zOff]}
+                material={kind === 'oak_joinery' ? DEPOT_MATS.oakWarm : i === 0 ? DEPOT_MATS.oakWarm : DEPOT_MATS.epsWhite}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[1.38, 0.095, 0.32]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      case 'ceramic_tiles':
+      case 'hardware_crates':
+        return (
+          <group>
+            {[-0.3, 0.3].map((bx, i) => (
+              <mesh
+                key={i}
+                position={[bx, 0.11, 0]}
+                material={kind === 'ceramic_tiles' ? (i === 0 ? PROP_MATS.paper : PROP_MATS.blue) : PROP_MATS.midSlate}
+                castShadow
+              >
+                <boxGeometry args={[0.48, 0.21, 0.62]} />
+              </mesh>
+            ))}
+          </group>
+        );
+      case 'firewood_birch':
+        return (
+          <group>
+            {[-0.34, -0.17, 0, 0.17, 0.34].map((lx, i) => (
+              <mesh
+                key={i}
+                position={[lx, 0.06, 0]}
+                rotation={[Math.PI / 2, 0, 0]}
+                geometry={DEPOT_GEOMS.birchLog}
+                material={i % 2 === 0 ? DEPOT_MATS.birchBark : PROP_MATS.woodA}
+                castShadow
+              />
+            ))}
+          </group>
+        );
+    }
+  };
+
+  const usesLongSkids =
+    depot.visual === 'lumber_heavy' ||
+    depot.visual === 'lumber_impregnated' ||
+    depot.visual === 'lumber_battens' ||
+    depot.visual === 'lumber_cladding' ||
+    depot.visual === 'pipes_vvs' ||
+    depot.visual === 'rebar_mesh';
+
+  const baseH = usesLongSkids ? 0.09 : 0.132;
+  const tierH =
+    depot.visual === 'eps_white' || depot.visual === 'l_elements'
+      ? 0.225
+      : depot.visual === 'mineral_wool'
+        ? 0.255
+        : depot.visual === 'roof_tiles' || depot.visual === 'ceramic_tiles' || depot.visual === 'hardware_crates'
+          ? 0.21
+          : depot.visual === 'membranes_rolls'
+            ? 0.21
+            : depot.visual === 'windows_aframe'
+              ? 0.02
+              : 0.11;
+
+  const isCompactDeckPack = depot.zone === 'scaff';
+
+  return (
+    <group
+      ref={rootGroupRef}
+      name={`material-depot-${depot.id}`}
+      position={depot.pos}
+      rotation={[0, depot.rotY ?? 0, 0]}
+      scale={isCompactDeckPack ? [0.68, 0.72, 0.68] : [1, 1, 1]}
+      visible={(depot.minProgress ?? 0) <= 0}
+    >
+      {depot.minProgress && depot.minProgress > 0 && (
+        <group ref={hoistSlingsRef} visible={false}>
+          {[-0.42, 0.42].map((sx, si) => (
+            <mesh key={si} position={[sx, 1.35, 0]} material={PROP_MATS.slingPurple}>
+              <cylinderGeometry args={[0.016, 0.016, 2.5, 8]} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {usesLongSkids ? <DunnageSkidsBase /> : <EurPalletBase />}
+      <group ref={tier0Ref} position={[0, baseH, 0]}>
+        {renderTierContent(depot.visual, 0)}
+      </group>
+      <group ref={tier1Ref} position={[0, baseH + tierH, 0]}>
+        {renderTierContent(depot.visual, 1)}
+      </group>
+      <group ref={tier2Ref} position={[0, baseH + tierH * 2, 0]}>
+        {renderTierContent(depot.visual, 2)}
+      </group>
+    </group>
+  );
+};
+
+const SiteMaterialYard: React.FC<{ step: number }> = React.memo(({ step }) => {
+  const depots = useMemo(() => getStepMaterialDepots(step), [step]);
+  return (
+    <group name="site-material-yard">
+      {depots.map((d) => (
+        <UnloadedMaterialPile key={d.id} depot={d} />
+      ))}
+    </group>
+  );
+});
 
 export const HouseSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }) => (
   <group name="house-site-props">
@@ -869,10 +1423,11 @@ export const HouseSiteProps3D: React.FC<{ step: number }> = React.memo(({ step }
       </>
     )}
     {step === 8 && <CraneTrussHoist />}
+    {/*Organized Unloaded Material Storage Yard ("Materialplass") for ALL 16 steps + Temporary Wooden Entrance Ramp (Steps 4–15) */}
+    <SiteMaterialYard step={step} />
+    {step >= 2 && step <= 15 && <TemporarySiteEntranceRamp />}
     {/* Steps 9–11: Full Aluminum HMS Facade Scaffolding! */}
     {step >= 9 && step <= 11 && <FacadeScaffolding />}
-    {/* Steps 8–12: EUR-Pallet with Shrink-Wrapped Mineral Wool & Supplies beside Gravel Pad */}
-    {step >= 8 && step <= 12 && <MaterialSupplyPallet position={[6.55, -0.89, 4.15]} />}
     {/* Steps 12–15: Interior / Wetroom Buckets & Tools grounded flush on gravel pad */}
     {step >= 12 && step <= 15 && <TilerBuckets position={[6.05, -0.89, 2.95]} />}
   </group>

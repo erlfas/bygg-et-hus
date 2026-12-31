@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Html, Line } from '@react-three/drei';
 import { MacroDetailId } from '../../types/tek17';
 import { createHouseMaterials, disposeHouseMaterials } from './materials';
+import { applyWorldProceduralNoise } from './proceduralNoise';
 
 // Shared GPU geometries & callout material for Macro 1:1 exploded scenes (eliminates ~80 duplicate allocations!)
 const SHARED_MACRO_GEOMS = {
@@ -66,24 +67,30 @@ export const MacroDetailScene: React.FC<Props> = ({
       mTex.needsUpdate = true;
       bank.cladding.map = mTex;
     }
-    if (bank.cladding.bumpMap) {
-      // Clone shared cached procedural bumpMap so Macro 1:1 repeat NEVER mutates the 3D House texture bank!
-      // disposeHouseMaterials() automatically disposes clones not present in sharedProceduralSet.
-      const mBump = bank.cladding.bumpMap.clone();
-      mBump.repeat.set(1.5, 1.5);
-      mBump.needsUpdate = true;
-      bank.cladding.bumpMap = mBump;
+    if (bank.cladding.normalMap) {
+      // Clone shared cached tangent-space normalMap so Macro 1:1 repeat NEVER mutates the 3D House texture bank!
+      // disposeHouseMaterials() automatically disposes clones not present in photoTextureCache.
+      const mNorm = bank.cladding.normalMap.clone();
+      mNorm.repeat.set(1.5, 1.5);
+      mNorm.needsUpdate = true;
+      bank.cladding.normalMap = mNorm;
     }
     return bank;
   }, []);
   const concreteCutawayMat = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        map: mats.concrete.map,
-        roughness: 0.85,
-        transparent: true,
-        opacity: 0.78,
-      }),
+      applyWorldProceduralNoise(
+        new THREE.MeshStandardMaterial({
+          map: mats.concrete.map,
+          normalMap: mats.concrete.normalMap,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: mats.concrete.roughnessMap,
+          roughness: 0.88,
+          transparent: true,
+          opacity: 0.78,
+        }),
+        { scale: 1.15, albedoAmp: 0.11, roughnessAmp: 0.12, microBumpAmp: 0.05, seed: 31.7 }
+      ),
     [mats]
   );
   // True geometrically sloped 1:50 conical/bowl screed, conforming membrane & sloped tiles for Macro #4 (BVN 41.201)

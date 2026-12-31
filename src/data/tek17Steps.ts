@@ -442,8 +442,8 @@ export const TEK17_STEPS: BuildStep[] = [
       { id: 's1-3', text: 'Drensrør Ø110 mm kontrollert med laser for kontinuerlig fall ≥ 1:100 bort fra bygget', critical: true },
       { id: 's1-4', text: 'Pukk 16–22 mm komprimert lagvis og avrettet til riktig høyde' },
     ],
-    cameraPos: [10.5, 6.2, 10.2],
-    cameraTarget: [0, -0.3, 0],
+    cameraPos: [11.4, 6.8, 11.6],
+    cameraTarget: [0.1, -0.35, 1.1],
     hotspots: [
       {
         id: 'hs-1-drain',
@@ -528,8 +528,8 @@ export const TEK17_STEPS: BuildStep[] = [
       { id: 's2-3', text: 'Radonbrønn montert nede i pukklaget med Ø110 mm rør ført opp i teknisk rom', critical: true },
       { id: 's2-4', text: 'Alle skjøter og rørgjennomføringer i radonsperren er forseglet med godkjent tape/mansjett', critical: true },
     ],
-    cameraPos: [9.2, 5.4, 8.8],
-    cameraTarget: [0, -0.1, 0],
+    cameraPos: [11.2, 6.6, 11.4],
+    cameraTarget: [0.2, -0.25, 1.25],
     recommendedMacro: 'bolt_joint',
     hotspots: [
       {

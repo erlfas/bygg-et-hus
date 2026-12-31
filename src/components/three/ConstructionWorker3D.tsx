@@ -9,6 +9,7 @@ import {
 } from '../../data/workerAssignments';
 import {
   CustomWorkerManifest,
+  GlbCarryAnimMode,
   GlbWorkerModel,
   loadCustomWorkerManifest,
   resolveCustomModelUrl,
@@ -16,40 +17,59 @@ import {
 import { liveBuildSync } from './constructionSync';
 import { HOUSE_STEP_MICRO_PHASES } from '../../data/stepMicroPhases';
 import {
+  CARRY_PHYSICS,
+  EMPTY_STRIDE_LEN_M,
+  EMPTY_WALK_SPEED_MPS,
+  PICKUP_HOIST_DURATION_SEC,
+  getTrestleBaseY,
+  resolveDepotPickupPos,
+  resolveDepotStackTargetPos,
+  shouldReuseCarriedPack,
+} from '../../data/materialDepots';
+import {
+  CarryTransferKinematicsState,
+  CarryTransferPhase,
+  createNeutralCarryTransferState,
+  evaluateCarryTransferKinematics,
+} from './carryBiomechanics';
+import { getSegmentRealDurationSec } from './stepPacingEngine';
+import {
   CarriedMaterialType,
   DynamicWorkerPose,
   getHouseWorkerBuildTrack,
 } from '../../data/workerBuildTracks';
 import {
+  advanceAndResolveWorkerCollisions,
   clampOutOfWalls,
+  computePolylineLength3D,
   computeWallSafePath,
-  getActiveObstacles2D,
   samplePolyline3D,
-  segmentIntersectsBox,
+  WorkerCollisionBody,
 } from './workerNavigation';
+import { SSS_PRESETS, applySubsurfaceScattering } from './subsurfaceScattering';
 
 // Shared module-level materials for carried 3D props & tools (zero material recompiles on tool/carry switch!)
 const CARRY_MATS = {
-  timber: new THREE.MeshStandardMaterial({ color: '#d8a665', roughness: 0.78 }),
-  beam: new THREE.MeshStandardMaterial({ color: '#c99552', roughness: 0.76 }),
-  batten: new THREE.MeshStandardMaterial({ color: '#dfb072', roughness: 0.76 }),
+  timber: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#d8a665', roughness: 0.78 }), SSS_PRESETS.softwoodTimber),
+  beam: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#c99552', roughness: 0.76 }), SSS_PRESETS.softwoodTimber),
+  batten: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#dfb072', roughness: 0.76 }), SSS_PRESETS.softwoodTimber),
   metal: new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.25 }),
   bolt: new THREE.MeshStandardMaterial({ color: '#eef2f6', metalness: 0.94, roughness: 0.18 }),
-  pipe: new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35 }),
+  pipe: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35 }), SSS_PRESETS.pexPipe),
   rebar: new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.85, roughness: 0.32 }),
-  insulation: new THREE.MeshStandardMaterial({ color: '#e5be43', roughness: 0.95 }),
+  insulation: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#e5be43', roughness: 0.95 }), SSS_PRESETS.mineralWool),
   board: new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.78 }),
-  oak: new THREE.MeshStandardMaterial({ color: '#c29156', roughness: 0.5 }),
+  oak: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#c29156', roughness: 0.5 }), SSS_PRESETS.softwoodTimber),
   frame: new THREE.MeshStandardMaterial({ color: '#1e2530', roughness: 0.35, metalness: 0.4 }),
   glass: new THREE.MeshPhysicalMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, roughness: 0.08 }),
-  tile: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.32 }),
+  tile: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.32 }), SSS_PRESETS.porcelainGlaze),
   concreteBlock: new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.88 }),
-  eps: new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.92 }),
+  eps: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.92 }), SSS_PRESETS.epsFoam),
   roofTile: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55 }),
-  cladding: new THREE.MeshStandardMaterial({ color: '#c88e52', roughness: 0.78 }),
+  cladding: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#c88e52', roughness: 0.78 }), SSS_PRESETS.softwoodTimber),
   gypsum: new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.88 }),
-  membrane: new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.42 }),
-  parquet: new THREE.MeshStandardMaterial({ color: '#c89658', roughness: 0.45 }),
+  membrane: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.42 }), SSS_PRESETS.polymerMembrane),
+  parquet: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: '#c89658', roughness: 0.45 }), SSS_PRESETS.softwoodTimber),
   screwBox: new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.65 }),
 };
 
@@ -92,37 +112,40 @@ const SHARED_CONTACT_RING_GEOM = new THREE.RingGeometry(0.065, 0.115, 24);
 const SHARED_PLUMBOB_GEOM = new THREE.OctahedronGeometry(1, 0);
 
 /**
- * Real 3D construction material visibly carried in BOTH hands while the worker walks to the next piece!
+ * Canonical origin-centered 3D construction material prop (elongated items aligned along local Z)
+ * positioned & rotated in worker-root space at 60 FPS by `evaluateCarryTransferKinematics`.
  */
 const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) => {
   switch (type) {
     case 'timber':
       return (
-        <group position={[0, 0.14, 0.28]} rotation={[0.18, 0, 0.25]}>
-          <mesh material={CARRY_MATS.timber} castShadow>
-            <boxGeometry args={[0.055, 1.35, 0.14]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.timber} castShadow>
+          <boxGeometry args={[0.052, 0.128, 1.44]} />
+        </mesh>
       );
     case 'beam':
       return (
-        <group position={[0, 0.16, 0.26]} rotation={[0.08, 0.12, Math.PI / 2 - 0.18]}>
-          <mesh material={CARRY_MATS.beam} castShadow>
-            <boxGeometry args={[0.07, 1.65, 0.16]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.beam} castShadow>
+          <boxGeometry args={[0.068, 0.165, 1.68]} />
+        </mesh>
       );
     case 'batten':
       return (
-        <group position={[0, 0.14, 0.26]} rotation={[0.12, 0.1, Math.PI / 2 - 0.14]}>
-          <mesh material={CARRY_MATS.batten} castShadow>
-            <boxGeometry args={[0.036, 1.35, 0.048]} />
+        <group>
+          <mesh position={[-0.02, -0.012, 0]} material={CARRY_MATS.batten} castShadow>
+            <boxGeometry args={[0.032, 0.044, 1.38]} />
+          </mesh>
+          <mesh position={[0.016, -0.008, 0]} material={CARRY_MATS.timber} castShadow>
+            <boxGeometry args={[0.032, 0.044, 1.38]} />
+          </mesh>
+          <mesh position={[0, 0.018, 0]} material={CARRY_MATS.batten} castShadow>
+            <boxGeometry args={[0.032, 0.044, 1.38]} />
           </mesh>
         </group>
       );
     case 'bolt':
       return (
-        <group position={[0.12, 0.12, 0.26]}>
+        <group>
           <mesh material={CARRY_MATS.metal} castShadow>
             <boxGeometry args={[0.14, 0.08, 0.12]} />
           </mesh>
@@ -133,47 +156,42 @@ const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) 
       );
     case 'pipe':
       return (
-        <group position={[0, 0.16, 0.26]} rotation={[0, 0, Math.PI / 2 - 0.12]}>
-          <mesh material={CARRY_MATS.pipe} castShadow>
-            <cylinderGeometry args={[0.028, 0.028, 1.35, 10]} />
-          </mesh>
-        </group>
+        <mesh rotation={[Math.PI / 2, 0, 0]} material={CARRY_MATS.pipe} castShadow>
+          <cylinderGeometry args={[0.028, 0.028, 1.35, 10]} />
+        </mesh>
       );
     case 'rebar':
       return (
-        <group position={[0, 0.16, 0.26]} rotation={[0, 0, Math.PI / 2 - 0.1]}>
-          <mesh material={CARRY_MATS.rebar} castShadow>
-            <cylinderGeometry args={[0.014, 0.014, 1.5, 8]} />
+        <group>
+          <mesh position={[-0.012, 0, 0]} rotation={[Math.PI / 2, 0, 0]} material={CARRY_MATS.rebar} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 1.48, 8]} />
+          </mesh>
+          <mesh position={[0.012, 0, 0]} rotation={[Math.PI / 2, 0, 0]} material={CARRY_MATS.rebar} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 1.48, 8]} />
           </mesh>
         </group>
       );
     case 'insulation':
       return (
-        <group position={[0, 0.18, 0.3]}>
-          <mesh material={CARRY_MATS.insulation} castShadow>
-            <boxGeometry args={[0.56, 0.42, 0.18]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.insulation} castShadow>
+          <boxGeometry args={[0.56, 0.42, 0.18]} />
+        </mesh>
       );
     case 'board':
       return (
-        <group position={[0, 0.18, 0.3]}>
-          <mesh material={CARRY_MATS.board} castShadow>
-            <boxGeometry args={[0.64, 0.46, 0.03]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.board} castShadow>
+          <boxGeometry args={[0.64, 0.46, 0.03]} />
+        </mesh>
       );
     case 'tread':
       return (
-        <group position={[0, 0.14, 0.28]}>
-          <mesh material={CARRY_MATS.oak} castShadow>
-            <boxGeometry args={[0.68, 0.042, 0.24]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.oak} castShadow>
+          <boxGeometry args={[0.68, 0.042, 0.24]} />
+        </mesh>
       );
     case 'window':
       return (
-        <group position={[0, 0.24, 0.32]}>
+        <group>
           <mesh material={CARRY_MATS.frame} castShadow>
             <boxGeometry args={[0.62, 0.56, 0.07]} />
           </mesh>
@@ -184,15 +202,13 @@ const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) 
       );
     case 'tile':
       return (
-        <group position={[0, 0.14, 0.28]}>
-          <mesh material={CARRY_MATS.tile} castShadow>
-            <boxGeometry args={[0.4, 0.025, 0.4]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.tile} castShadow>
+          <boxGeometry args={[0.4, 0.025, 0.4]} />
+        </mesh>
       );
     case 'block':
       return (
-        <group position={[0, 0.18, 0.32]}>
+        <group>
           <mesh position={[0, 0, 0.03]} material={CARRY_MATS.concreteBlock} castShadow>
             <boxGeometry args={[0.52, 0.32, 0.1]} />
           </mesh>
@@ -203,47 +219,56 @@ const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) 
       );
     case 'roofTile':
       return (
-        <group position={[0, 0.14, 0.28]}>
-          <mesh material={CARRY_MATS.roofTile} castShadow>
-            <boxGeometry args={[0.36, 0.04, 0.42]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.roofTile} castShadow>
+          <boxGeometry args={[0.36, 0.04, 0.42]} />
+        </mesh>
       );
     case 'cladding':
       return (
-        <group position={[0, 0.14, 0.28]} rotation={[0.14, 0, 0.18]}>
-          <mesh material={CARRY_MATS.cladding} castShadow>
-            <boxGeometry args={[0.14, 1.35, 0.024]} />
+        <group>
+          <mesh position={[0, -0.011, 0]} material={CARRY_MATS.cladding} castShadow>
+            <boxGeometry args={[0.135, 0.022, 1.42]} />
+          </mesh>
+          <mesh position={[0, 0.011, 0]} material={CARRY_MATS.cladding} castShadow>
+            <boxGeometry args={[0.135, 0.022, 1.42]} />
           </mesh>
         </group>
       );
     case 'gypsum':
       return (
-        <group position={[0, 0.18, 0.3]}>
-          <mesh material={CARRY_MATS.gypsum} castShadow>
-            <boxGeometry args={[0.68, 0.52, 0.018]} />
-          </mesh>
-        </group>
+        <mesh material={CARRY_MATS.gypsum} castShadow>
+          <boxGeometry args={[0.68, 0.52, 0.018]} />
+        </mesh>
       );
     case 'membrane':
       return (
-        <group position={[0, 0.16, 0.28]} rotation={[0, 0, Math.PI / 2 - 0.12]}>
-          <mesh material={CARRY_MATS.membrane} castShadow>
-            <cylinderGeometry args={[0.08, 0.08, 0.85, 14]} />
-          </mesh>
-        </group>
+        <mesh rotation={[Math.PI / 2, 0, 0]} material={CARRY_MATS.membrane} castShadow>
+          <cylinderGeometry args={[0.078, 0.078, 0.9, 14]} />
+        </mesh>
       );
     case 'parquet':
       return (
-        <group position={[0, 0.14, 0.28]} rotation={[0.1, 0.2, 0]}>
-          <mesh material={CARRY_MATS.parquet} castShadow>
-            <boxGeometry args={[0.18, 0.022, 1.15]} />
+        <group>
+          <mesh position={[0, -0.017, 0]} material={CARRY_MATS.parquet} castShadow>
+            <boxGeometry args={[0.145, 0.015, 1.16]} />
+          </mesh>
+          <mesh position={[0, 0, 0]} material={CARRY_MATS.oak} castShadow>
+            <boxGeometry args={[0.145, 0.015, 1.16]} />
+          </mesh>
+          <mesh position={[0, 0.017, 0]} material={CARRY_MATS.parquet} castShadow>
+            <boxGeometry args={[0.145, 0.015, 1.16]} />
           </mesh>
         </group>
       );
+    case 'eps':
+      return (
+        <mesh material={CARRY_MATS.eps} castShadow>
+          <boxGeometry args={[0.76, 0.56, 0.1]} />
+        </mesh>
+      );
     case 'screw':
       return (
-        <group position={[0.12, 0.12, 0.26]}>
+        <group>
           <mesh material={CARRY_MATS.screwBox} castShadow>
             <boxGeometry args={[0.12, 0.07, 0.1]} />
           </mesh>
@@ -260,32 +285,30 @@ const CarriedMaterialProp: React.FC<{ type: CarriedMaterialType }> = ({ type }) 
   }
 };
 
+function getGlbCarryAnimMode(carry: CarriedMaterialType): GlbCarryAnimMode {
+  if (carry === 'none') return 'none';
+  const prof = CARRY_PHYSICS[carry];
+  if (prof.shoulderCarry) return 'shoulder';
+  if (prof.loadClass === 'heavy') return 'heavy';
+  if (prof.loadClass === 'medium') return 'medium';
+  if (prof.oneHanded) return 'light_onehand';
+  return 'light_bulk';
+}
+
 /**
- * Returns a realistic material staging/stack/pallet pickup position on the same floor/elevation as `standPos`.
+ * Gentle 8% trapezoid ramp-in/out progression (peak derivative = 1.09 instead of smoothstep's 1.50!)
+ * so workers walk at a steady, natural human pace without surging in the middle of the path.
  */
-function getMaterialPickupPos(
-  step: number,
-  _carry: CarriedMaterialType,
-  standPos: [number, number, number]
-): [number, number, number] {
-  const [sx, sy, sz] = standPos;
-  if (sy > 3.6) {
-    // Roof / scaffolding: local staging bundle on the same deck/elevation
-    return [THREE.MathUtils.clamp(sx - 1.2, -4.6, 4.6), sy, sz];
+function steadyWalkEase(u: number): number {
+  const x = Math.max(0, Math.min(1, u));
+  const r = 0.08;
+  const vMax = 1 / (1 - r);
+  if (x < r) return 0.5 * (vMax / r) * x * x;
+  if (x > 1 - r) {
+    const d = 1 - x;
+    return 1 - 0.5 * (vMax / r) * d * d;
   }
-  if (sy > 2.2) {
-    // 2nd floor: central material stack
-    return [THREE.MathUtils.clamp(-0.4, -3.6, 3.6), sy, THREE.MathUtils.clamp(1.2, -2.4, 2.4)];
-  }
-  // Ground / 1st floor (sy <= 2.2)
-  if (step >= 12) {
-    // Indoor finishing: indoor staging stack so workers don't walk through closed exterior walls
-    return [0.6, sy, 2.2];
-  }
-  if (sx < 0) {
-    return [-5.6, Math.max(-0.45, sy), 4.7];
-  }
-  return [5.4, Math.max(-0.45, sy), 4.7];
+  return 0.5 * vMax * r + vMax * (x - r);
 }
 
 /**
@@ -509,6 +532,34 @@ interface WorkerProps {
 
 const FEMALE_NAMES = new Set(['Maja', 'Ingrid', 'Kari']);
 
+// Subtle soft radial boot-sole contact ambient-occlusion texture (keeps workers grounded even inside roof/wall shade!)
+const BOOT_AO_GEOM = new THREE.PlaneGeometry(0.64, 0.64);
+const BOOT_AO_MAT = (() => {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) * 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x - half) / half, (y - half) / half);
+      const a = r >= 1 ? 0 : Math.round(Math.pow(1 - r * r, 2.2) * 84);
+      const idx = (y * size + x) * 4;
+      data[idx] = 6;
+      data[idx + 1] = 10;
+      data[idx + 2] = 18;
+      data[idx + 3] = a;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+})();
+
 // Zero-GC pre-allocated scratch vectors reused across 60 FPS useFrame loops!
 const _vPrev = new THREE.Vector3();
 const _vNext = new THREE.Vector3();
@@ -516,9 +567,8 @@ const _vTarget = new THREE.Vector3();
 const _vGoal = new THREE.Vector3();
 const _vDelta = new THREE.Vector3();
 
-// Global live worker registry so NO two workers can EVER clip or walk through each other in ANY step!
-const LIVE_WORKER_POSITIONS = new Map<string, THREE.Vector3>();
-const WORKER_MIN_SEPARATION = 0.78; // 78 cm shoulder-to-shoulder personal space
+// Global live coupled collision bodies so NO two workers EVER walk through each other or any wall!
+const LIVE_WORKER_BODIES = new Map<string, WorkerCollisionBody>();
 
 export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   assignment,
@@ -554,6 +604,10 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   const contactRingRef = useRef<THREE.Mesh | null>(null);
   const trestleRef = useRef<THREE.Group | null>(null);
   const contactLocalRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const walkCadenceRef = useRef<number>(1);
+  const crouchRef = useRef<number>(0);
+  const carryTransferRef = useRef<CarryTransferKinematicsState>(createNeutralCarryTransferState());
+  const proceduralCarryHolderRef = useRef<THREE.Group | null>(null);
 
   const houseTrack = useMemo(
     () => (typeof houseStep === 'number' ? getHouseWorkerBuildTrack(houseStep, indexOffset) : []),
@@ -569,19 +623,59 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
     pos: new THREE.Vector3(
       ...(houseTrack[0]?.standPos ?? assignment.waypoints[0] ?? [0, 0, 0])
     ),
+    prevFramePos: new THREE.Vector3(
+      ...(houseTrack[0]?.standPos ?? assignment.waypoints[0] ?? [0, 0, 0])
+    ),
+    gaitPhase: indexOffset * 1.4,
     yaw: 0,
     lastProgressUi: 0,
     popTimer: 0,
   });
 
   const workerRegistryKey = `${assignment.id}-${indexOffset}`;
-  useEffect(() => {
-    const pos = wpState.current.pos.clone();
-    LIVE_WORKER_POSITIONS.set(workerRegistryKey, pos);
-    return () => {
-      LIVE_WORKER_POSITIONS.delete(workerRegistryKey);
+  const collisionBodyRef = useRef<WorkerCollisionBody | null>(null);
+  if (!collisionBodyRef.current) {
+    const initPos = new THREE.Vector3(
+      ...(houseTrack[0]?.standPos ?? assignment.waypoints[0] ?? [0, 0, 0])
+    );
+    clampOutOfWalls(initPos, houseStep ?? 0);
+    collisionBodyRef.current = {
+      key: workerRegistryKey,
+      indexOffset,
+      step: houseStep ?? 0,
+      desiredPos: initPos.clone(),
+      pos: initPos.clone(),
+      prevSafePos: initPos.clone(),
+      fwdX: 0,
+      fwdZ: 1,
+      dodgeX: 0,
+      dodgeZ: 0,
+      isWalking: false,
+      onSyncVisualPos: (resolved) => {
+        wpState.current.pos.copy(resolved);
+        if (rootRef.current) {
+          rootRef.current.position.copy(resolved);
+        }
+      },
     };
-  }, [workerRegistryKey]);
+  }
+
+  useEffect(() => {
+    const body = collisionBodyRef.current!;
+    body.key = workerRegistryKey;
+    body.indexOffset = indexOffset;
+    body.step = houseStep ?? 0;
+    body.onSyncVisualPos = (resolved) => {
+      wpState.current.pos.copy(resolved);
+      if (rootRef.current) {
+        rootRef.current.position.copy(resolved);
+      }
+    };
+    LIVE_WORKER_BODIES.set(workerRegistryKey, body);
+    return () => {
+      LIVE_WORKER_BODIES.delete(workerRegistryKey);
+    };
+  }, [workerRegistryKey, indexOffset, houseStep]);
 
   const [hudState, setHudState] = useState({
     taskIdx: 0,
@@ -611,6 +705,8 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       phase: 'work',
       timer: indexOffset * 0.5,
       pos: new THREE.Vector3(...start),
+      prevFramePos: new THREE.Vector3(...start),
+      gaitPhase: indexOffset * 1.4,
       yaw: 0,
       lastProgressUi: 0,
       popTimer: 0,
@@ -619,7 +715,18 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       liveBuildSync.installedCount = 0;
       liveBuildSync.activePieceProgress = 0;
     }
-    LIVE_WORKER_POSITIONS.get(workerRegistryKey)?.copy(wpState.current.pos);
+    const body = collisionBodyRef.current;
+    if (body) {
+      body.step = houseStep ?? 0;
+      body.desiredPos.copy(wpState.current.pos);
+      clampOutOfWalls(body.desiredPos, body.step);
+      body.pos.copy(body.desiredPos);
+      body.prevSafePos.copy(body.desiredPos);
+      body.dodgeX = 0;
+      body.dodgeZ = 0;
+      wpState.current.pos.copy(body.pos);
+      wpState.current.prevFramePos.copy(body.pos);
+    }
   }
 
   const workDuration = 2.6; // snappy, realistic Sims pacing per piece!
@@ -685,49 +792,96 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
 
       _vPrev.set(prevSeg.standPos[0], prevSeg.standPos[1], prevSeg.standPos[2]);
       _vNext.set(seg.standPos[0], seg.standPos[1], seg.standPos[2]);
-      const travelDist = _vPrev.distanceTo(_vNext);
-      const isElevationChange = Math.abs(_vNext.y - _vPrev.y) > 0.25;
 
       let targetYaw = st.yaw;
       let isFetching = false;
+      let isPickingUp = false;
+      let targetCrouch = 0;
+      let transferPhase: CarryTransferPhase = 'none';
+      let transferProgress = 0;
+      let stackRelY = 0.34;
+      let putdownTargetRelY = 0.24;
 
       // Never fly diagonally through mid-air when changing floors, trestles, or scaffolding decks,
       // and NEVER cut straight through interior or exterior walls!
       const activeStep = houseStep ?? 1;
-      const isTrestleSeg = seg.standPos[1] > 0.35 && seg.standPos[1] < 1.35;
-      const prevIsTrestle = prevSeg.standPos[1] > 0.35 && prevSeg.standPos[1] < 1.35;
-      const floorStartPos: [number, number, number] = prevIsTrestle
-        ? [prevSeg.standPos[0], 0.0, prevSeg.standPos[2]]
-        : prevSeg.standPos;
-      const floorEndPos: [number, number, number] = isTrestleSeg
-        ? [seg.standPos[0], 0.0, seg.standPos[2]]
-        : seg.standPos;
+      const trestleBaseY = getTrestleBaseY(seg.standPos);
+      const prevTrestleBaseY = getTrestleBaseY(prevSeg.standPos);
+      const isTrestleSeg = trestleBaseY !== null;
+      const prevIsTrestle = prevTrestleBaseY !== null;
+      const floorStartPos: [number, number, number] =
+        prevTrestleBaseY !== null
+          ? [prevSeg.standPos[0], prevTrestleBaseY, prevSeg.standPos[2]]
+          : prevSeg.standPos;
+      const floorEndPos: [number, number, number] =
+        trestleBaseY !== null
+          ? [seg.standPos[0], trestleBaseY, seg.standPos[2]]
+          : seg.standPos;
+      const travelDist = Math.hypot(
+        floorEndPos[0] - floorStartPos[0],
+        floorEndPos[1] - floorStartPos[1],
+        floorEndPos[2] - floorStartPos[2]
+      );
+      // Compare true floor levels (so stepping onto a 1st- or 2nd-floor trestle STILL fetches from the material pile!)
+      const isElevationChange = Math.abs(floorEndPos[1] - floorStartPos[1]) > 0.65;
+      const segDurSec = getSegmentRealDurationSec(activeStep, seg.start, seg.end);
+      const reusePack = shouldReuseCarriedPack(seg.carry, prevSeg.carry, travelDist, segIdx);
+      let activeTrestleSeg = seg;
+      let activeTrestleBaseY = trestleBaseY;
 
-      if (seg.carry !== 'none' && !isElevationChange) {
-        const rawPickup = getMaterialPickupPos(activeStep, seg.carry, floorEndPos);
-        const pickupPos: [number, number, number] = isTrestleSeg
-          ? [rawPickup[0], 0.0, rawPickup[2]]
-          : rawPickup;
-        const distPrevToPickup = Math.hypot(
-          floorStartPos[0] - pickupPos[0],
-          floorStartPos[2] - pickupPos[2]
-        );
-        const skipBeat0 = distPrevToPickup <= 0.4;
-        const fetchEnd = skipBeat0 ? 0 : 0.18;
-        const carryEnd = 0.44;
+      if (seg.carry !== 'none' && !isElevationChange && !reusePack) {
+        const pickupPos = resolveDepotPickupPos(activeStep, seg.carry, floorEndPos, indexOffset);
+        const depotStackPos = resolveDepotStackTargetPos(activeStep, seg.carry, pickupPos);
+        stackRelY = THREE.MathUtils.clamp((depotStackPos[1] - pickupPos[1]) / scale, 0.24, 0.56);
+        const carryProf = CARRY_PHYSICS[seg.carry];
+        const fetchPath = computeWallSafePath(floorStartPos, pickupPos, activeStep);
+        const carryPath = computeWallSafePath(pickupPos, floorEndPos, activeStep);
+        const distFetch = computePolylineLength3D(fetchPath);
+        const distCarry = computePolylineLength3D(carryPath);
+        const skipBeat0 = distFetch <= 0.35;
+
+        const tFetchSec = skipBeat0 ? 0 : distFetch / EMPTY_WALK_SPEED_MPS;
+        const tPickupSec = PICKUP_HOIST_DURATION_SEC;
+        const tCarrySec = distCarry / carryProf.walkSpeedMps;
+        const tTotalPreArrivalSec = tFetchSec + tPickupSec + tCarrySec;
+        const walkEnd = 0.44;
+        const preArrivalSpan = Math.min(walkEnd, Math.max(0.08, tTotalPreArrivalSec / segDurSec));
+        const walkStart = Math.max(0, walkEnd - preArrivalSpan);
+        const fetchSpan =
+          skipBeat0 || tTotalPreArrivalSec < 0.01 ? 0 : preArrivalSpan * (tFetchSec / tTotalPreArrivalSec);
+        const pickupSpan =
+          tTotalPreArrivalSec < 0.01 ? 0.04 : preArrivalSpan * (tPickupSec / tTotalPreArrivalSec);
+        const fetchEnd = walkStart + fetchSpan;
+        const pickupEnd = Math.min(walkEnd - 0.015, fetchEnd + pickupSpan);
+        const putdownEnd = 0.56;
         const placeEnd = 0.58;
 
-        if (!isIdle && !skipBeat0 && localT < fetchEnd) {
-          // Beat 0 (0..18%): step DOWN off trestle onto floor (Y = 0) & walk empty-handed to material stack!
+        if (!isStepFinished && localT < walkStart) {
+          // Co-worker has a longer walk on this slice: finish checking/fastening previous joint until walkStart!
+          isWalking = false;
+          _vTarget.copy(_vPrev);
+          activeTrestleSeg = prevSeg;
+          activeTrestleBaseY = prevTrestleBaseY;
+          const refWork = segIdx > 0 ? prevSeg.workPos : seg.workPos;
+          const lookDx = refWork[0] - _vPrev.x;
+          const lookDz = refWork[2] - _vPrev.z;
+          if (Math.hypot(lookDx, lookDz) > 0.03) {
+            targetYaw = Math.atan2(lookDx, lookDz);
+          }
+          currentPose = segIdx > 0 ? prevSeg.pose : 'stand';
+          currentAction = segIdx > 0 ? prevSeg.action : 'measure';
+          currentCarry = 'none';
+        } else if (!isStepFinished && !skipBeat0 && localT < fetchEnd) {
+          // Beat 0: walk empty-handed at ~1.42 m/s out through doorway & down site ramp to the unloaded material pile!
           isWalking = true;
           isFetching = true;
-          const walkFrac = Math.min(1, localT / fetchEnd);
-          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(floorStartPos, pickupPos, activeStep);
-          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
-          if (prevIsTrestle && walkFrac < 0.18) {
-            const stepDown = walkFrac / 0.18;
-            _vTarget.y = prevSeg.standPos[1] * (1 - stepDown);
+          const walkFrac = Math.min(1, (localT - walkStart) / Math.max(0.005, fetchSpan));
+          const pathYaw = samplePolyline3D(fetchPath, steadyWalkEase(walkFrac), _vTarget);
+          if (prevIsTrestle && prevTrestleBaseY !== null && walkFrac < 0.14) {
+            const stepDown = walkFrac / 0.14;
+            _vTarget.y = prevTrestleBaseY + (prevSeg.standPos[1] - prevTrestleBaseY) * (1 - stepDown);
+            activeTrestleSeg = prevSeg;
+            activeTrestleBaseY = prevTrestleBaseY;
           }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
@@ -735,20 +889,44 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           currentPose = 'stand';
           currentAction = seg.action;
           currentCarry = 'none';
-        } else if (!isIdle && localT < carryEnd) {
-          // Beat 1 (18..44%): carry 3D material ON THE FLOOR (Y = 0) from stack to base of stationary trestle, then step UP!
+        } else if (!isStepFinished && localT < pickupEnd) {
+          // Beat 1A: stand stationary facing the 3D material pile, bend knees & spine, grasp material with both hands,
+          // lift smoothly through chest height, and hoist/seat onto the right shoulder!
+          isWalking = false;
+          isPickingUp = true;
+          _vTarget.set(pickupPos[0], pickupPos[1], pickupPos[2]);
+          const lookDx = depotStackPos[0] - pickupPos[0];
+          const lookDz = depotStackPos[2] - pickupPos[2];
+          if (Math.hypot(lookDx, lookDz) > 0.03) {
+            targetYaw = Math.atan2(lookDx, lookDz);
+          }
+          transferPhase = 'pickup';
+          transferProgress = THREE.MathUtils.clamp(
+            (localT - fetchEnd) / Math.max(0.004, pickupEnd - fetchEnd),
+            0,
+            1
+          );
+          targetCrouch = Math.sin(Math.min(1, transferProgress / 0.56) * Math.PI) * 0.85;
+          currentPose = 'stand';
+          currentAction = seg.action;
+          currentCarry = seg.carry;
+        } else if (!isStepFinished && localT < walkEnd) {
+          // Beat 1B: walk along carryPath at load-specific speed with plank held solidly on right shoulder (or 2-hand cradle)!
           isWalking = true;
-          const carrySpan = Math.max(0.01, carryEnd - fetchEnd);
-          const walkFrac = Math.min(1, Math.max(0, (localT - fetchEnd) / carrySpan));
-          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(pickupPos, floorEndPos, activeStep);
-          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
-          if (isTrestleSeg) {
-            _vTarget.y = walkFrac > 0.84 ? seg.standPos[1] * ((walkFrac - 0.84) / 0.16) : 0.0;
+          const carrySpan = Math.max(0.006, walkEnd - pickupEnd);
+          const walkFrac = Math.min(1, Math.max(0, (localT - pickupEnd) / carrySpan));
+          const pathYaw = samplePolyline3D(carryPath, steadyWalkEase(walkFrac), _vTarget);
+          if (isTrestleSeg && trestleBaseY !== null) {
+            _vTarget.y =
+              walkFrac > 0.86
+                ? trestleBaseY + (seg.standPos[1] - trestleBaseY) * ((walkFrac - 0.86) / 0.14)
+                : _vTarget.y;
           }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
           }
+          transferPhase = 'carryWalk';
+          transferProgress = walkFrac;
           currentPose = 'stand';
           currentAction = seg.action;
           currentCarry = seg.carry;
@@ -762,31 +940,52 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           }
           currentPose = isStepFinished ? 'stand' : seg.pose;
           currentAction = seg.action;
-          if (!isIdle && localT < placeEnd) {
+          if (!isStepFinished && localT < putdownEnd) {
+            // Beat 2: bring both hands onto shouldered plank, lift off right shoulder, and squat/lower into exact target slot!
             isPlacing = true;
-            currentCarry = localT < 0.49 ? seg.carry : 'none';
+            currentCarry = seg.carry;
+            transferPhase = 'putdown';
+            transferProgress = THREE.MathUtils.clamp(
+              (localT - walkEnd) / Math.max(0.005, putdownEnd - walkEnd),
+              0,
+              1
+            );
+            putdownTargetRelY = THREE.MathUtils.clamp((seg.workPos[1] - _vNext.y) / scale, 0.04, 1.65);
+            targetCrouch = putdownTargetRelY < 0.55 ? Math.sin(transferProgress * Math.PI) * 0.8 : 0.15;
+          } else if (!isStepFinished && localT < placeEnd) {
+            isPlacing = true;
+            currentCarry = 'none';
           } else {
             isPlacing = false;
             currentCarry = 'none';
           }
         }
       } else {
-        const directMoveEnd = 0.32;
-        if (!isIdle && !isElevationChange && localT < directMoveEnd && travelDist > 0.12) {
+        const safeDirectPath = !isElevationChange && travelDist > 0.12
+          ? computeWallSafePath(floorStartPos, floorEndPos, activeStep)
+          : [floorStartPos, floorEndPos];
+        const directLen = computePolylineLength3D(safeDirectPath);
+        const directMoveEnd = Math.min(0.36, Math.max(0.05, directLen / EMPTY_WALK_SPEED_MPS / segDurSec));
+        if (!isStepFinished && !isElevationChange && localT < directMoveEnd && directLen > 0.12) {
           isWalking = true;
           const walkFrac = Math.min(1, localT / directMoveEnd);
-          const smoothWalk = walkFrac * walkFrac * (3 - 2 * walkFrac);
-          const safePath = computeWallSafePath(floorStartPos, floorEndPos, activeStep);
-          const pathYaw = samplePolyline3D(safePath, smoothWalk, _vTarget);
-          if (isTrestleSeg) {
-            _vTarget.y = walkFrac > 0.84 ? seg.standPos[1] * ((walkFrac - 0.84) / 0.16) : 0.0;
+          const pathYaw = samplePolyline3D(safeDirectPath, steadyWalkEase(walkFrac), _vTarget);
+          if (isTrestleSeg && trestleBaseY !== null) {
+            _vTarget.y =
+              walkFrac > 0.84
+                ? trestleBaseY + (seg.standPos[1] - trestleBaseY) * ((walkFrac - 0.84) / 0.16)
+                : trestleBaseY;
           }
           if (pathYaw !== null) {
             targetYaw = pathYaw;
           }
           currentPose = 'stand';
           currentAction = seg.action;
-          currentCarry = 'none';
+          currentCarry = reusePack ? seg.carry : 'none';
+          if (reusePack && seg.carry !== 'none') {
+            transferPhase = 'carryWalk';
+            transferProgress = walkFrac;
+          }
         } else {
           isWalking = false;
           _vTarget.copy(_vNext);
@@ -797,42 +996,57 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           }
           currentPose = isStepFinished ? 'stand' : seg.pose;
           currentAction = seg.action;
-          if (seg.carry !== 'none' && !isIdle && localT < 0.58) {
+          if (seg.carry !== 'none' && !isStepFinished && localT < 0.55) {
             isPlacing = true;
-            currentCarry = localT < 0.49 ? seg.carry : 'none';
+            currentCarry = seg.carry;
+            transferPhase = 'putdown';
+            transferProgress = THREE.MathUtils.clamp(
+              (localT - directMoveEnd) / Math.max(0.04, 0.55 - directMoveEnd),
+              0,
+              1
+            );
+            putdownTargetRelY = THREE.MathUtils.clamp((seg.workPos[1] - _vNext.y) / scale, 0.04, 1.65);
           } else {
             isPlacing = false;
             currentCarry = 'none';
           }
         }
       }
+      crouchRef.current = targetCrouch;
+      carryTransferRef.current = evaluateCarryTransferKinematics({
+        carry: currentCarry,
+        phase: transferPhase,
+        phaseProgress: transferProgress,
+        gaitPhase: st.gaitPhase,
+        isWalking: isWalking && !isPaused,
+        stackRelY,
+        targetRelY: putdownTargetRelY,
+      });
 
-      // Park the aluminum carpenter work trestle STATIONARY on the floor (Y = 0) at seg.standPos (NEVER moving with the worker!)
+      // Park the aluminum carpenter work trestle STATIONARY on the floor (Y = 0 or Y = 2.80) at activeTrestleSeg.standPos!
+      const showTrestle = activeTrestleBaseY !== null;
       if (trestleRef.current) {
-        trestleRef.current.visible = isTrestleSeg;
-        if (isTrestleSeg) {
-          trestleRef.current.position.set(seg.standPos[0], 0, seg.standPos[2]);
-          const tdx = seg.workPos[0] - seg.standPos[0];
-          const tdz = seg.workPos[2] - seg.standPos[2];
+        trestleRef.current.visible = showTrestle;
+        if (showTrestle && activeTrestleBaseY !== null) {
+          trestleRef.current.position.set(
+            activeTrestleSeg.standPos[0],
+            activeTrestleBaseY,
+            activeTrestleSeg.standPos[2]
+          );
+          const tdx = activeTrestleSeg.workPos[0] - activeTrestleSeg.standPos[0];
+          const tdz = activeTrestleSeg.workPos[2] - activeTrestleSeg.standPos[2];
           trestleRef.current.rotation.y = Math.hypot(tdx, tdz) > 0.03 ? Math.atan2(tdx, tdz) : 0;
         }
       }
 
-      // Smoothly follow wall-safe path; snap immediately on vertical floor changes, scrubs, or if a lerp would cross a wall!
-      const lerpCrossesWall = getActiveObstacles2D(activeStep, _vTarget.y).some((box) =>
-        segmentIntersectsBox(st.pos.x, st.pos.z, _vTarget.x, _vTarget.z, box)
-      );
-      if (
-        st.pos.distanceTo(_vTarget) > 4.0 ||
-        Math.abs(st.pos.y - _vTarget.y) > 0.25 ||
-        lerpCrossesWall
-      ) {
-        st.pos.copy(_vTarget);
-      } else {
-        st.pos.lerp(_vTarget, Math.min(1, dt * (isWalking ? 22 : 14)));
-      }
-      // Hard runtime collision safety clamp: guarantees worker body NEVER penetrates any active wall!
-      clampOutOfWalls(st.pos, activeStep);
+      // Feed desired wall-safe target & travel heading into the coupled multi-worker + wall PBD solver!
+      const body = collisionBodyRef.current!;
+      body.step = activeStep;
+      body.desiredPos.copy(_vTarget);
+      body.isWalking = isWalking && !isIdle;
+      body.fwdX = Math.sin(targetYaw);
+      body.fwdZ = Math.cos(targetYaw);
+
       let yawDiff = targetYaw - st.yaw;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
       while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
@@ -867,20 +1081,36 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         }
       }
 
+      const carryInfo = CARRY_PHYSICS[currentCarry];
+      const carryMsgPrefix = carryInfo.shoulderCarry
+        ? carryInfo.loadClass === 'heavy'
+          ? `Bærer på skulderen (${carryInfo.weightKg} kg)`
+          : `Bærer på skulderen`
+        : carryInfo.loadClass === 'heavy'
+          ? `Bærer tungt (${carryInfo.weightKg} kg)`
+          : carryInfo.loadClass === 'medium'
+            ? `Bærer inn (${carryInfo.weightKg} kg)`
+            : 'Bærer lett';
+
       const overrideMsg = isStepFinished
         ? '✓ Steg ferdig — klar for kontroll'
         : isPaused
         ? `⏸ Pauset · ${activePhase?.label ?? seg.label}`
         : isFetching
-        ? `Henter materiale → ${seg.label}`
+        ? `Henter fra materialhaug → ${seg.label}`
+        : isPickingUp
+        ? `${carryInfo.shoulderCarry ? 'Løfter opp på skulderen' : 'Løfter fra materialhaug'} → ${seg.label}`
         : isWalking && currentCarry !== 'none'
-        ? `Bærer inn → ${seg.label}`
+        ? `${carryMsgPrefix} → ${seg.label}`
         : isPlacing
-        ? `Plasserer → ${seg.label}`
+        ? `${carryInfo.shoulderCarry ? 'Tar ned fra skulderen' : 'Setter på plass'} → ${seg.label}`
         : seg.label;
       const pct = isStepFinished ? 100 : Math.round(localT * 100);
 
-      const trestleH = isTrestleSeg ? Number(seg.standPos[1].toFixed(2)) : 0;
+      const trestleH =
+        activeTrestleBaseY !== null
+          ? Number((activeTrestleSeg.standPos[1] - activeTrestleBaseY).toFixed(2))
+          : 0;
       const curHud = hudRef.current;
 
       if (
@@ -911,6 +1141,7 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         }));
       }
     } else if (isStepFinished || isPaused) {
+      carryTransferRef.current = createNeutralCarryTransferState();
       if (trestleRef.current) trestleRef.current.visible = false;
       const overrideMsg = isStepFinished
         ? '✓ Steg ferdig — klar for kontroll'
@@ -1009,38 +1240,49 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       }
     }
 
-    // Global worker-to-worker collision avoidance: smoothly sidestep if within 0.78 m of any other worker on the same floor!
-    let sepX = 0;
-    let sepZ = 0;
-    LIVE_WORKER_POSITIONS.forEach((otherPos, otherKey) => {
-      if (otherKey === workerRegistryKey) return;
-      if (Math.abs(otherPos.y - st.pos.y) > 1.25) return;
-      const dx = st.pos.x - otherPos.x;
-      const dz = st.pos.z - otherPos.z;
-      const d = Math.hypot(dx, dz);
-      if (d < WORKER_MIN_SEPARATION) {
-        const overlap = WORKER_MIN_SEPARATION - d;
-        if (d > 0.005) {
-          sepX += (dx / d) * overlap * 0.65;
-          sepZ += (dz / d) * overlap * 0.65;
-        } else {
-          // Deterministic tie-breaker if two workers overlap identically
-          const ang = indexOffset * 2.094 + 0.4;
-          sepX += Math.cos(ang) * overlap * 0.65;
-          sepZ += Math.sin(ang) * overlap * 0.65;
-        }
-      }
-    });
-    if (sepX !== 0 || sepZ !== 0) {
-      st.pos.x += sepX;
-      st.pos.z += sepZ;
-      // Re-clamp against active walls so worker-to-worker separation can NEVER push a worker into a wall!
-      if (typeof houseStep === 'number') {
-        clampOutOfWalls(st.pos, houseStep);
-      }
+    const body = collisionBodyRef.current!;
+    if (!isHouseSynced) {
+      body.step = houseStep ?? 0;
+      body.desiredPos.copy(st.pos);
+      body.isWalking = isWalking && !isIdle;
+      body.fwdX = Math.sin(st.yaw);
+      body.fwdZ = Math.cos(st.yaw);
     }
-    const regPos = LIVE_WORKER_POSITIONS.get(workerRegistryKey);
-    if (regPos) regPos.copy(st.pos);
+
+    // Solve coupled predictive keep-right steering + 8-pass PBD worker separation + CCD wall clamping across ALL workers!
+    advanceAndResolveWorkerCollisions(body, LIVE_WORKER_BODIES.values(), dt);
+
+    // Compute exact frame ground travel distance -> drives distance-locked leg cadence (zero foot-skating!)
+    const moveDx = st.pos.x - st.prevFramePos.x;
+    const moveDz = st.pos.z - st.prevFramePos.z;
+    const frameDist = Math.hypot(moveDx, moveDz);
+    st.prevFramePos.copy(st.pos);
+
+    // Turn torso smoothly into lateral sidestep heading whenever dodging around a colleague!
+    if (isWalking && !isIdle && frameDist > 0.004 && Math.hypot(body.dodgeX, body.dodgeZ) > 0.05) {
+      const actualMoveYaw = Math.atan2(moveDx, moveDz);
+      let mDiff = actualMoveYaw - st.yaw;
+      while (mDiff > Math.PI) mDiff -= Math.PI * 2;
+      while (mDiff < -Math.PI) mDiff += Math.PI * 2;
+      st.yaw += mDiff * Math.min(1, dt * 9);
+    }
+    const activeCarryProf = CARRY_PHYSICS[currentCarry];
+    const activeStrideLen = currentCarry !== 'none' ? activeCarryProf.strideLenM : EMPTY_STRIDE_LEN_M;
+    if (isWalking && !isIdle && dt > 1e-4) {
+      const worldVelocity = frameDist / dt;
+      // 1 full 2-step clip cycle (~1.04 s) covers 2 * activeStrideLen meters
+      walkCadenceRef.current = THREE.MathUtils.clamp(
+        (worldVelocity * 1.04) / (2 * activeStrideLen),
+        0.45,
+        2.8
+      );
+      st.gaitPhase += (frameDist / activeStrideLen) * Math.PI;
+    } else {
+      walkCadenceRef.current = 1.0;
+    }
+    const gPhase = st.gaitPhase;
+    const isHeavyCarry = isWalking && activeCarryProf.loadClass === 'heavy';
+    const isLightOneHand = isWalking && currentCarry !== 'none' && Boolean(activeCarryProf.oneHanded);
 
     rootRef.current.position.copy(st.pos);
     rootRef.current.rotation.y = st.yaw;
@@ -1049,7 +1291,28 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
     const isReaching = !isIdle && !isWalking && currentPose === 'reach';
     const isCarrying = !isIdle && currentCarry !== 'none';
 
-    // Compute exact 3D analytical aim vector from worker's shoulder to activeWorkTarget (so tool NEVER strikes empty air!)
+    if (!isHouseSynced) {
+      carryTransferRef.current = createNeutralCarryTransferState();
+    } else if (carryTransferRef.current.phase === 'carryWalk' && carryTransferRef.current.carry !== 'none') {
+      carryTransferRef.current = evaluateCarryTransferKinematics({
+        carry: carryTransferRef.current.carry,
+        phase: 'carryWalk',
+        phaseProgress: 0.5,
+        gaitPhase: gPhase,
+        isWalking: isWalking && !isPaused,
+      });
+    }
+
+    if (proceduralCarryHolderRef.current) {
+      const ct = carryTransferRef.current;
+      if (ct.propVisible && ct.carry !== 'none') {
+        proceduralCarryHolderRef.current.visible = true;
+        proceduralCarryHolderRef.current.position.set(ct.propPos[0], ct.propPos[1], ct.propPos[2]);
+        proceduralCarryHolderRef.current.rotation.set(ct.propRot[0], ct.propRot[1], ct.propRot[2]);
+      } else {
+        proceduralCarryHolderRef.current.visible = false;
+      }
+    }
     let aimElev = 0; // + = up, - = down
     let horizDist = 0.45;
     let isLowFloorTarget = false;
@@ -1078,16 +1341,19 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
     }
 
     if (pelvisRef.current) {
+      const crouchDrop = crouchRef.current * 0.2;
       const targetY = isLowFloorTarget
         ? 0.38
         : isKneeling
         ? 0.46
-        : 0.84 + (isWalking ? Math.abs(Math.sin(t * 8.5)) * 0.04 : Math.sin(t * 2.2) * 0.008);
+        : isHeavyCarry
+        ? 0.735 - Math.abs(Math.sin(gPhase)) * 0.042 - crouchDrop
+        : (0.84 + (isWalking ? Math.abs(Math.sin(gPhase)) * 0.036 : Math.sin(t * 2.2) * 0.008)) - crouchDrop;
       pelvisRef.current.position.y = THREE.MathUtils.lerp(pelvisRef.current.position.y, targetY, dt * 10);
     }
 
     if (torsoRef.current) {
-      // Lean torso deeply forward for low floor bolts/sills or upright/back for overhead trusses!
+      // Lean torso backward to counter-balance heavy front loads, or forward for low floor work!
       const leanFromAim =
         isLowFloorTarget
           ? 0.76
@@ -1097,15 +1363,18 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           ? 0.42
           : isReaching
           ? -0.14
+          : isHeavyCarry
+          ? -0.15 + crouchRef.current * 0.32
           : isWalking
-          ? 0.08
+          ? 0.06
           : 0.12;
       torsoRef.current.rotation.x = THREE.MathUtils.lerp(torsoRef.current.rotation.x, leanFromAim, dt * 10);
       torsoRef.current.rotation.y = isWalking
-        ? Math.sin(t * 8.5) * 0.06
+        ? Math.sin(gPhase) * (isHeavyCarry ? 0.09 : 0.05)
         : !isPlacing && (currentAction === 'trowel' || currentAction === 'roller')
         ? Math.sin(t * 4.2) * 0.14
         : 0;
+      torsoRef.current.rotation.z = isHeavyCarry ? Math.sin(gPhase) * 0.085 : 0;
     }
 
     if (headRef.current) {
@@ -1124,11 +1393,13 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
 
     if (leftHipRef.current && leftKneeRef.current && rightHipRef.current && rightKneeRef.current) {
       if (isWalking) {
-        const s = Math.sin(t * 8.5);
-        leftHipRef.current.rotation.x = s * 0.52;
-        leftKneeRef.current.rotation.x = Math.max(0, -s) * 0.78 + 0.08;
-        rightHipRef.current.rotation.x = -s * 0.52;
-        rightKneeRef.current.rotation.x = Math.max(0, s) * 0.78 + 0.08;
+        const s = Math.sin(gPhase);
+        const strideAmp = isHeavyCarry ? 0.36 : 0.5;
+        const kneeBase = isHeavyCarry ? 0.28 : 0.08;
+        leftHipRef.current.rotation.x = s * strideAmp - (isHeavyCarry ? 0.14 : 0);
+        leftKneeRef.current.rotation.x = Math.max(0, -s) * (isHeavyCarry ? 0.52 : 0.74) + kneeBase;
+        rightHipRef.current.rotation.x = -s * strideAmp - (isHeavyCarry ? 0.14 : 0);
+        rightKneeRef.current.rotation.x = Math.max(0, s) * (isHeavyCarry ? 0.52 : 0.74) + kneeBase;
       } else if (isKneeling) {
         leftHipRef.current.rotation.x = THREE.MathUtils.lerp(leftHipRef.current.rotation.x, -1.42, dt * 10);
         leftKneeRef.current.rotation.x = THREE.MathUtils.lerp(leftKneeRef.current.rotation.x, 1.48, dt * 10);
@@ -1148,23 +1419,40 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
       rightShoulderRef.current &&
       rightElbowRef.current
     ) {
-      if (isIdle) {
+      if (carryTransferRef.current.phase !== 'none' && carryTransferRef.current.carry !== 'none') {
+        const j = carryTransferRef.current.joints;
+        leftShoulderRef.current.rotation.set(j.upperArmLRot[0], j.upperArmLRot[1], j.upperArmLRot[2]);
+        leftElbowRef.current.rotation.set(j.forearmLRot[0], j.forearmLRot[1], j.forearmLRot[2]);
+        rightShoulderRef.current.rotation.set(j.upperArmRRot[0], j.upperArmRRot[1], j.upperArmRRot[2]);
+        rightElbowRef.current.rotation.set(j.forearmRRot[0], j.forearmRRot[1], j.forearmRRot[2]);
+      } else if (isIdle) {
         leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, -0.1, dt * 8);
         leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, -0.22, dt * 8);
         rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, -0.15, dt * 8);
         rightShoulderRef.current.rotation.z = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.z, -0.04, dt * 8);
         rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, -0.25, dt * 8);
       } else if (isCarrying || isPlacing) {
-        // Two-handed carry & precision placement stance: steadies beam/stud/bolt cleanly into its slot (NEVER swings hammer in air!)
-        const bob = isWalking ? Math.sin(t * 8.5) * 0.05 : 0;
-        const aimShoulder = isPlacing && activeWorkTarget ? THREE.MathUtils.clamp(-1.15 - aimElev * 0.65, -2.15, -0.38) : -0.78;
-        leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, aimShoulder + bob, dt * 12);
-        leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, isPlacing ? -0.52 : -0.82, dt * 12);
-        rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, aimShoulder - bob, dt * 12);
+        // Heavy vs Light carry arm posture: one-handed light carry swings left arm freely; heavy carry scoops low!
+        const bob = isWalking ? Math.sin(gPhase) * 0.05 : 0;
+        const aimShoulder =
+          isPlacing && activeWorkTarget
+            ? THREE.MathUtils.clamp(-1.15 - aimElev * 0.65, -2.15, -0.38)
+            : isHeavyCarry
+            ? -0.96
+            : -0.76;
+        if (isLightOneHand && !isPlacing) {
+          const swing = Math.sin(gPhase) * 0.42;
+          leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, -swing, dt * 12);
+          leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, -0.32, dt * 12);
+        } else {
+          leftShoulderRef.current.rotation.x = THREE.MathUtils.lerp(leftShoulderRef.current.rotation.x, aimShoulder + bob, dt * 12);
+          leftElbowRef.current.rotation.x = THREE.MathUtils.lerp(leftElbowRef.current.rotation.x, isPlacing ? -0.52 : isHeavyCarry ? -1.08 : -0.82, dt * 12);
+        }
+        rightShoulderRef.current.rotation.x = THREE.MathUtils.lerp(rightShoulderRef.current.rotation.x, (activeCarryProf.shoulderCarry && !isPlacing ? -1.35 : aimShoulder) - bob, dt * 12);
         rightShoulderRef.current.rotation.z = 0.05;
-        rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, isPlacing ? -0.52 : -0.82, dt * 12);
+        rightElbowRef.current.rotation.x = THREE.MathUtils.lerp(rightElbowRef.current.rotation.x, isPlacing ? -0.52 : isHeavyCarry ? -1.08 : -0.82, dt * 12);
       } else if (isWalking) {
-        const swing = Math.sin(t * 8.5) * 0.42;
+        const swing = Math.sin(gPhase) * 0.42;
         leftShoulderRef.current.rotation.x = -swing;
         leftElbowRef.current.rotation.x = -0.35;
         rightShoulderRef.current.rotation.x = swing;
@@ -1258,10 +1546,28 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
   // Pooled PBR materials for worker body (replaces 36 inline JSX materials -> cuts shader recompiles on step switches!)
   const workerMats = useMemo(
     () => ({
-      pants: new THREE.MeshStandardMaterial({ color: style.pantsColor, roughness: 0.8 }),
-      jacket: new THREE.MeshStandardMaterial({ color: style.jacketColor, roughness: 0.62 }),
-      helmet: new THREE.MeshStandardMaterial({ color: style.helmetColor, roughness: 0.26, metalness: 0.1 }),
-      skin: new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.66 }),
+      pants: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: style.pantsColor, roughness: 0.8 }), {
+        ...SSS_PRESETS.wovenTextile,
+        scatterColor: style.pantsColor,
+        strength: 0.25,
+        translucency: 0.16,
+        thinPass: 0.05,
+      }),
+      jacket: applySubsurfaceScattering(new THREE.MeshStandardMaterial({ color: style.jacketColor, roughness: 0.62 }), {
+        ...SSS_PRESETS.wovenTextile,
+        scatterColor: style.jacketColor,
+        strength: 0.28,
+        translucency: 0.2,
+        thinPass: 0.06,
+      }),
+      helmet: applySubsurfaceScattering(
+        new THREE.MeshStandardMaterial({ color: style.helmetColor, roughness: 0.26, metalness: 0.1 }),
+        { ...SSS_PRESETS.hdpePlastic, scatterColor: style.helmetColor }
+      ),
+      skin: applySubsurfaceScattering(
+        new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.66 }),
+        SSS_PRESETS.skin
+      ),
       hair: new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.82 }),
       belt: new THREE.MeshStandardMaterial({ color: '#3b2618', roughness: 0.75 }),
       pouch: new THREE.MeshStandardMaterial({ color: '#4a3020', roughness: 0.82 }),
@@ -1322,9 +1628,6 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         <mesh position={[0, 0.24, 0]} material={workerMats.reflective}>
           <boxGeometry args={[0.372, 0.034, 0.222]} />
         </mesh>
-
-        {/* Real 3D Construction Beam / Stud / Board / Pipe visibly carried while walking to next joint! */}
-        {hudState.carrying !== 'none' && <CarriedMaterialProp type={hudState.carrying} />}
 
         <group ref={headRef} position={[0, 0.51, 0]}>
           <mesh position={[0, -0.02, 0]} material={workerMats.skin}>
@@ -1454,6 +1757,13 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
         visible={false}
       />
       <group ref={rootRef} scale={[scale, scale, scale]} name={`worker-${assignment.id}`}>
+      {/* Soft boot-sole contact AO shadow anchoring feet to slab/gravel/subfloor even in indoor shade */}
+      <mesh
+        position={[0, 0.004, 0.02]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        geometry={BOOT_AO_GEOM}
+        material={BOOT_AO_MAT}
+      />
       {customGlbUrl ? (
         <GlbWorkerModel
           url={customGlbUrl}
@@ -1461,7 +1771,11 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           isWalking={hudState.walking}
           isKneeling={!hudState.walking && hudState.activePose === 'kneel'}
           isCarrying={hudState.carrying !== 'none'}
+          carryAnimMode={getGlbCarryAnimMode(hudState.carrying)}
           isPaused={hudState.pausedOrDone}
+          walkCadenceRef={walkCadenceRef}
+          crouchRef={crouchRef}
+          carryTransferRef={carryTransferRef}
           toolNode={
             hudState.carrying === 'none' && !hudState.placing ? (
               <HandheldTool action={hudState.activeAction} activeSpin={!hudState.walking && !hudState.pausedOrDone} />
@@ -1470,10 +1784,22 @@ export const ConstructionWorker3D: React.FC<WorkerProps> = React.memo(({
           carriedNode={
             hudState.carrying !== 'none' ? <CarriedMaterialProp type={hudState.carrying} /> : null
           }
-          fallback={proceduralBody}
+          fallback={
+            <>
+              {proceduralBody}
+              <group ref={proceduralCarryHolderRef} visible={false}>
+                {hudState.carrying !== 'none' && <CarriedMaterialProp type={hudState.carrying} />}
+              </group>
+            </>
+          }
         />
       ) : (
-        proceduralBody
+        <>
+          {proceduralBody}
+          <group ref={proceduralCarryHolderRef} visible={false}>
+            {hudState.carrying !== 'none' && <CarriedMaterialProp type={hudState.carrying} />}
+          </group>
+        </>
       )}
 
       {/* Multi-Particle 3D Physics Work Sparks / Sawdust / Droplets (ONLY emits at exact joint contact point during Beat 3!) */}

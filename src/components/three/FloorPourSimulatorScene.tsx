@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { createHouseMaterials, disposeHouseMaterials } from './materials';
+import { applyWorldProceduralNoise } from './proceduralNoise';
+import { SSS_PRESETS, applySubsurfaceScattering } from './subsurfaceScattering';
 import { DRAIN_X, DRAIN_Z, getFloorSlopeY } from './floorSlopeMath';
 
 // Shared GPU geometries & pooled materials for Floor-Pour Simulator (eliminates inline material churn!)
@@ -29,7 +31,10 @@ const SIM_MATS = {
   pinYellow: new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 }),
   pinDotGreen: new THREE.MeshBasicMaterial({ color: '#4ade80' }),
   rollerBlue: new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.55 }),
-  wetroomBoard: new THREE.MeshStandardMaterial({ color: '#86a889', roughness: 0.88 }),
+  wetroomBoard: applyWorldProceduralNoise(
+    new THREE.MeshStandardMaterial({ color: '#86a889', roughness: 0.88 }),
+    { scale: 1.5, albedoAmp: 0.07, roughnessAmp: 0.09, microBumpAmp: 0.045, seed: 99.4 }
+  ),
   primerCoat: new THREE.MeshStandardMaterial({ color: '#93c5fd', transparent: true, opacity: 0.22, roughness: 0.2 }),
   safetyRing: new THREE.MeshBasicMaterial({ color: '#f43f5e', side: THREE.DoubleSide }),
   laserPlane: new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
@@ -38,7 +43,10 @@ const SIM_MATS = {
   waterDrop: new THREE.MeshPhysicalMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.9 }),
   puddleFill: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.48 }),
   puddleRing: new THREE.MeshBasicMaterial({ color: '#f43f5e' }),
-  peBondGreen: new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
+  peBondGreen: applySubsurfaceScattering(
+    new THREE.MeshStandardMaterial({ color: '#84cc16', roughness: 0.45 }),
+    { ...SSS_PRESETS.epsFoam, scatterColor: '#bef264' }
+  ),
 };
 
 /**

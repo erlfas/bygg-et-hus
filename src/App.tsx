@@ -32,6 +32,7 @@ import {
   MacroDetailId,
 } from './types/tek17';
 import { SceneCanvas } from './components/three/SceneCanvas';
+import { NORDIC_POND_CAMERA_PRESET } from './components/three/NordicGardenPond3D';
 import { BathroomOverlays } from './components/three/BathroomGuideScene';
 import { StepSidebar } from './components/ui/StepSidebar';
 import { BathroomSidebar } from './components/ui/BathroomSidebar';
@@ -57,6 +58,7 @@ const DEFAULT_LAYERS: LayerVisibility = {
 };
 
 const STORAGE_KEY = 'tek17-husguide-checklist-v1';
+const POND_AUTO_FOCUS_REVISION = 'nordic-pond-showcase-v1';
 
 export default function App() {
   const [mode, setMode] = useState<'house' | 'bathroom' | 'floorsim' | 'macro'>('house');
@@ -165,10 +167,34 @@ export default function App() {
     target: [number, number, number];
     key: string;
   }>({
-    pos: TEK17_STEPS[0].cameraPos,
-    target: TEK17_STEPS[0].cameraTarget,
-    key: 'init-1',
+    pos: NORDIC_POND_CAMERA_PRESET.pos,
+    target: NORDIC_POND_CAMERA_PRESET.target,
+    key: 'init-pond-1',
   });
+
+  const handleFocusPond = useCallback(() => {
+    setIsPlaying(false);
+    setMode('house');
+    setDaylightMode(true);
+    setActiveHotspot(null);
+    setCameraRequest({
+      pos: NORDIC_POND_CAMERA_PRESET.pos,
+      target: NORDIC_POND_CAMERA_PRESET.target,
+      key: `pond-${Date.now()}`,
+    });
+  }, []);
+
+  // Ensure live HMR session immediately glides to the uncovered pond view when updated
+  useEffect(() => {
+    setMode('house');
+    setDaylightMode(true);
+    setActiveHotspot(null);
+    setCameraRequest({
+      pos: NORDIC_POND_CAMERA_PRESET.pos,
+      target: NORDIC_POND_CAMERA_PRESET.target,
+      key: `${POND_AUTO_FOCUS_REVISION}-${Date.now()}`,
+    });
+  }, [POND_AUTO_FOCUS_REVISION]);
 
   const handleSelectStep = useCallback(
     (stepId: number) => {
@@ -176,7 +202,7 @@ export default function App() {
       if (!found) return;
       setMode('house');
       setCurrentStep(stepId);
-      resetLiveBuildSync(0);
+      resetLiveBuildSync(0, stepId);
       setStepMicroProgress(0);
       setStepMicroPlaying(true);
       setActiveHotspot(null);
@@ -383,6 +409,9 @@ export default function App() {
       setCurrentStep((prev) => {
         const next = prev < TEK17_STEPS.length ? prev + 1 : 1;
         const found = TEK17_STEPS.find((s) => s.id === next)!;
+        resetLiveBuildSync(0, next);
+        setStepMicroProgress(0);
+        setStepMicroPlaying(true);
         setActiveHotspot(null);
         setCameraRequest({
           pos: found.cameraPos,
@@ -429,12 +458,24 @@ export default function App() {
         return;
       }
       if (mode === 'house') {
-        if (e.key === 'ArrowRight') handleSelectStep(Math.min(TEK17_STEPS.length, currentStep + 1));
-        else if (e.key === 'ArrowLeft') handleSelectStep(Math.max(1, currentStep - 1));
-        else if (e.key.toLowerCase() === 'r') handleResetCamera();
-        else if (e.key.toLowerCase() === 'x') setCutaway((prev) => ({ ...prev, enabled: !prev.enabled }));
-        else if (e.key.toLowerCase() === 'f') setHighlightNewOnly((v) => !v);
-        else if (e.key.toLowerCase() === 'm') setShowDimensions((v) => !v);
+        // Bare Arrow keys are dedicated to walking/turning in 3D (SceneCanvas CameraRig); Alt+Arrows or [/] switch steps
+        if ((e.altKey && e.key === 'ArrowRight') || e.key === ']') {
+          e.preventDefault();
+          handleSelectStep(Math.min(TEK17_STEPS.length, currentStep + 1));
+        } else if ((e.altKey && e.key === 'ArrowLeft') || e.key === '[') {
+          e.preventDefault();
+          handleSelectStep(Math.max(1, currentStep - 1));
+        } else if (e.key.toLowerCase() === 'p') {
+          handleFocusPond();
+        } else if (e.key.toLowerCase() === 'r') {
+          handleResetCamera();
+        } else if (e.key.toLowerCase() === 'x') {
+          setCutaway((prev) => ({ ...prev, enabled: !prev.enabled }));
+        } else if (e.key.toLowerCase() === 'f') {
+          setHighlightNewOnly((v) => !v);
+        } else if (e.key.toLowerCase() === 'm') {
+          setShowDimensions((v) => !v);
+        }
       } else if (mode === 'bathroom') {
         if (e.key === 'ArrowRight') handleSelectBathroomStep(Math.min(BATHROOM_STEPS.length, bathroomStep + 1));
         else if (e.key === 'ArrowLeft') handleSelectBathroomStep(Math.max(1, bathroomStep - 1));
@@ -467,6 +508,7 @@ export default function App() {
     handleSelectStep,
     handleSelectBathroomStep,
     handleSelectSimStage,
+    handleFocusPond,
     handleResetCamera,
   ]);
 
@@ -863,7 +905,7 @@ export default function App() {
             stepMicroPlaying={stepMicroPlaying}
             onToggleStepMicroPlay={() => {
               if (liveBuildSync.stepProgress >= 0.99) {
-                resetLiveBuildSync(0);
+                resetLiveBuildSync(0, currentStep);
                 setStepMicroProgress(0);
                 setStepMicroPlaying(true);
               } else {
@@ -872,7 +914,7 @@ export default function App() {
               }
             }}
             onReplayStepMicro={() => {
-              resetLiveBuildSync(0);
+              resetLiveBuildSync(0, currentStep);
               setStepMicroProgress(0);
               setStepMicroPlaying(true);
             }}
@@ -898,6 +940,7 @@ export default function App() {
             onToggleHotspots={() => setShowHotspots((v) => !v)}
             activeHotspot={activeHotspot}
             onSelectHotspot={handleSelectHotspot}
+            onFocusPond={handleFocusPond}
             onResetCamera={handleResetCamera}
             isPlaying={isPlaying}
             onTogglePlay={() => setIsPlaying((p) => !p)}

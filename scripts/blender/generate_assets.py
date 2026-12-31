@@ -1,4 +1,4 @@
-"""
+r"""
 Headless Blender 5.x Python asset generator for TEK17 Husguide 3D.
 Generates realistic, lightweight glTF/GLB assets directly into public/models/:
   1. nordic_spruce.glb  — Botanical Norwegian spruce (Picea abies) with root flare, whorls & layered needle boughs
@@ -562,14 +562,22 @@ def build_rigged_worker(out_dir: str) -> None:
     add_bone("Head", (0.0, 0.0, 1.51), (0.0, 0.0, 1.76), "Neck", True)
 
     for side, sx in (("L", -1.0), ("R", 1.0)):
-        add_bone(f"UpperArm_{side}", (sx * 0.215, 0.0, 1.38), (sx * 0.235, 0.0, 1.12), "Chest")
-        add_bone(f"Forearm_{side}", (sx * 0.235, 0.0, 1.12), (sx * 0.235, -0.015, 0.87), f"UpperArm_{side}", True)
-        add_bone(f"Hand_{side}", (sx * 0.235, -0.015, 0.87), (sx * 0.235, -0.035, 0.77), f"Forearm_{side}", True)
+        add_bone(f"UpperArm_{side}", (sx * 0.228, 0.0, 1.38), (sx * 0.228, 0.0, 1.12), "Chest")
+        add_bone(f"Forearm_{side}", (sx * 0.228, 0.0, 1.12), (sx * 0.228, -0.015, 0.87), f"UpperArm_{side}", True)
+        add_bone(f"Hand_{side}", (sx * 0.228, -0.015, 0.87), (sx * 0.228, -0.035, 0.77), f"Forearm_{side}", True)
 
     for side, sx in (("L", -1.0), ("R", 1.0)):
         add_bone(f"Thigh_{side}", (sx * 0.102, 0.0, 0.87), (sx * 0.102, 0.0, 0.48), "Pelvis")
         add_bone(f"Shin_{side}", (sx * 0.102, 0.0, 0.48), (sx * 0.102, 0.0, 0.10), f"Thigh_{side}", True)
         add_bone(f"Foot_{side}", (sx * 0.102, 0.0, 0.10), (sx * 0.102, -0.13, 0.02), f"Shin_{side}", True)
+
+    # Lock every bone's local +X axis strictly to world (+1, 0, 0) so sagittal pitch (rotation_euler.x)
+    # ALWAYS swings arms & legs forward/upward (-Y/+Z) instead of twisting 90 deg sideways!
+    world_x = Vector((1.0, 0.0, 0.0))
+    for b in eb:
+        z_target = world_x.cross(b.y_axis)
+        if z_target.length > 1e-5:
+            b.align_roll(z_target)
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -916,29 +924,123 @@ def build_rigged_worker(out_dir: str) -> None:
         pb["Forearm_R"].rotation_euler = (-0.32 - work * 0.14, 0.0, 0.08)
         pb["Hand_R"].rotation_euler = (0.26, 0.0, 0.0)
 
-    # Clip 4: Carry (walking stride with both elbows bent cradling timber/boards IN FRONT at -Y!)
+    # Clip 4: Carry (medium balanced two-handed carry — studs, treads, cladding, rebar)
     def pose_carry(pb, t):
         ph = t * 2.0 * math.pi
         s = math.sin(ph)
         c = math.cos(ph)
-        pb["Pelvis"].location = (0.0, abs(s) * 0.022, 0.0)
-        pb["Spine"].rotation_euler = (-0.03, 0.0, 0.0)
-        pb["Chest"].rotation_euler = (-0.02, 0.0, -s * 0.03)
-        pb["Thigh_L"].rotation_euler = (-s * 0.44, 0.0, 0.0)
-        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.56 + 0.06, 0.0, 0.0)
-        pb["Thigh_R"].rotation_euler = (s * 0.44, 0.0, 0.0)
-        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.56 + 0.06, 0.0, 0.0)
+        pb["Pelvis"].location = (0.0, -0.015 + abs(s) * 0.020, 0.0)
+        pb["Spine"].rotation_euler = (-0.03, 0.0, s * 0.03)
+        pb["Chest"].rotation_euler = (-0.02, 0.0, -s * 0.04)
+        pb["Thigh_L"].rotation_euler = (-s * 0.42, 0.0, 0.0)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.54 + 0.08, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.42, 0.0, 0.0)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.54 + 0.08, 0.0, 0.0)
         pb["UpperArm_L"].rotation_euler = (-0.42, 0.0, 0.10)
         pb["Forearm_L"].rotation_euler = (-0.98, 0.0, -0.14)
         pb["UpperArm_R"].rotation_euler = (-0.42, 0.0, -0.10)
         pb["Forearm_R"].rotation_euler = (-0.98, 0.0, 0.14)
 
+    # Clip 5: CarryHeavy (22–36 kg L-elements, windows, gulvspon, gypsum, tiles:
+    #   bent load-bearing knees, lowered pelvis, backward counter-lean, heavy side-to-side waddle & low scooping cradle!)
+    def pose_carry_heavy(pb, t):
+        ph = t * 2.0 * math.pi
+        s = math.sin(ph)
+        c = math.cos(ph)
+        pb["Pelvis"].location = (0.0, -0.105 - abs(s) * 0.036, 0.0)
+        pb["Pelvis"].rotation_euler = (-0.07, 0.0, s * 0.105)
+        pb["Spine"].rotation_euler = (-0.16, 0.0, s * 0.075)
+        pb["Chest"].rotation_euler = (-0.12, 0.0, s * 0.085)
+        pb["Head"].rotation_euler = (0.24, 0.0, -s * 0.05)
+        pb["Thigh_L"].rotation_euler = (-s * 0.33 - 0.14, 0.0, -0.07)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.44 + 0.28, 0.0, 0.0)
+        pb["Foot_L"].rotation_euler = (-0.10 - max(0.0, s) * 0.12, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.33 - 0.14, 0.0, 0.07)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.44 + 0.28, 0.0, 0.0)
+        pb["Foot_R"].rotation_euler = (-0.10 - max(0.0, -s) * 0.12, 0.0, 0.0)
+        pb["UpperArm_L"].rotation_euler = (-0.54, 0.0, 0.16)
+        pb["Forearm_L"].rotation_euler = (-1.12, 0.0, -0.22)
+        pb["UpperArm_R"].rotation_euler = (-0.54, 0.0, -0.16)
+        pb["Forearm_R"].rotation_euler = (-1.12, 0.0, 0.22)
+
+    # Clip 6: CarryShoulder (elongated timber, beams, studs, cladding & battens hoisted onto right (+X) shoulder,
+    #   right gloved hand raised forward & upward gripping the plank on the shoulder, head tilted slightly left clear of load!)
+    def pose_carry_shoulder(pb, t):
+        ph = t * 2.0 * math.pi
+        s = math.sin(ph)
+        c = math.cos(ph)
+        pb["Pelvis"].location = (0.0, -0.055 - abs(s) * 0.024, 0.0)
+        pb["Pelvis"].rotation_euler = (-0.02, 0.0, 0.04 + s * 0.06)
+        pb["Spine"].rotation_euler = (-0.03, 0.03, 0.04 + s * 0.04)
+        pb["Chest"].rotation_euler = (-0.02, 0.03, 0.04)
+        # Tilt head slightly toward -X (away from +X shoulder plank) so helmet & earmuff have wide clearance
+        pb["Head"].rotation_euler = (0.05, 0.08, -0.06)
+        pb["Thigh_L"].rotation_euler = (-s * 0.38 - 0.08, 0.0, -0.04)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.50 + 0.16, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.38 - 0.08, 0.0, 0.04)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.50 + 0.16, 0.0, 0.0)
+        # Right arm raised forward (-Y) with bent elbow so Hand_R cups & grips the shouldered plank at (+0.25, -0.35, 1.44)!
+        pb["UpperArm_R"].rotation_euler = (-1.06 + s * 0.025, -0.14, -0.04)
+        pb["Forearm_R"].rotation_euler = (-1.34 - s * 0.025, 0.0, 0.0)
+        pb["Hand_R"].rotation_euler = (-0.22, 0.0, 0.0)
+        # Left arm raised slightly across/forward for natural balance & readiness
+        pb["UpperArm_L"].rotation_euler = (s * 0.24 - 0.22, 0.0, 0.14)
+        pb["Forearm_L"].rotation_euler = (-0.52, 0.0, -0.08)
+
+    # Clip 7: CarryLight (1–3 kg battens, parquet, pipes, bolt/screw boxes:
+    #   tall, brisk, bouncy one-handed right-arm carry while left arm swings freely!)
+    def pose_carry_light(pb, t):
+        ph = t * 2.0 * math.pi
+        s = math.sin(ph)
+        c = math.cos(ph)
+        pb["Pelvis"].location = (0.0, 0.012 + abs(s) * 0.034, 0.0)
+        pb["Pelvis"].rotation_euler = (0.04, 0.0, s * 0.05)
+        pb["Spine"].rotation_euler = (0.04, 0.0, -s * 0.04)
+        pb["Chest"].rotation_euler = (0.03, 0.0, -s * 0.05)
+        pb["Head"].rotation_euler = (-0.03, 0.0, s * 0.03)
+        pb["Thigh_L"].rotation_euler = (-s * 0.50, 0.0, 0.0)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.64 + 0.05, 0.0, 0.0)
+        pb["Foot_L"].rotation_euler = (-max(0.0, s) * 0.17, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.50, 0.0, 0.0)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.64 + 0.05, 0.0, 0.0)
+        pb["Foot_R"].rotation_euler = (-max(0.0, -s) * 0.17, 0.0, 0.0)
+        # Left arm swings completely freely!
+        pb["UpperArm_L"].rotation_euler = (s * 0.40, 0.0, 0.08)
+        pb["Forearm_L"].rotation_euler = (-0.24 - max(0.0, -s) * 0.20, 0.0, 0.0)
+        # Right hand casually holds light batten / parquet / box at right hip/side
+        pb["UpperArm_R"].rotation_euler = (-0.34 + s * 0.05, 0.0, -0.14)
+        pb["Forearm_R"].rotation_euler = (-0.90, 0.0, 0.06)
+
+    # Clip 8: CarryLightBulk (2–3.5 kg feather-light white EPS boards & mineral wool batts:
+    #   upright, bouncy, zero-strain high two-handed hold!)
+    def pose_carry_light_bulk(pb, t):
+        ph = t * 2.0 * math.pi
+        s = math.sin(ph)
+        c = math.cos(ph)
+        pb["Pelvis"].location = (0.0, 0.010 + abs(s) * 0.032, 0.0)
+        pb["Pelvis"].rotation_euler = (0.03, 0.0, s * 0.04)
+        pb["Spine"].rotation_euler = (0.04, 0.0, -s * 0.03)
+        pb["Chest"].rotation_euler = (0.03, 0.0, -s * 0.04)
+        pb["Head"].rotation_euler = (-0.04, 0.0, 0.0)
+        pb["Thigh_L"].rotation_euler = (-s * 0.49, 0.0, 0.0)
+        pb["Shin_L"].rotation_euler = (max(0.0, -c) * 0.62 + 0.05, 0.0, 0.0)
+        pb["Thigh_R"].rotation_euler = (s * 0.49, 0.0, 0.0)
+        pb["Shin_R"].rotation_euler = (max(0.0, c) * 0.62 + 0.05, 0.0, 0.0)
+        pb["UpperArm_L"].rotation_euler = (-0.60, 0.0, 0.20)
+        pb["Forearm_L"].rotation_euler = (-0.74, 0.0, -0.08)
+        pb["UpperArm_R"].rotation_euler = (-0.60, 0.0, -0.20)
+        pb["Forearm_R"].rotation_euler = (-0.74, 0.0, 0.08)
+
     create_nla_clip("Walk", 25, pose_walk)
     create_nla_clip("Work", 21, pose_work)
     create_nla_clip("Kneel", 21, pose_kneel)
     create_nla_clip("Carry", 25, pose_carry)
+    create_nla_clip("CarryHeavy", 25, pose_carry_heavy)
+    create_nla_clip("CarryShoulder", 25, pose_carry_shoulder)
+    create_nla_clip("CarryLight", 25, pose_carry_light)
+    create_nla_clip("CarryLightBulk", 25, pose_carry_light_bulk)
 
-    # Mathematical sanity check: verify Kneel world-space Y (-Y = FORWARD) for Head, Hand_R, Foot_L, Foot_R!
+    # Mathematical sanity check: verify Kneel, Walk & CarryShoulder world-space coordinates (-Y = FORWARD, +Z = UP)!
     clear_pose()
     pose_kneel(arm_obj.pose.bones, 0.0)
     bpy.context.view_layer.update()
@@ -951,6 +1053,27 @@ def build_rigged_worker(out_dir: str) -> None:
     )
 
     clear_pose()
+    pose_walk(arm_obj.pose.bones, 0.25)
+    bpy.context.view_layer.update()
+    print(
+        "[Walk Pose Check (t=0.25)]",
+        "HandR=", tuple(round(v, 3) for v in arm_obj.pose.bones["Hand_R"].tail),
+        "HandL=", tuple(round(v, 3) for v in arm_obj.pose.bones["Hand_L"].tail),
+    )
+
+    clear_pose()
+    pose_carry_shoulder(arm_obj.pose.bones, 0.0)
+    bpy.context.view_layer.update()
+    hr_head = arm_obj.pose.bones["Hand_R"].head
+    hr_tail = arm_obj.pose.bones["Hand_R"].tail
+    print(
+        "[CarryShoulder Pose Check]",
+        "HandR_wrist=", tuple(round(v, 3) for v in hr_head),
+        "HandR_tip=", tuple(round(v, 3) for v in hr_tail),
+        "Head_top=", tuple(round(v, 3) for v in arm_obj.pose.bones["Head"].tail),
+    )
+
+    clear_pose()
     bpy.ops.object.mode_set(mode="OBJECT")
 
     export_glb(os.path.join(out_dir, "worker_rigged.glb"), has_animations=True)
@@ -958,11 +1081,13 @@ def build_rigged_worker(out_dir: str) -> None:
 
 def main() -> None:
     out_dir = parse_out_dir()
-    print(f"[Blender Asset Pipeline] Generating assets into: {out_dir}")
-    build_nordic_spruce(out_dir)
-    build_nordic_birch(out_dir)
+    worker_only = "--worker-only" in sys.argv
+    print(f"[Blender Asset Pipeline] Generating assets into: {out_dir} (worker_only={worker_only})")
+    if not worker_only:
+        build_nordic_spruce(out_dir)
+        build_nordic_birch(out_dir)
     build_rigged_worker(out_dir)
-    print("[Blender Asset Pipeline] ALL 3 GLB ASSETS GENERATED SUCCESSFULLY!")
+    print("[Blender Asset Pipeline] ASSETS GENERATED SUCCESSFULLY!")
 
 
 if __name__ == "__main__":
