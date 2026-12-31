@@ -19,6 +19,7 @@ import {
   applyVertexWind,
   getVertexWindDepthMaterial,
 } from '../src/components/three/vertexWind';
+import { createWetPourConcreteMaterial } from '../src/components/three/concretePourPhysics';
 
 const ROOT = process.cwd();
 
@@ -212,6 +213,17 @@ describe('Master Graphics Pipeline Integration, Static GLSL Validation & Living-
     assertValidAndBalancedGlsl('PondBasin(Noise+Caustics).vertex', basinCompiled.vertexShader);
     assertValidAndBalancedGlsl('PondBasin(Noise+Caustics).fragment', basinCompiled.fragmentShader);
     pondBasinMat.dispose();
+
+    const wetConcreteMat = createWetPourConcreteMaterial(
+      applyWorldProceduralNoise(new THREE.MeshStandardMaterial({ roughness: 0.88 }), {
+        scale: 0.68,
+        seed: 31.7,
+      })
+    );
+    const wetConcreteCompiled = compilePatchedStandardMaterial(wetConcreteMat);
+    assertValidAndBalancedGlsl('WetPourConcrete(Noise+Wetness).vertex', wetConcreteCompiled.vertexShader);
+    assertValidAndBalancedGlsl('WetPourConcrete(Noise+Wetness).fragment', wetConcreteCompiled.fragmentShader);
+    wetConcreteMat.dispose();
   });
 
   it('enforces exact linear-HDR post-processing pass order: MSAA Depth Capture -> Soft-Knee Bloom -> Bokeh DoF -> ACES Output', () => {

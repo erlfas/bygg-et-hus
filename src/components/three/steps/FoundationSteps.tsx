@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HouseMaterialBank } from '../materials';
@@ -6,6 +6,12 @@ import { LayerVisibility } from '../../../types/tek17';
 import { StepGroup } from '../StepGroup';
 import { BuildPieceSequence, WorkerBuiltElement } from '../BuildSequencePrimitives';
 import { liveBuildSync } from '../constructionSync';
+import {
+  createDeformableConcreteSlabGeometry,
+  createWetPourConcreteMaterial,
+  getStep3PourProgressU,
+  updateDeformableConcreteSlabGeometry,
+} from '../concretePourPhysics';
 
 // Shared GPU geometries for repeated foundation blocks, boards, strips, rebar mesh, spacer chairs, Ø8 stirrups & batter boards
 const SHARED_FOUNDATION_GEOMS = {
@@ -474,80 +480,98 @@ interface Props {
   workersEnabled?: boolean;
 }
 
-const WET_SLAB_WAVE_MAT = new THREE.MeshStandardMaterial({
-  color: '#646d78',
-  roughness: 0.2,
-  metalness: 0.1,
-  transparent: true,
-  opacity: 0.88,
-});
-
 /**
- * Continuous Flowing Wet B30 Concrete Pour Front (Back Z=-3.87 -> Front Z=+3.87) synced 1:1 with the Concrete Pump Truck!
+ * Viscous Bingham-Plastic B30 Concrete Pour & Outward Creep Simulation (Step 3: 0.78 .. 1.00)
+ * - During active worker simulation (`active === true`), renders an 81×65 deformable 3D concrete heightfield
+ *   that fills directly beneath the concrete pump truck's rubber hose and slowly slides/slumps outward
+ *   (`sakte sklir utover`) across the 250 mm perimeter edge-beam trenches, center vot, rebar chairs,
+ *   K131 steel mesh, and red Ø16 PEX floor-heating loops before leveling at kote Y = 0.000 m.
+ * - In completed / static steps (`active === false`), renders the lightweight static B30 slab & edge beams.
  */
 const ContinuousConcreteSlabPour: React.FC<{
   active: boolean;
   slabMat: THREE.Material;
   mats: HouseMaterialBank;
 }> = ({ active, slabMat, mats }) => {
-  const slabGroupRef = useRef<THREE.Group | null>(null);
-  const waveRef = useRef<THREE.Mesh | null>(null);
+  const deformableMeshRef = useRef<THREE.Mesh | null>(null);
+  const lastPourURef = useRef<number>(-1);
+  const pourTimeRef = useRef<number>(0);
 
-  useFrame(() => {
-    const g = slabGroupRef.current;
-    if (!g) return;
-    if (!active) {
-      g.visible = true;
-      g.scale.set(1, 1, 1);
-      if (waveRef.current) waveRef.current.visible = false;
+  const deformableGeom = useMemo(() => (active ? createDeformableConcreteSlabGeometry() : null), [active]);
+  const wetPourMat = useMemo(
+    () => (active ? createWetPourConcreteMaterial(mats.concrete as THREE.MeshStandardMaterial) : null),
+    [active, mats.concrete]
+  );
+
+  useEffect(() => {
+    return () => {
+      deformableGeom?.dispose();
+      wetPourMat?.dispose();
+    };
+  }, [deformableGeom, wetPourMat]);
+
+  useFrame((_, rawDelta) => {
+    if (!active || !deformableGeom) return;
+    const mesh = deformableMeshRef.current;
+    if (!mesh) return;
+
+    const pourU = getStep3PourProgressU(liveBuildSync.stepProgress);
+    if (pourU <= 0) {
+      mesh.visible = false;
+      lastPourURef.current = 0;
       return;
     }
-    const p = liveBuildSync.stepProgress;
-    if (p <= 0.78) {
-      g.visible = false;
-      if (waveRef.current) waveRef.current.visible = false;
-      return;
+
+    mesh.visible = true;
+    const dt = Math.min(rawDelta, 0.05);
+    if (liveBuildSync.playing) {
+      pourTimeRef.current += dt;
     }
-    g.visible = true;
-    const t = Math.min(1, (p - 0.78) / 0.21);
-    const smooth = t * t * (3 - 2 * t);
-    g.scale.set(1, 1, Math.max(0.015, smooth));
-    if (waveRef.current) {
-      waveRef.current.visible = t < 0.985;
-      waveRef.current.position.z = -3.87 + smooth * 7.74;
+
+    const uChanged = Math.abs(pourU - lastPourURef.current) > 1e-5;
+    const ripplesActive = liveBuildSync.playing && pourU < 0.965;
+    if (uChanged || ripplesActive || lastPourURef.current < 0) {
+      updateDeformableConcreteSlabGeometry(deformableGeom, pourU, pourTimeRef.current);
+      lastPourURef.current = pourU;
     }
   });
 
+  if (active && deformableGeom && wetPourMat) {
+    return (
+      <group name="concrete-slab">
+        <mesh
+          ref={deformableMeshRef}
+          geometry={deformableGeom}
+          material={wetPourMat}
+          castShadow
+          receiveShadow
+          visible={false}
+        />
+      </group>
+    );
+  }
+
   return (
     <group name="concrete-slab">
-      {/* Unrolls continuously from North/Back edge (Z = -3.87) toward South/Front edge (Z = +3.87) */}
-      <group ref={slabGroupRef} position={[0, 0, -3.87]}>
-        <group position={[0, 0, 3.87]}>
-          <mesh position={[0, -0.05, 0]} material={slabMat} castShadow receiveShadow>
-            <boxGeometry args={[9.64, 0.1, 7.74]} />
-          </mesh>
-          {/* 250 mm Perimeter Edge Beams (Y = -0.35..-0.10, resting directly on 100 mm bunnisolasjon!) */}
-          <mesh position={[0, -0.225, -3.68]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[9.58, 0.25, 0.34]} />
-          </mesh>
-          <mesh position={[0, -0.225, 3.68]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[9.58, 0.25, 0.34]} />
-          </mesh>
-          <mesh position={[4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[0.34, 0.25, 7.02]} />
-          </mesh>
-          <mesh position={[-4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
-            <boxGeometry args={[0.34, 0.25, 7.02]} />
-          </mesh>
-          {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column */}
-          <mesh position={[-0.2, -0.175, 0]} material={slabMat} receiveShadow>
-            <boxGeometry args={[0.96, 0.15, 0.96]} />
-          </mesh>
-        </group>
-      </group>
-      {/* Glossy wet advancing concrete wave front rolling over rebar & PEX pipes during active pour */}
-      <mesh ref={waveRef} position={[0, -0.025, -3.87]} rotation={[0, 0, Math.PI / 2]} material={WET_SLAB_WAVE_MAT} visible={false}>
-        <cylinderGeometry args={[0.055, 0.055, 9.56, 12]} />
+      <mesh position={[0, -0.05, 0]} material={slabMat} castShadow receiveShadow>
+        <boxGeometry args={[9.64, 0.1, 7.74]} />
+      </mesh>
+      {/* 250 mm Perimeter Edge Beams (Y = -0.35..-0.10, resting directly on 100 mm bunnisolasjon!) */}
+      <mesh position={[0, -0.225, -3.68]} material={mats.concrete} receiveShadow>
+        <boxGeometry args={[9.58, 0.25, 0.34]} />
+      </mesh>
+      <mesh position={[0, -0.225, 3.68]} material={mats.concrete} receiveShadow>
+        <boxGeometry args={[9.58, 0.25, 0.34]} />
+      </mesh>
+      <mesh position={[4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
+        <boxGeometry args={[0.34, 0.25, 7.02]} />
+      </mesh>
+      <mesh position={[-4.62, -0.225, 0]} material={mats.concrete} receiveShadow>
+        <boxGeometry args={[0.34, 0.25, 7.02]} />
+      </mesh>
+      {/* Thickened 250 mm B30 Concrete Point Footing (Vot) directly beneath HEB 200 center steel column */}
+      <mesh position={[-0.2, -0.175, 0]} material={slabMat} receiveShadow>
+        <boxGeometry args={[0.96, 0.15, 0.96]} />
       </mesh>
     </group>
   );

@@ -269,6 +269,10 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
    - `workerNavigation.ts` routes all indoor/outdoor transitions strictly through active doorways and temporary site ramps (never through walls or closed envelopes) and resolves dynamic worker-to-worker separation forces coupled with wall segment constraints so workers never overlap each other or tunnel into walls—even in 4-worker doorway bottlenecks.
 4. **Terrain-Following Keyboard Arrow-Key Scenery Walking (`keyboardWalkNavigation.ts`):**
    - `ArrowUp` / `ArrowDown` walk forward and backward along the camera's horizontal gaze vector (`4.4 m/s`, or `8.2 m/s` jog with `Shift`), tracking rolling outer-meadow terrain elevation (`getNordicWalkSurfaceY`) while enforcing safe eye-height clearance above ground and pond water; `ArrowLeft` / `ArrowRight` smoothly rotate yaw in place around the viewer's eye position while remaining 100% synchronized with `OrbitControls`.
+5. **Bingham-Plastic Viscous B30 Concrete Pour, Outward Slump Creep & 3-Stage Pump-Boom IK (`src/components/three/concretePourPhysics.ts`, `src/components/three/steps/FoundationSteps.tsx`, `src/components/three/SiteProps3D.tsx`):**
+   - During Step 3 (`0.78 .. 1.00`), an `81 × 65` (`5,265`-vertex) deformable 3D concrete heightfield simulates `72` Lagrangian viscous parcels deposited along a 4-bay serpentine pump-hose trajectory across the `9.58 m × 7.68 m` foundation basin (including the `-0.35 m` perimeter `kantbjelke` trenches and `-0.25 m` center `vot` footing).
+   - Each poured parcel's slump radius $R(\Delta u) = R_0 + R_{\text{creep}}(1 - e^{-\Delta u / \tau_{\text{visc}}})^{0.74}$ expands slowly outward over time with 1st-order mirror-image damming against the 4 `L-element` ringmur walls and a rounded Bingham yield-stress snout (`flytekant`) that progressively engulfs the `35 mm` rebar chairs, `K131` steel mesh, and red `Ø16` PEX floor-heating loops while dynamic per-vertex wetness (`aConcreteWetness`) transitions from glistening dark wet cement slurry (`roughness ≈ 0.22`) to laser-leveled `Y = 0.000 m` steel-troweled B30 concrete.
+   - Analytical 3-link Z-boom inverse kinematics (`PumpBoomTurret`, `BoomArm_0..2`, `DeliveryPipe_0..2`, `PouringHose`) keeps the rubber end-hose nozzle and pulsating world-space concrete stream locked 1:1 onto the active rising pour mound while keeping all workers strictly outside the ringmur.
 
 ---
 
@@ -276,7 +280,7 @@ Animates **640 outdoor Nordic insects** in **1 `THREE.Points` GPU draw call** wi
 
 **Implementation:** `scripts/run-tests.mjs`, `tests/*.test.ts`
 
-All **17 test suites (67 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
+All **18 test suites (71 automated tests)** compile via `esbuild` and execute under Node's built-in test runner (`npm test`) in `< 6 seconds`:
 
 | Test Suite | Verified Invariants |
 |---|---|
@@ -291,6 +295,7 @@ All **17 test suites (67 automated tests)** compile via `esbuild` and execute un
 | `tests/depthOfField.test.ts` | Perspective `DepthTexture` linearization accuracy (`< 1e-5 m`), thin-lens CoC across overview/pond/macro scales, pond-aware smart autofocus, 24-tap Vogel-disk foreground non-bleed shader |
 | `tests/keyboardWalkNavigation.test.ts` | Horizontal gaze walking (`ArrowUp`/`ArrowDown`), in-place yaw turning (`ArrowLeft`/`ArrowRight`), `Shift` sprint, hill terrain tracking & world boundary clamping |
 | `tests/shoulderCarryBiomechanics.test.ts` | Three-phase stack pickup squat -> right-shoulder hoist & gloved-hand grip -> floor/upright-stud put-down trajectories, hard-hat clearance, and 3D target-aimed skeletal craft kinematics across all 8 `WorkerAction` modes |
+| `tests/concretePourSimulation.test.ts` | Bingham-plastic viscous B30 concrete outward slump creep, monotonic `0% -> 100%` basin & trench filling to `Y = 0.000 m`, 1:1 pump-hose nozzle-to-mound coupling, chained wetness PBR shader hook & exterior worker safety |
 | `tests/choreographyAndDepots.test.ts` | 1:1 zero-shortcut build tracks across all 16 steps, real 3D depot fetching, physical carry biomechanics ordering, and global anti-idle worker activity & doorway-clearance bounds |
 | `tests/walkingSpeedAndPacing.test.ts` | Realistic human walking speed bounds (`<= 1.65 m/s`) across every trip in all 16 steps |
 | `tests/wallAndWorkerCollisions.test.ts` | End-to-end simulation of all 16 steps (`> 325,000` frames in `--deep-collisions`) verifying zero wall penetrations, zero wall tunnelings, and zero worker-to-worker overlaps |
